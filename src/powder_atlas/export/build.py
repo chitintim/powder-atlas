@@ -1,0 +1,421 @@
+"""Build the two JSON documents of the data contract from a forecast and the model.
+
+``build_resort`` runs the snow model for one resort and returns the validated documents.
+``write_json`` writes atomically (temp file in the same folder, then rename).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+from powder_atlas.fetch.models import ResortForecast, SourceInfo
+from powder_atlas.registry.models import Resort
+from powder_atlas.score.explain import (
+    ScoredCell,
+    best_cell,
+    day_confidence,
+    day_headline,
+    score_cell,
+)
+from powder_atlas.snow.bandmet import BANDS
+from powder_atlas.snow.model import run_resort
+from powder_atlas.snow.params import DEFAULT_PARAMS, ModelParams
+from powder_atlas.snow.snapshot import band_summary, make_collector
+
+from . import schema as sc
+
+N_PAST = 3
+N_FORECAST = 6
+SNAPSHOT_LOCAL_HOUR = 9
+
+ATTRIBUTION_OPEN_METEO = "Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com"
+
+NOTES = [
+    "Precipitation comes from one model grid cell and is the same for all bands. "
+    "Bands differ only in how much of it falls as snow.",
+    "Not modelled: skier traffic (track-out), lift or run status, and the snow depth on the "
+    "ground. A cell with no new snow in the data scores near 0. That means no fresh snow we "
+    "know of, not bare ground.",
+    "Crust, wind and sun effects come from simple rules that have not been checked against "
+    "observations yet. Treat the surface classes as an informed guess.",
+    "Scores are for a 30 degree slope. Real runs are steeper or flatter, sheltered or exposed.",
+    "Past days use archived forecasts, not measurements. Confidence falls with lead time and "
+    "when the weather models disagree.",
+    "Snapshots are at 09:00 local time (first lifts). Hourly values are labelled with the end "
+    "of each hour, in local time.",
+    "This is surface-quality information, not avalanche information.",
+]
+
+
+@dataclass
+class ResortResult:
+    resort_id: str
+    doc: sc.ResortFile
+    index_entry: sc.IndexResort
+    today_best_score: int
+    today_best_cell: str
+    today_class: str
+    mid_new_snow_24h_cm: float | None
+    classes: dict[str, int]  # class -> number of cells today (all 24)
+    providers: list[str]
+
+
+# ---------------------------------------------------------------------------------------
+# number formatting
+
+
+def _num(x: float | None, nd: int) -> float | None:
+    if x is None or not math.isfinite(x):
+        return None
+    v = round(float(x), nd)
+    return 0.0 if v == 0 else v
+
+
+def _int(x: float | None) -> int | None:
+    if x is None or not math.isfinite(x):
+        return None
+    return int(math.floor(float(x) + 0.5))
+
+
+def _round_to(x: float | None, step: float) -> int | None:
+    if x is None or not math.isfinite(x):
+        return None
+    return int(step * math.floor(float(x) / step + 0.5))
+
+
+def _depth_out(d: float, p: ModelParams) -> float:
+    """Depth for the files: 1 cm steps below 20 cm, 5 cm steps from 20 cm up."""
+    if d < p.depth_round_below_cm:
+        return float(int(math.floor(d + 0.5)))
+    return float(p.depth_round_step_cm * math.floor(d / p.depth_round_step_cm + 0.5))
+
+
+def _arr(a: np.ndarray, nd: int) -> list[float | None]:
+    return [_num(float(v), nd) for v in a]
+
+
+def _arr_int(a: np.ndarray) -> list[int | None]:
+    return [_int(float(v)) for v in a]
+
+
+# ---------------------------------------------------------------------------------------
+# time helpers
+
+
+def local_dates(time_utc: np.ndarray, tz: ZoneInfo) -> list[date]:
+    """Local date of each hour. An hour belongs to the date in which its interval STARTS."""
+    out = []
+    for t in time_utc:
+        sec = int(t.astype("datetime64[s]").astype("int64")) - 3600
+        out.append(datetime.fromtimestamp(sec, tz=UTC).astimezone(tz).date())
+    return out
+
+
+def local_stamp(t: np.datetime64, tz: ZoneInfo) -> str:
+    sec = int(t.astype("datetime64[s]").astype("int64"))
+    return datetime.fromtimestamp(sec, tz=UTC).astimezone(tz).isoformat(timespec="minutes")
+
+
+def snapshot_index(time_utc: np.ndarray, day: date, tz: ZoneInfo, slack_h: int = 0) -> int:
+    """Index of the hour whose END stamp is 09:00 local on ``day`` (must be in the data).
+
+    If the stamp is up to ``slack_h`` hours after the last hour of the data, the last hour is
+    used (the data window is whole UTC days, so east-of-UTC resorts can miss the final 09:00).
+    """
+    snap = datetime(day.year, day.month, day.day, SNAPSHOT_LOCAL_HOUR, tzinfo=tz).astimezone(UTC)
+    t0 = int(time_utc[0].astype("datetime64[s]").astype("int64"))
+    h = (int(snap.timestamp()) - t0) / 3600.0
+    if h != int(h):
+        raise ValueError(f"snapshot of {day} is not on a whole hour of the data")
+    h = int(h)
+    if len(time_utc) <= h <= len(time_utc) - 1 + slack_h:
+        return len(time_utc) - 1
+    if not 0 <= h < len(time_utc):
+        raise ValueError(f"snapshot of {day} (hour {h}) is outside the forecast window")
+    return h
+
+
+def day_list(today: date) -> list[tuple[date, str]]:
+    return [
+        (today + timedelta(days=i), kind)
+        for i, kind in zip(range(-N_PAST, N_FORECAST + 1), sc.DAY_KINDS, strict=True)
+    ]
+
+
+# ---------------------------------------------------------------------------------------
+# documents
+
+
+def _sources(fc: ResortForecast) -> list[sc.Source]:
+    out = []
+    fetched = fc.fetched_at.astimezone(UTC)
+
+    def hours_from_fetch(stamp: str | None) -> int:
+        if not stamp:
+            return 0
+        t = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        return int(round((t - fetched).total_seconds() / 3600.0))
+
+    for s in fc.sources:
+        used = s.hours_used
+        parts = [
+            name
+            for key, name in (
+                ("surface", "surface"),
+                ("precip", "precipitation"),
+                ("profile", "profile"),
+            )
+            if used.get(key, 0) > 0
+        ]
+        out.append(
+            sc.Source(
+                provider=s.provider,
+                model=s.model_id,
+                role="+".join(parts) if parts else "not used",
+                hours=[hours_from_fetch(s.first_valid_utc), hours_from_fetch(s.last_valid_utc)],
+                licence=s.licence,
+            )
+        )
+    return out
+
+
+def _providers(sources: list[SourceInfo]) -> list[str]:
+    seen: list[str] = []
+    for s in sources:
+        if s.provider not in seen:
+            seen.append(s.provider)
+    return seen
+
+
+def _attribution(providers: list[str]) -> list[str]:
+    out = [ATTRIBUTION_OPEN_METEO]
+    if providers:
+        out.append(
+            "Forecast values are modified and combined by powder-atlas; scores and indices "
+            f"derived from model data of {', '.join(providers)} via Open-Meteo."
+        )
+    return out
+
+
+def build_resort(
+    resort: Resort,
+    fc: ResortForecast,
+    *,
+    now: datetime,
+    params: ModelParams = DEFAULT_PARAMS,
+) -> ResortResult:
+    """Run the model for one resort and build both documents (validated)."""
+    tz = ZoneInfo(resort.timezone)
+    now = now.astimezone(UTC)
+    today = now.astimezone(tz).date()
+    days = day_list(today)
+    snaps = {d: snapshot_index(fc.time_utc, d, tz, params.snapshot_slack_h) for d, _ in days}
+    elev = (
+        float(resort.elevation.base_m),
+        float(resort.elevation.mid_m),
+        float(resort.elevation.top_m),
+    )
+    run = run_resort(
+        fc,
+        resort.lat,
+        resort.lon,
+        elev,
+        sorted(snaps.values()),
+        params,
+        collect=make_collector(params, fc.snow_depth_m),
+    )
+    dates = local_dates(fc.time_utc, tz)
+    day_idx: dict[date, np.ndarray] = {}
+    for d, _ in days:
+        day_idx[d] = np.array([i for i, x in enumerate(dates) if x == d], dtype=int)
+
+    day_docs: list[sc.Day] = []
+    outlook: list[sc.Outlook] = []
+    today_best: ScoredCell | None = None
+    today_cells: list[ScoredCell] = []
+    mid_today: float | None = None
+    for d, kind in days:
+        h = snaps[d]
+        scored: list[ScoredCell] = []
+        for band in BANDS:
+            snap_list = run.bands[band].snapshots[h]
+            scored += [score_cell(band, s, params) for s in snap_list]
+        conf = day_confidence(fc, run.met, run.met.bands["mid"], h, kind, params)
+        headline = day_headline(scored, kind, conf, params)
+        summaries = []
+        for band in BANDS:
+            bs = band_summary(run.met.bands[band], run.met, h, day_idx[d], params)
+            summaries.append(
+                sc.BandSummary(
+                    band=band,
+                    new_snow_24h_cm=_num(bs["new_snow_24h_cm"], 1),
+                    new_snow_72h_cm=_num(bs["new_snow_72h_cm"], 1),
+                    new_snow_density_kg_m3=_round_to(
+                        bs["new_snow_density_kg_m3"], params.density_round_kg_m3
+                    ),
+                    refill_lift_hours_cm=_num(bs["refill_lift_hours_cm"], 1),
+                    temp_min_c=_num(bs["temp_min_c"], 1),
+                    temp_max_c=_num(bs["temp_max_c"], 1),
+                    wet_bulb_max_c=_num(bs["wet_bulb_max_c"], 1),
+                    wind_max_kmh=_int(bs["wind_max_kmh"]),
+                    wind_dir_deg=_int(bs["wind_dir_deg"]),
+                    rain_mm=_num(bs["rain_mm"], 1),
+                    freezing_level_m=_int(bs["freezing_level_m"]),
+                    sunshine_h=_num(bs["sunshine_h"], 1),
+                )
+            )
+        cells = [_cell_doc(c, params) for c in scored]
+        day_docs.append(
+            sc.Day(
+                date=d.isoformat(),
+                kind=kind,
+                headline=headline,
+                confidence=conf,
+                bands_summary=summaries,
+                cells=cells,
+            )
+        )
+        b = best_cell(scored)
+        mid_summary = summaries[1]
+        outlook.append(
+            sc.Outlook(
+                date=d.isoformat(),
+                kind=kind,
+                best_score=b.score,
+                best_cell=sc.BestCell(band=b.band, aspect=b.aspect),
+                cls=b.cls,
+                new_snow_24h_cm=mid_summary.new_snow_24h_cm,
+                confidence=conf,
+                headline=headline,
+            )
+        )
+        if kind == "today":
+            today_best, today_cells, mid_today = b, scored, mid_summary.new_snow_24h_cm
+
+    generated = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    doc = sc.ResortFile(
+        id=resort.id,
+        resort=resort.model_dump(mode="json"),
+        generated_at=generated,
+        sources=_sources(fc),
+        attribution=_attribution(_providers(fc.sources)),
+        bands=[sc.BandInfo(key=k, elevation_m=int(e)) for k, e in zip(BANDS, elev, strict=True)],
+        aspects=list(sc.ASPECTS),
+        days=day_docs,
+        hourly=_hourly(fc, run, tz),
+        avalanche=None,
+        notes=list(NOTES),
+    )
+    index_entry = sc.IndexResort(
+        id=resort.id,
+        name=resort.name,
+        name_local=resort.name_local,
+        country=resort.country,
+        region=resort.region,
+        timezone=resort.timezone,
+        lat=resort.lat,
+        lon=resort.lon,
+        elevation=sc.Elevation(**resort.elevation.model_dump()),
+        outlook=outlook,
+    )
+    assert today_best is not None
+    classes: dict[str, int] = {}
+    for c in today_cells:
+        classes[c.cls] = classes.get(c.cls, 0) + 1
+    return ResortResult(
+        resort_id=resort.id,
+        doc=doc,
+        index_entry=index_entry,
+        today_best_score=today_best.score,
+        today_best_cell=f"{today_best.band} {today_best.aspect}",
+        today_class=today_best.cls,
+        mid_new_snow_24h_cm=mid_today,
+        classes=classes,
+        providers=_providers(fc.sources),
+    )
+
+
+def _cell_doc(c: ScoredCell, p: ModelParams) -> sc.Cell:
+    rho = c.snap.surface_density_kg_m3
+    return sc.Cell(
+        band=c.band,
+        aspect=c.aspect,
+        score=c.score,
+        cls=c.cls,
+        powder_depth_cm=_depth_out(c.snap.powder_depth_cm, p),
+        powder_depth_low_cm=_depth_out(c.snap.depth_low_cm, p),
+        powder_depth_high_cm=_depth_out(c.snap.depth_high_cm, p),
+        surface_density_kg_m3=_round_to(rho, p.density_round_kg_m3),
+        components=sc.Components(**c.comp.as_dict()),
+        flags=c.flags,
+        why=c.why,
+    )
+
+
+def _hourly(fc: ResortForecast, run, tz: ZoneInfo) -> sc.Hourly:
+    met = run.met
+    bands: dict[str, sc.HourlyBand] = {}
+    for key in BANDS:
+        b = met.bands[key]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            snow_cm = np.where(b.valid & (b.snow_mm > 0), 100.0 * b.snow_mm / b.rho_new, 0.0)
+        snow_cm = np.where(b.valid, snow_cm, np.nan)
+        rain = np.where(b.valid, b.rain_mm, np.nan)
+        bands[key] = sc.HourlyBand(
+            temp_c=_arr(b.temp_c, 1),
+            wet_bulb_c=_arr(b.wet_bulb_c, 1),
+            snowfall_cm=_arr(snow_cm, 1),
+            rain_mm=_arr(rain, 1),
+            wind_kmh=_arr_int(3.6 * b.wind_ms),
+            wind_dir_deg=_arr_int(b.wind_dir_deg),
+            new_snow_density_kg_m3=_arr_int(b.rho_new),
+        )
+    return sc.Hourly(
+        time=[local_stamp(t, tz) for t in fc.time_utc],
+        freezing_level_m=_arr_int(met.freezing_level_m),
+        cloud_cover_pct=_arr_int(fc.cloud_pct),
+        bands=bands,  # type: ignore[arg-type]
+    )
+
+
+def build_index(results: list[ResortResult], generated_at: datetime) -> sc.IndexFile:
+    providers: list[str] = []
+    for r in results:
+        providers += [x for x in r.providers if x not in providers]
+    return sc.IndexFile(
+        generated_at=generated_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        attribution=_attribution(providers),
+        resorts=[r.index_entry for r in results],
+    )
+
+
+# ---------------------------------------------------------------------------------------
+# writing
+
+
+def dumps(model: sc.IndexFile | sc.ResortFile) -> str:
+    """Compact JSON text, deterministic key order, no NaN or Infinity."""
+    return json.dumps(
+        model.model_dump(mode="json", by_alias=True),
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+
+
+def write_json(model: sc.IndexFile | sc.ResortFile, path: Path) -> int:
+    """Write atomically (temp file, then rename). Returns the size in bytes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = dumps(model)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return len(text.encode("utf-8")) + 1

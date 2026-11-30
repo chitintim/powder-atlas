@@ -1,0 +1,462 @@
+"""Plain-English text: the ``why`` sentences, the day headline and the day confidence.
+
+Spec section 8. Text is for skiers: short sentences, numbers with units, a gloss for every
+technical word, never "NaN" or "None".
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC
+
+import numpy as np
+
+from powder_atlas.fetch.models import ResortForecast
+from powder_atlas.snow.bandmet import BandMet, ResortMet
+from powder_atlas.snow.params import DEFAULT_PARAMS, ModelParams
+from powder_atlas.snow.snapshot import ASPECT_NAMES, CellSnapshot
+
+from .classify import classify, compute_flags
+from .components import Components, compute_components, score_from_components
+
+BAND_LABEL = {"base": "Base", "mid": "Mid", "top": "Top"}
+BAND_RANK = {"base": 0, "mid": 1, "top": 2}
+
+CLASS_PHRASE = {
+    "cold_powder": "cold powder",
+    "powder": "powder",
+    "heavy_powder": "heavy powder",
+    "settled_powder": "settled powder",
+    "wind_affected": "wind-affected snow",
+    "wind_slab": "wind-packed snow",
+    "dust_on_crust": "a dusting on a crust",
+    "sun_crust": "sun crust",
+    "melt_freeze_crust": "melt-freeze crust",
+    "rain_crust": "rain crust",
+    "wet_snow": "wet snow",
+    "firm": "firm snow",
+    "unknown": "no fresh snow",
+}
+
+_UNDER_NAME = {
+    "rain": "hard rain crust",
+    "melt_freeze": "melt-freeze crust",
+    "sun": "sun crust",
+    "wind_slab": "wind-packed layer (hard, dense snow)",
+    "wet": "layer of wet snow",
+}
+_UNDER_SHORT = {
+    "rain": "rain crust",
+    "melt_freeze": "melt-freeze crust",
+    "sun": "sun crust",
+    "wind_slab": "wind-packed layer",
+    "wet": "wet layer",
+}
+
+
+@dataclass(frozen=True)
+class ScoredCell:
+    """A cell with everything the export needs."""
+
+    band: str
+    aspect: str
+    snap: CellSnapshot
+    comp: Components
+    score: int
+    cls: str
+    flags: list[str]
+    why: list[str]
+
+
+def score_cell(band: str, snap: CellSnapshot, p: ModelParams = DEFAULT_PARAMS) -> ScoredCell:
+    comp = compute_components(snap, p)
+    flags = compute_flags(snap, p)
+    cls = classify(snap, flags, p)
+    return ScoredCell(
+        band=band,
+        aspect=snap.aspect,
+        snap=snap,
+        comp=comp,
+        score=score_from_components(comp),
+        cls=cls,
+        flags=flags,
+        why=why_sentences(snap, comp, flags, cls, p),
+    )
+
+
+# ---------------------------------------------------------------------------------------
+# why
+
+
+def _cm(d: float, p: ModelParams = DEFAULT_PARAMS) -> int:
+    """Depth for display: 1 cm steps below 20 cm, 5 cm steps from 20 cm up."""
+    if d < p.depth_round_below_cm:
+        return int(round(d))
+    return int(p.depth_round_step_cm * round(d / p.depth_round_step_cm))
+
+
+def _rho(rho: float, p: ModelParams = DEFAULT_PARAMS) -> int:
+    """Density for display: nearest 5 kg/m3."""
+    return int(p.density_round_kg_m3 * round(rho / p.density_round_kg_m3))
+
+
+GATE_SENTENCE = (
+    "The weather model has little or no snow on the ground here, so new snow may sit on "
+    "grass or rocks."
+)
+
+
+def _density_sentence(rho: float, p: ModelParams) -> str:
+    lo, mid, hi = p.density_bins_kg_m3
+    r = _rho(rho, p)
+    if rho <= lo:
+        return f"Very light snow (about {r} kg/m³)."
+    if rho <= mid:
+        return f"Light snow (about {r} kg/m³)."
+    if rho <= hi:
+        return f"Medium-weight snow (about {r} kg/m³)."
+    return f"Heavy, dense snow (about {r} kg/m³)."
+
+
+def _depth_limit_sentence(s: CellSnapshot) -> str:
+    d = _cm(s.powder_depth_cm)
+    crusted = s.top in ("sun", "melt_freeze", "rain", "wet")
+    if d < 1:
+        return (
+            "No loose snow sits under the crust."
+            if crusted
+            else "There is almost no loose snow on top."
+        )
+    return f"Only about {d} cm of loose snow {'under the crust' if crusted else 'on top'}."
+
+
+def _surface_sentence(s: CellSnapshot) -> str:
+    return {
+        "sun": "A thin sun crust sits on top: the sun melted the surface and it froze again.",
+        "melt_freeze": "A melt-freeze crust (snow that thawed, then froze hard) is on top.",
+        "rain": "A hard rain crust is on top: rain soaked the snow, then it froze.",
+        "wet": "The surface is wet and heavy.",
+    }.get(
+        s.top or "none",
+        "The sun has warmed this slope, so the surface is getting heavy.",
+    )
+
+
+def _flag_sentence(flag: str, s: CellSnapshot) -> str | None:
+    if flag == "wind_scoured":
+        return "Wind has stripped snow from this slope; expect a firm, thin cover."
+    if flag == "wind_loaded":
+        return "Wind-drifted snow has collected here: a hard, packed layer is on top."
+    if flag == "rain_on_snow":
+        return "Rain fell on the snowpack in the last day."
+    if flag == "rain_snow_line_near":
+        return "The rain-snow line is close to this height."
+    if flag == "thin_cover_unknown":
+        d = _cm(s.powder_depth_cm)
+        if d < 1:
+            return "We do not know what is under the snow; it may be firm or bare in places."
+        return (
+            f"We do not know what is under the snow; with only about {d} cm it may be firm or bare "
+            "in places."
+        )
+    return None
+
+
+def why_sentences(
+    s: CellSnapshot,
+    c: Components,
+    flags: list[str],
+    cls: str,
+    p: ModelParams = DEFAULT_PARAMS,
+) -> list[str]:
+    """2 to 5 short sentences, most limiting factor first (spec 8.1)."""
+    if s.n_cohorts == 0:
+        n = max(1, s.window_h // 24)
+        out = [
+            "No snow has fallen in the last day."
+            if n == 1
+            else f"No snow has fallen in the last {n} days."
+        ]
+        if s.old in ("sun_crust", "melt_freeze_crust", "rain_crust"):
+            out.append("The old surface is a hard crust.")
+        else:
+            out.append("We do not know what the old surface is: it may be firm, icy or bare.")
+        out.append(
+            GATE_SENTENCE
+            if s.base_gate
+            else "This tool tracks new snow only. It does not know the snow depth on the ground."
+        )
+        return out
+
+    out: list[str] = []
+    used = {"depth": False, "density": False}
+    comps = c.as_dict()
+    limiting = sorted(
+        (
+            (v, k)
+            for k, v in comps.items()
+            if v < (p.why_layer_limit if k == "layering" else p.why_limit)
+        )
+    )[:3]
+    mentions_temp = False
+    gate_said = False
+    for _, key in limiting:
+        if key == "depth":
+            out.append(_depth_limit_sentence(s))
+            used["depth"] = True
+        elif key == "density":
+            if s.surface_density_kg_m3 is not None:
+                out.append(
+                    f"The snow is dense (about {_rho(s.surface_density_kg_m3, p)} kg/m³), "
+                    "so it will not feel light."
+                )
+                used["density"] = True
+        elif key == "wind":
+            if s.w10 >= 0.05:
+                out.append(
+                    f"Wind has packed or moved the snow here ({int(round(100 * s.w10))} % of "
+                    "the top 10 cm)."
+                )
+        elif key == "surface":
+            out.append(_surface_sentence(s))
+            mentions_temp = True
+        elif key == "layering":
+            out.append(
+                "Heavier snow sits on top of lighter snow (an upside-down storm), so skis may "
+                "sink through."
+            )
+        elif key == "underneath":
+            if s.under in _UNDER_NAME:
+                out.append(f"That new snow lies on a {_UNDER_NAME[s.under]}: expect to feel it.")
+            elif s.base_gate:
+                out.append(GATE_SENTENCE)
+                gate_said = True
+    if cls == "settled_powder" and s.hours_since_snow != float("inf"):
+        n = int(s.hours_since_snow // 24)
+        out.append(
+            f"This snow fell {n} days ago and has settled."
+            if n != 1
+            else "This snow fell 1 day ago and has settled."
+        )
+    n_flag = 0
+    for f in (
+        "wind_scoured",
+        "wind_loaded",
+        "rain_on_snow",
+        "rain_snow_line_near",
+        "gate",
+        "thin_cover_unknown",
+    ):
+        if f == "gate":
+            if s.base_gate and not gate_said and n_flag < 2:
+                out.append(GATE_SENTENCE)
+                gate_said = True
+                n_flag += 1
+            continue
+        if f in flags and n_flag < 2:
+            sent = _flag_sentence(f, s)
+            if sent:
+                out.append(sent)
+                n_flag += 1
+    if not used["depth"] and c.depth >= p.why_asset:
+        out.append(f"About {_cm(s.powder_depth_cm)} cm of loose snow on top.")
+        used["depth"] = True
+    if not used["density"] and c.density >= p.why_asset and s.surface_density_kg_m3 is not None:
+        out.append(_density_sentence(s.surface_density_kg_m3, p))
+        used["density"] = True
+    if s.t24_c <= p.cold_context_t_c and not mentions_temp and len(out) < p.why_max_sentences:
+        out.append(f"It is cold ({int(round(s.t24_c))} °C), so the snow stays dry.")
+    if len(out) < 3:
+        if not used["depth"] and s.powder_depth_cm >= 1:
+            out.append(f"About {_cm(s.powder_depth_cm)} cm of loose snow on top.")
+        if len(out) < 3 and s.surface_density_kg_m3 is not None and not used["density"]:
+            out.append(_density_sentence(s.surface_density_kg_m3, p))
+    if len(out) < 2:
+        out.append("There is very little loose snow to ski on here.")
+    return out[: p.why_max_sentences]
+
+
+# ---------------------------------------------------------------------------------------
+# headline
+
+
+def _limiting_phrase(cell: ScoredCell, p: ModelParams) -> str | None:
+    s, c = cell.snap, cell.comp
+    if s.n_cohorts == 0:
+        n = max(1, s.window_h // 24)
+        return f"no snow has fallen in the last {n} days" if n > 1 else "no snow in the last day"
+    if s.under in ("rain", "melt_freeze", "sun") and c.depth < p.why_limit:
+        return f"{_UNDER_SHORT[s.under]} under a dusting of new snow"
+    cands = sorted((v, k) for k, v in c.as_dict().items() if v < 0.9)
+    for _, k in cands:
+        ph = _component_phrase(k, cell)
+        if ph:
+            return ph
+    return None
+
+
+def _component_phrase(key: str, cell: ScoredCell) -> str | None:
+    s = cell.snap
+    if key == "depth":
+        d = _cm(s.powder_depth_cm)
+        return f"only about {d} cm of loose snow" if d >= 1 else "almost no loose snow"
+    if key == "density":
+        return "dense snow"
+    if key == "wind":
+        return "snow packed or stripped by wind"
+    if key == "surface":
+        return {
+            "sun": "a sun crust",
+            "melt_freeze": "a melt-freeze crust",
+            "rain": "a rain crust",
+            "wet": "wet snow",
+        }.get(s.top or "none", "sun-warmed snow")
+    if key == "layering":
+        return "heavy snow on top of light snow"
+    if key == "underneath":
+        return f"a {_UNDER_SHORT[s.under]} under the snow" if s.under in _UNDER_SHORT else None
+    return None
+
+
+def best_cell(cells: list[ScoredCell]) -> ScoredCell:
+    """Highest score; ties go to the higher band, then N, NE, E ..."""
+    return max(
+        cells,
+        key=lambda c: (c.score, BAND_RANK[c.band], -ASPECT_NAMES.index(c.aspect)),
+    )
+
+
+def day_headline(
+    cells: list[ScoredCell], kind: str, confidence: str, p: ModelParams = DEFAULT_PARAMS
+) -> str:
+    """One plain sentence for the day, from the best cell (spec 8.2)."""
+    b = best_cell(cells)
+    past = kind == "past"
+    where = f"{BAND_LABEL[b.band]} {b.aspect} slopes"
+    d = _cm(b.snap.powder_depth_cm)
+    if b.score >= p.headline_good:
+        rho = b.snap.surface_density_kg_m3 or 0.0
+        lo, mid, _ = p.density_bins_kg_m3
+        kind_word = "light" if rho <= mid else "medium"
+        verb = "had" if past else "have"
+        text = f"{where} {verb} the best snow: about {d} cm of {kind_word} powder"
+        caveat = None
+        for k in ("wind", "surface", "layering", "underneath"):
+            if getattr(b.comp, k) < p.headline_caveat_below:
+                caveat = _component_phrase(k, b)
+                if caveat:
+                    break
+        text += f", with {caveat}." if caveat else "."
+    elif b.score >= p.headline_mixed:
+        verb = "was" if past else "is"
+        text = f"Mixed day: the best snow {verb} on {where} (about {d} cm, {CLASS_PHRASE[b.cls]})."
+    else:
+        ph = _limiting_phrase(b, p) or "thin or heavy snow"
+        text = f"No good powder: {ph}."
+    if confidence == "low":
+        text = "Uncertain: " + text[0].lower() + text[1:]
+    return text
+
+
+# ---------------------------------------------------------------------------------------
+# confidence (D8)
+
+
+def _handover_precip_mismatch(fc: ResortForecast, snap_h: int, p: ModelParams) -> bool:
+    """True if the snapshot is after a model hand-over and the two models' 72 h precipitation
+    totals before it differ by more than a factor of 2 (M11). Precipitation is never rescaled."""
+    n = len(fc.time_utc)
+    src = np.asarray(fc.model_by_hour.get("surface", np.full(n, "")))
+    for h in np.nonzero(src[1:] != src[:-1])[0] + 1:
+        if snap_h < h:
+            continue
+        a, b = str(src[h - 1]), str(src[h])
+        if a not in fc.precip_by_model_mm or b not in fc.precip_by_model_mm:
+            continue
+        lo = max(0, h - p.handover_precip_window_h)
+        pa = float(np.nansum(fc.precip_by_model_mm[a][lo:h]))
+        pb = float(np.nansum(fc.precip_by_model_mm[b][lo:h]))
+        top, bot = max(pa, pb), min(pa, pb)
+        if top >= p.conf_precip_small_mm and top > p.handover_precip_ratio * bot:
+            return True
+    return False
+
+
+def day_confidence(
+    fc: ResortForecast,
+    res: ResortMet,
+    mid: BandMet,
+    snap_h: int,
+    kind: str,
+    p: ModelParams = DEFAULT_PARAMS,
+) -> str:
+    """low / medium / high from lead time and the agreement of the two models (spec 8.3)."""
+    n = len(fc.time_utc)
+    lo, hi = max(0, snap_h - 23), min(n, snap_h + 8)
+    win = np.arange(lo, hi)
+    # lead time
+    if kind == "past":
+        lead_pts = p.conf_past_points
+    else:
+        snap_t = fc.time_utc[snap_h].astype("datetime64[s]").astype("int64")
+        fetched = int(fc.fetched_at.astimezone(UTC).timestamp())
+        lead_h = max(0.0, (snap_t - fetched) / 3600.0)
+        lead_pts = p.conf_lead_far_points
+        for limit, pts in p.conf_lead_points:
+            if lead_h <= limit:
+                lead_pts = pts
+                break
+    gap = bool((~res.valid[win]).any())
+    if _handover_precip_mismatch(fc, snap_h, p):
+        return "low"
+
+    models = [m for m, a in fc.precip_by_model_mm.items() if np.isfinite(a[win]).any()]
+    ifs = [m for m in models if m.startswith("ecmwf")]
+    hires = [m for m in models if not m.startswith("ecmwf")]
+    single = not (ifs and hires)
+    agree = 0
+    if not single:
+        m1, m2 = hires[0], ifs[0]
+        a1, a2 = fc.precip_by_model_mm[m1][win], fc.precip_by_model_mm[m2][win]
+        both = np.isfinite(a1) & np.isfinite(a2)
+        p1, p2 = float(a1[both].sum()), float(a2[both].sum())
+        top = max(p1, p2)
+        if top < p.conf_precip_small_mm or abs(p1 - p2) / top <= p.conf_precip_good:
+            pp = 1
+        elif abs(p1 - p2) / top <= p.conf_precip_ok:
+            pp = 0
+        else:
+            pp = -1
+        # temperatures reduced to the mid band with a fixed lapse rate
+        wet_h = np.isfinite(mid.precip_mm[win]) & (mid.precip_mm[win] >= p.rsl_min_precip_mm)
+        z = mid.height_m
+        lapse = p.conf_lapse_k_per_km / 1000.0
+        t1 = fc.temp_by_model_c.get(m1)
+        t2 = fc.temp_by_model_c.get(m2)
+        dt = 0.0
+        if t1 is not None and t2 is not None:
+            r1 = t1[win] - lapse * (z - fc.grid_elevation_m.get(m1, z))
+            r2 = t2[win] - lapse * (z - fc.grid_elevation_m.get(m2, z))
+            ok = wet_h & np.isfinite(r1) & np.isfinite(r2)
+            if ok.any():
+                dt = float(np.abs(r1 - r2)[ok].max())
+        crit = bool((wet_h & (np.abs(mid.temp_c[win]) <= p.conf_t_critical_c)).any())
+        if (not crit) or dt <= p.conf_dt_good_k:
+            tp = 1
+        elif crit and dt > p.conf_dt_bad_k:
+            tp = -1
+        else:
+            tp = 0
+        phase = wet_h & (np.abs(mid.snow_fraction[win] - mid.jennings_p[win]) > p.conf_phase_diff)
+        if int(phase.sum()) >= p.conf_phase_hours:
+            tp = -1
+        agree = pp + tp
+    total = lead_pts + agree
+    if gap:
+        return "low"
+    level = (
+        "high" if total >= p.conf_high_sum else "medium" if total >= p.conf_medium_sum else "low"
+    )
+    if single and level == "high":
+        level = "medium"
+    return level
