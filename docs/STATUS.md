@@ -138,9 +138,13 @@ Most important first.
    There is no correction for altitude.
 5. **Crust, wind and sun rules are untuned.** Sun crust may be over-called.
 6. **Model hand-over.** Where the weather model changes mid-forecast, band
-   temperatures step by a median 1.5 K (base) and up to 11 K at single resorts
-   (spec section 11). The correction was tried, made it worse, and is off. Forecast
-   days 3 to 6 can show these steps.
+   temperatures step by a median 1.4 to 2.2 K and up to 8.5 K at single resorts,
+   after removing the real weather change (measured in
+   [evaluation 04](evaluation/04_model_handover.md)). In 4 of 108 cases the step
+   flipped rain to snow or back. Two corrections were tried; neither passed its
+   acceptance test, so both are off. The largest steps come from bands that sit
+   above both models' grid cells, where the two models describe the air
+   differently. Forecast days 3 to 6 can show these steps.
 7. **One quiet stretch only.** The observation check covers one dry-ish 10-day
    window. No snowy-week check. In today's real output the French weather-pattern
    sentences appear on only 4 days (the rain-snow limit rule of thumb, at 4 resorts); the
@@ -233,7 +237,7 @@ reach the airport at night.
 9. **Density model not adopted** (above). Rules stay until someone decides.
 10. **Below the grid cell, use a fixed -6.5 K/km** (better at all four Utah sites,
     and it restored part of the Les Deux Alpes snow).
-11. **Model hand-over correction is OFF** because it made steps larger. Days after a
+11. **Model hand-over corrections are OFF**: two were tried and neither passed its test. Days after a
     hand-over get low confidence when the two models differ by more than 2x on precipitation.
 12. **Weather-context sentences need snow.** The Japanese forecaster-rule sentences need at least 10 cm of modelled snow for the heavy-snow wording, and the regional-context rules need modelled snow at all.
 13. **Ensemble stage writes separate files** with raw member shares, labelled uncalibrated.
@@ -294,6 +298,6 @@ Nothing in this list has been done.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit
 - [design/02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec, with worked examples
 - [design/review_2026-11-30.md](design/review_2026-11-30.md): the design review and its Resolution
-- [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md)
+- [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md), [04_model_handover.md](evaluation/04_model_handover.md)
 - [DATA_LICENSES.md](../DATA_LICENSES.md): every data source, credit string and unconfirmed item
 - [CONTRIBUTING.md](../CONTRIBUTING.md)

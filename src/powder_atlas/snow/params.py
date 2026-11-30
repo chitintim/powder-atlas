@@ -51,6 +51,15 @@ class ModelParams:
     # the profile and cell-height change, not from a 2 m bias. So this is OFF until the two
     # models' band temperatures can be compared in the overlap. HEURISTIC.
     handover_correction: bool = False
+    # Band-level hand-over correction (docs/evaluation/04_model_handover.md): for bands below
+    # BOTH models' cells, add the mean (primary - fallback) band temperature of the last
+    # ``handover_window_h`` hours to the fallback after the hand-over, fading over
+    # ``handover_fade_h``. Bands above a cell get nothing. Separate from the flag above, which
+    # keeps the old resort-wide 2 m offset (measured worse). NOT ADOPTED: on the 2026-11-30
+    # cache it applies to 33 of 108 band cases and raises the median |step| from 1.47 to 1.79 K
+    # (docs/evaluation/04_model_handover.md), so it stays OFF.
+    handover_band_correction: bool = False
+    handover_window_h: int = 24
     handover_fade_h: float = 48.0
     # Days after a hand-over are 'low' confidence if the two models' precipitation totals over
     # the last 72 h before it differ by more than this factor. HEURISTIC.

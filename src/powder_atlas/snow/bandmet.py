@@ -67,6 +67,9 @@ class ResortMet:
     snow_depth_m: np.ndarray  # model snow depth at the grid cell; used only as a gate (M1)
     handover_h: tuple[int, ...] = ()  # hours where the surface source model changes
     handover_offset_k: tuple[float, ...] = ()  # temperature offset applied after each (M11)
+    # Band-level correction (docs/evaluation/04_model_handover.md): bands that got no correction
+    # because they are not below BOTH models' cells at a hand-over (no like-for-like comparison).
+    handover_uncorrected: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------------------
@@ -225,6 +228,62 @@ def handover_temperature_shift(
     return shift, tuple(hours), tuple(offsets)
 
 
+@dataclass(frozen=True)
+class HandoverOffsets:
+    """Band-level hand-over offsets: one entry per usable surface hand-over."""
+
+    hours: tuple[int, ...] = ()
+    offsets_k: tuple[float, ...] = ()  # mean (primary - fallback) band temperature, last 24 h
+    ceiling_m: tuple[float, ...] = ()  # a band is comparable only at or below this height
+
+
+def handover_band_offsets(fc: ResortForecast, params: ModelParams) -> HandoverOffsets:
+    """Offsets that would remove the step of the band temperature at each surface hand-over.
+
+    Only for bands BELOW both models' cell heights: there each model gives the band the same
+    way, its own 2 m temperature moved with the fixed lapse from its own cell height, so the two
+    can be compared like for like. At a change from model A to model B the offset is the mean
+    over the last ``handover_window_h`` hours of ``band_A - band_B`` (the band height cancels:
+    ``T2_A - T2_B + lapse * (z_B - z_A)``, lapse in K/m). The ceiling is ``min(z_A, z_B)``.
+    """
+    n = len(fc.time_utc)
+    src = np.asarray(fc.model_by_hour.get("surface", np.full(n, "")))
+    change = np.nonzero(src[1:] != src[:-1])[0] + 1
+    lapse = params.below_surface_lapse_k_per_km / 1000.0
+    hours: list[int] = []
+    offs: list[float] = []
+    ceil: list[float] = []
+    for h in change:
+        a, b = str(src[h - 1]), str(src[h])
+        if not a or not b or a not in fc.temp_by_model_c or b not in fc.temp_by_model_c:
+            continue
+        za, zb = fc.grid_elevation_m.get(a), fc.grid_elevation_m.get(b)
+        if za is None or zb is None:
+            continue
+        lo = max(0, int(h) - params.handover_window_h)
+        d = fc.temp_by_model_c[a][lo:h] - fc.temp_by_model_c[b][lo:h] + lapse * (zb - za)
+        if np.isfinite(d).sum() < max(1, (h - lo) // 2):
+            continue
+        hours.append(int(h))
+        offs.append(float(np.nanmean(d)))
+        ceil.append(float(min(za, zb)))
+    return HandoverOffsets(tuple(hours), tuple(offs), tuple(ceil))
+
+
+def handover_band_shift(
+    offsets: HandoverOffsets, z_b: float, n: int, params: ModelParams
+) -> np.ndarray:
+    """Temperature shift (K, length ``n``) for the band at ``z_b``: the offset added to the
+    fallback model after each hand-over, fading linearly to zero over ``handover_fade_h``."""
+    shift = np.zeros(n)
+    for h, off, ceiling in zip(offsets.hours, offsets.offsets_k, offsets.ceiling_m, strict=True):
+        if z_b > ceiling:
+            continue
+        k = np.arange(h, n)
+        shift[h:] += off * np.clip(1.0 - (k - h) / params.handover_fade_h, 0.0, 1.0)
+    return shift
+
+
 # ---------------------------------------------------------------------------------------
 # main entry points
 
@@ -243,6 +302,12 @@ def _clean_inputs(fc: ResortForecast, params: ModelParams) -> dict[str, np.ndarr
     out["tshift"] = np.zeros(len(out["temp"]))
     out["handover_h"] = ()
     out["handover_offset_k"] = ()
+    out["band_offsets"] = HandoverOffsets()
+    if params.handover_band_correction:
+        bo = handover_band_offsets(fc, params)
+        out["band_offsets"] = bo
+        out["handover_h"] = bo.hours
+        out["handover_offset_k"] = bo.offsets_k
     if params.handover_correction:
         shift, hours, offs = handover_temperature_shift(fc, params)
         out["tshift"] = shift
@@ -327,6 +392,11 @@ def band_meteorology(
     p_fb = c["pres"] * thermo.pressure_at_height_hpa(z_b) / thermo.pressure_at_height_hpa(z_g)
     fb_t, fb_rh, fb_p = ~np.isfinite(t_b), ~np.isfinite(rh_b), ~np.isfinite(p_b)
     t_b = np.where(fb_t, t_fb, t_b)
+    # Hand-over correction (band level, below both models' cells only). Applied AFTER the
+    # humidity above was built, so relative humidity is unchanged by the offset.
+    bo = c.get("band_offsets")
+    if bo is not None and bo.hours:
+        t_b = t_b + handover_band_shift(bo, z_b, len(t_b), params)
     rh_b = np.where(fb_rh, np.clip(c["rh"], 1.0, 100.0), rh_b)
     p_b = np.where(fb_p, p_fb, p_b)
     fallback = surf_ok & (fb_t | fb_rh | fb_p)
@@ -414,6 +484,12 @@ def resort_meteorology(
         fc, clean["zg"], clean["temp"], params, fc.temp_c + clean["tshift"][:, None]
     )
     fl = np.where(np.isfinite(fc.freezing_level_m), fc.freezing_level_m, derived)
+    bo = clean["band_offsets"]
+    uncorrected = (
+        tuple(k for k, z in zip(BANDS, elevations_m, strict=True) if z > min(bo.ceiling_m))
+        if bo.hours
+        else ()
+    )
     return ResortMet(
         time_utc=fc.time_utc,
         valid=valid,
@@ -427,4 +503,5 @@ def resort_meteorology(
         snow_depth_m=fc.snow_depth_m,
         handover_h=clean["handover_h"],
         handover_offset_k=clean["handover_offset_k"],
+        handover_uncorrected=uncorrected,
     )
