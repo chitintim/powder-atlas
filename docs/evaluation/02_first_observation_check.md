@@ -377,3 +377,18 @@ resorts is the cost we can see; both need a different period and independent obs
 these fixes (Utah totals are still 0.44 to 0.46 of the gauge at three sites, caused by the missing
 28 Nov HRRR storm upstream of our code), so the one unresolved large error in the first check is
 still unresolved.
+
+**Second freezing-level change (2026-11-30, free-air start).** In the below-the-cell case the
+extrapolation now starts from the lowest valid pressure level at least 50 m above ground instead of
+the 2 m temperature (2 m over snow sits in an inversion; the bulletin level is a free-air quantity).
+
+| Freezing level, 16 French resorts, 640 hours | before today | after first change | after this change |
+|---|---|---|---|
+| Mean MAE over resorts (m) | 317 | 368 | 164 |
+| Resorts worse than after the first change | n/a | n/a | 0 of 16 |
+| Resorts with negative bias (model too low) | not recorded | 15 of 16 | 3 of 16 |
+| Hours at the ground (clamped) | 448 | 2 | 0 |
+
+All three acceptance criteria were met (MAE below 317, worse at no more than 4 resorts, ground under 5 %).
+A rule chosen on these 9 days still needs a different period to be validated.
+

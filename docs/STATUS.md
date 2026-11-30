@@ -85,7 +85,7 @@ own reasoning.
 
 Counts are from fresh runs on 2026-11-30.
 
-- **Python tests:** 1,304 passed (`uv run --all-groups pytest -q`).
+- **Python tests:** 1,307 passed (`uv run --all-groups pytest -q`).
 - **Front-end tests:** 740 passed (`npm --prefix web test`).
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
@@ -186,10 +186,12 @@ Late November had little snow where we looked, so most days were zero against ze
 - The same check was re-run in the evening against the fixed model (addendum in
   that note). Temperature improved at three of the four Utah sites (for example
   Atwater from -3.1 K to -0.2 K bias). Les Deux Alpes improved but is still far
-  too low. One thing got worse: the freezing level, now extended below the grid
-  cell, sits too low on average (mean error 317 m before, 368 m after, worse at
-  11 of 16 French resorts), and La Grave lost snow (ratio 0.94 to 0.50). A fix
-  chosen because of this check cannot be validated by the same check.
+  too low. Two things got worse at first: the freezing level, extended below
+  the grid cell from the cold surface temperature, sat too low (mean error 317 m
+  before, 368 m after), and La Grave lost snow (ratio 0.94 to 0.50). The freezing
+  level is now extended from the free air instead, which brought its mean error
+  to 164 m with no resort worse; the La Grave loss remains. A fix chosen because
+  of this check cannot be validated by the same check.
 - Japan: the rain and snow split went the right way on the clear cases. It missed
   Nozawa Onsen on 29 Nov (3 of 48 mm as snow at about 0 C), and the station read 5 K
   warmer than the model.

@@ -192,6 +192,7 @@ check): if every node is at or below 0 C there is no crossing in the column and 
 found with the same rule as the band temperature (3.2), `z0 = z_g + T2 / 6.5 K/km`, down to sea level, and reported as 0 if the
 column is still at or below 0 C there. It used to report the cell height, which contradicted the Meteo-France freezing level
 in 1 to 8 of 40 hours at 11 of 16 French resorts (38 of 40 clamped hours at Les Deux Alpes, cell 2694 m). Display only: it never enters the score.
+Amended 2026-11-30 (second): in that below-the-cell case the start is the free air, not the 2 m temperature (a surface inversion over snow is colder than the bulletin's free-air level): the lowest valid level at least 50 m above ground, extended down with the same 6.5 K/km to 0 C (floor 0 m); with no valid level the 2 m rule above applies. The band temperature (3.2) keeps the 2 m temperature.
 
 3.11 Worked example (checks 3.1 to 3.7; real code values). Cell height `z_g` = 629 m, `T2` = 0.8 C, RH 95 %, `p_sfc` =
 940 hPa, `u10` = 6 m/s. Levels (Z m, T C, RH %, wind m/s): 925 hPa (780, -1.2, 90, 9); 850 (1470, -4.5, 85, 12); 700

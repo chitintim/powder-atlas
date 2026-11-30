@@ -134,18 +134,13 @@ def test_freezing_level_derived_from_profile() -> None:
 
 
 def test_freezing_level_whole_column_below_zero_extrapolates_below_the_cell() -> None:
-    # Cell 800 m at -5 C, all levels colder: 0 C is reached 5 / 0.0065 = 769.2 m lower.
-    fc = make_forecast(n=6, cell_m=800.0, t2=-5.0)
+    # Cell 800 m at -5 C; the lowest free-air level at least 50 m up is 1500 m at -1 C (the
+    # 800 m level is inside the margin), so 0 C is 1 / 0.0065 = 153.8 m below it (amended
+    # 2026-11-30: the start is the free-air level, not the 2 m temperature).
+    temps = (-8.0, -1.0, np.nan, -18.0, -26.0, -38.0)
+    fc = make_forecast(n=6, cell_m=800.0, t2=-5.0, level_temps=temps)
     fl = bandmet.derive_freezing_level_m(fc, fc.surface_elevation_m, fc.temp_2m_c, DEFAULT_PARAMS)
-    assert np.allclose(fl, 800.0 - 5.0 / 0.0065)
-    # exactly 0 C at the cell: the cell height
-    fc0 = make_forecast(n=6, cell_m=800.0, t2=0.0)
-    assert np.allclose(
-        bandmet.derive_freezing_level_m(
-            fc0, fc0.surface_elevation_m, fc0.temp_2m_c, DEFAULT_PARAMS
-        ),
-        800.0,
-    )
+    assert np.allclose(fl, 1500.0 - 1.0 / 0.0065)
 
 
 def test_freezing_level_still_cold_at_sea_level_reports_zero() -> None:
@@ -170,7 +165,8 @@ def test_freezing_level_keeps_model_value_when_finite() -> None:
     assert np.allclose(res2.freezing_level_m, 0.0)  # 700 - 923 m: below sea level -> 0
     fc3 = make_forecast(n=24, cell_m=1500.0, t2=-3.0)
     res3 = bandmet.resort_meteorology(fc3, (1200.0, 1800.0, 2500.0))
-    assert np.allclose(res3.freezing_level_m, 1500.0 - 3.0 / 0.0065)
+    # lowest free-air level >= 50 m above the cell: 3100 m at -18 C (2000 m is NaN)
+    assert np.allclose(res3.freezing_level_m, 3100.0 - 18.0 / 0.0065)
 
 
 def test_fill_gaps_short_gap_filled_long_gap_kept() -> None:

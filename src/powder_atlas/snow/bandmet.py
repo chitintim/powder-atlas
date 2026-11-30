@@ -153,8 +153,20 @@ def derive_freezing_level_m(
     # Below the cell: T(z) = T2 + lapse * (z - z_g) with lapse < 0, so T rises going down; it
     # reaches 0 C at z_g - T2 / |lapse| (T2 <= 0 here), but not below sea level (then 0).
     lapse = params.below_surface_lapse_k_per_km / 1000.0
+    # Amended 2026-11-30: start from the lowest valid free-air level (>= 50 m above ground)
+    # instead of the 2 m temperature, which over snow sits in a surface inversion.
+    lvl_h = _nodes(fc, z_g, params.level_margin_m)
+    lvl_ok = np.isfinite(lvl_h) & np.isfinite(prof)
+    lvl_h = np.where(lvl_ok, lvl_h, np.inf)
+    low = np.argmin(lvl_h, axis=1)
+    rows = np.arange(lvl_h.shape[0])
+    h_f = lvl_h[rows, low]
+    t_f = np.where(lvl_ok[rows, low], prof[rows, low], np.nan)
+    use_free = np.isfinite(h_f) & np.isfinite(t_f)
+    h_ref = np.where(use_free, h_f, z_g)
+    t_ref = np.where(use_free, t_f, temp2m)
     with np.errstate(invalid="ignore", divide="ignore"):
-        z_cold = np.clip(z_g + (0.0 - temp2m) / lapse, 0.0, None)
+        z_cold = np.clip(h_ref + (0.0 - t_ref) / lapse, 0.0, None)
     return np.where(has_cross, best, np.where(all_cold, z_cold, np.nan))
 
 
