@@ -2,6 +2,7 @@ import { BAND_KEYS, type BandKey, type BandSummary, type Day } from '../data/typ
 import { BAND_LABELS } from '../lib/classes';
 import { compass16, dayParts, densityWord, fmtNum, fmtUnit } from '../lib/format';
 import { h } from '../ui/dom';
+import { noData, valueOrNoData } from '../ui/noData';
 
 interface Row {
   label: string;
@@ -9,7 +10,12 @@ interface Row {
   value: (b: BandSummary) => string;
 }
 
-const range = (lo: number | null, hi: number | null): string => (lo === null && hi === null ? '–' : `${fmtNum(lo)} to ${fmtNum(hi)}\u00a0°C`);
+export const range = (lo: number | null, hi: number | null): string => {
+  if (lo === null && hi === null) return '–';
+  if (lo === null) return `up to ${fmtNum(hi)}\u00a0°C`;
+  if (hi === null) return `from ${fmtNum(lo)}\u00a0°C`;
+  return `${fmtNum(lo)} to ${fmtNum(hi)}\u00a0°C`;
+};
 
 export const SUMMARY_ROWS: readonly Row[] = [
   { label: 'New snow, 24 h', value: (b) => fmtUnit(b.new_snow_24h_cm, 'cm') },
@@ -56,7 +62,7 @@ export function renderBandSummary(day: Day, elevations: Record<BandKey, number>)
             h('th', { scope: 'row' }, row.label, row.help ? h('span', { class: 'row-help' }, row.help) : null),
             order.map((b) => {
               const bs = byBand.get(b);
-              return h('td', null, bs ? row.value(bs) : '–');
+              return h('td', null, bs ? valueOrNoData(row.value(bs)) : noData());
             }),
           ),
         ),

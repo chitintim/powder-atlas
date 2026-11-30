@@ -3,6 +3,7 @@ import { ASPECTS } from '../data/types';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
 import { compass16, dayParts, fmtInstant, fmtNum } from '../lib/format';
 import { h, s, setChildren } from '../ui/dom';
+import { noData } from '../ui/noData';
 
 /** Design 06 section 1, word for word. Shown in every state of the avalanche panel, under the 3D view and on the about page. */
 export const AVALANCHE_RULE = STANDING_DISCLAIMER;
@@ -193,9 +194,11 @@ export function renderAvalanche(f: AvalancheFile, now: number): HTMLElement[] {
   return out;
 }
 
+export const OFFICIAL_PAGE_LABEL = 'Open the official avalanche page';
+
 /** When a loaded file could not be read: no partial rating, a link where the design names one, and a way to retry. */
-export function renderLoadFailed(region: string | null, retry?: () => void): HTMLElement[] {
-  const link = region ? GENERIC_OFFICIAL[region] : undefined;
+export function renderLoadFailed(region: string | null, retry?: () => void, officialUrl?: string | null): HTMLElement[] {
+  const link = officialUrl ? { href: officialUrl, label: OFFICIAL_PAGE_LABEL } : region ? GENERIC_OFFICIAL[region] : undefined;
   const out: (HTMLElement | null)[] = [
     h('p', { class: 'error av-load-failed', role: 'alert' }, `${LOAD_FAILED}. ${LOAD_FAILED_DETAIL}`),
     link ? h('p', null, h('a', { class: 'av-link av-link-main', href: link.href, rel: 'noopener noreferrer' }, link.label)) : h('p', null, 'We have no link to an official bulletin for this area here. Check local sources before you go.'),
@@ -215,7 +218,7 @@ export function renderRecentLoading(day: Day, modelRun?: string): HTMLElement {
   const rows = BAND_ROWS.map(([key, label]) => {
     const b = day.bands_summary.find((x) => x.band === key);
     if (!b) return null;
-    return h('tr', null, h('th', { scope: 'row' }, label), h('td', null, b.new_snow_24h_cm === null ? '–' : `${fmtNum(b.new_snow_24h_cm)} cm`), h('td', null, b.new_snow_72h_cm === null ? '–' : `${fmtNum(b.new_snow_72h_cm)} cm`));
+    return h('tr', null, h('th', { scope: 'row' }, label), h('td', null, b.new_snow_24h_cm === null ? noData() : `${fmtNum(b.new_snow_24h_cm)} cm`), h('td', null, b.new_snow_72h_cm === null ? noData() : `${fmtNum(b.new_snow_72h_cm)} cm`));
   });
   const winds = day.bands_summary.filter((b) => b.wind_max_kmh !== null);
   const top = winds.reduce<(typeof winds)[number] | null>((m, b) => (m === null || (b.wind_max_kmh as number) > (m.wind_max_kmh as number) ? b : m), null);
@@ -252,6 +255,8 @@ export interface AvalancheSectionOptions {
   retry?: () => Promise<AvalancheFile>;
   /** Registry region of the resort: picks the generic official link when loading failed. */
   region?: string | null;
+  /** The index's `avalanche_url` for the resort: the link shown when loading failed. */
+  officialUrl?: string | null;
   /** generated_at of the resort file, for the model run time. */
   modelRun?: string;
 }
@@ -274,7 +279,7 @@ export function createAvalancheSection(opts: AvalancheSectionOptions): Avalanche
     setChildren(body, ...renderLoadFailed(opts.region ?? null, retry ? () => {
       setChildren(body, h('p', { class: 'note', role: 'status' }, 'Loading avalanche information…'));
       retry().then(show, failed);
-    } : undefined));
+    } : undefined, opts.officialUrl));
     shown = false;
     paintRecent();
   }

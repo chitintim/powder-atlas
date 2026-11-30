@@ -3,6 +3,7 @@ import { BAND_LABELS } from '../lib/classes';
 import { compass16, dayParts, fmtNum } from '../lib/format';
 import { dayBoundaries, extent, linePath, linearScale, niceRange, nowIndex, sumSeries, ticks } from '../lib/timeline';
 import { clear, h, s } from '../ui/dom';
+import { noData, valueOrNoData } from '../ui/noData';
 import { createRadioGroup } from '../ui/radioGroup';
 
 const HOUR_W = 5;
@@ -27,14 +28,15 @@ export function summariseHourly(hourly: Hourly, band: BandKey): string {
   const first = hourly.time[0]?.slice(0, 10);
   const last = hourly.time[hourly.time.length - 1]?.slice(0, 10);
   const b = hourly.bands[band];
-  const snow = sumSeries(b.snowfall_cm);
-  const rain = sumSeries(b.rain_mm);
+  const snow = extent(b.snowfall_cm) === null ? null : sumSeries(b.snowfall_cm);
+  const rain = extent(b.rain_mm) === null ? null : sumSeries(b.rain_mm);
   const t = extent(b.temp_c);
   const w = extent(b.wind_kmh);
   const range = first && last ? `${dayParts(first).long} to ${dayParts(last).long}` : 'the period';
   return [
     `Hourly chart for the ${BAND_LABELS[band].toLowerCase()} band, ${range}.`,
-    `Total snowfall ${fmtNum(snow)} cm, total rain ${fmtNum(rain, 1)} mm.`,
+    snow === null ? 'Snowfall: no data.' : `Total snowfall ${fmtNum(snow)} cm.`,
+    rain === null ? 'Rain: no data.' : `Total rain ${fmtNum(rain, 1)} mm.`,
     t ? `Temperature from ${fmtNum(t[0])} to ${fmtNum(t[1])} degrees Celsius.` : '',
     w ? `Wind up to ${fmtNum(w[1])} km/h.` : '',
     'The same numbers are in the table below the chart.',
@@ -141,13 +143,13 @@ export function createTimeline(hourly: Hourly, opts: { now?: () => number } = {}
         'tr',
         null,
         h('th', { scope: 'row' }, `${dayParts(t.slice(0, 10)).long} ${t.slice(11, 16)}`),
-        h('td', null, fmtNum(b.snowfall_cm[i], 1)),
-        h('td', null, fmtNum(b.rain_mm[i], 1)),
-        h('td', null, fmtNum(b.temp_c[i], 1)),
-        h('td', null, fmtNum(b.wet_bulb_c[i], 1)),
-        h('td', null, fmtNum(b.wind_kmh[i])),
-        h('td', null, b.wind_dir_deg[i] === null || b.wind_dir_deg[i] === undefined ? '–' : compass16(b.wind_dir_deg[i] as number)),
-        h('td', null, fmtNum(b.new_snow_density_kg_m3[i])),
+        h('td', null, valueOrNoData(fmtNum(b.snowfall_cm[i], 1))),
+        h('td', null, valueOrNoData(fmtNum(b.rain_mm[i], 1))),
+        h('td', null, valueOrNoData(fmtNum(b.temp_c[i], 1))),
+        h('td', null, valueOrNoData(fmtNum(b.wet_bulb_c[i], 1))),
+        h('td', null, valueOrNoData(fmtNum(b.wind_kmh[i]))),
+        h('td', null, b.wind_dir_deg[i] === null || b.wind_dir_deg[i] === undefined ? noData() : compass16(b.wind_dir_deg[i] as number)),
+        h('td', null, valueOrNoData(fmtNum(b.new_snow_density_kg_m3[i]))),
       ),
     );
     clear(tableHost);

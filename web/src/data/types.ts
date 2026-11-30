@@ -89,6 +89,8 @@ export interface IndexResort {
   elevation: Elevation;
   /** Optional. The contract puts `status` in the resort file; the index may repeat it so the list can tag stale resorts. */
   status?: ResortStatus;
+  /** Official avalanche page for the area, or null. A link only. */
+  avalanche_url?: string | null;
   /** Days in this resort's own local time, oldest first, with exactly one `today`. */
   outlook: OutlookDay[];
 }
@@ -135,12 +137,25 @@ export interface BandSummary {
   sunshine_h: number | null;
 }
 
+export const CONTEXT_BASES = ['description', 'rule'] as const;
+export type ContextBasis = (typeof CONTEXT_BASES)[number];
+export const MAX_CONTEXT_LINES = 3;
+
+export interface ContextLine {
+  text: string;
+  basis: ContextBasis;
+  /** A short citation; `null` when there is none. */
+  source: string | null;
+}
+
 export interface Day {
   date: string;
   kind: DayKind;
   headline: string;
   confidence: Confidence;
   bands_summary: BandSummary[];
+  /** Optional, at most 3 lines of regional weather background. Never part of a score. */
+  context?: ContextLine[];
   cells: Cell[];
 }
 
@@ -287,6 +302,8 @@ export interface TerrainIndexEntry {
   camera: TerrainCamera | null;
   /** For example "sparse OSM data" (fewer than 10 runs mapped). */
   coverage: string | null;
+  /** Pistes mapped as areas in OpenStreetMap that are left out; absent in older files. */
+  polygon_runs_skipped?: number;
 }
 
 export interface TerrainIndex {

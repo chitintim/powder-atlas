@@ -8,12 +8,14 @@ import { buildHash } from '../lib/router';
 import type { RoseCoord } from '../lib/rose';
 import { clear, h, setChildren } from '../ui/dom';
 import { createDayStrip, type DayStrip } from '../ui/dayStrip';
+import { noData } from '../ui/noData';
 import { scoreChip } from '../ui/scoreChip';
 import { jumpLink } from '../ui/jump';
 import { createEnsembleSection } from './ensembleSection';
 import { createAvalancheSection, NOTICE_TEXT } from './avalancheSection';
 import { renderDataAge } from './dataAge';
 import { renderBandSummary } from './bandSummary';
+import { renderContext } from './contextBlock';
 import { renderProvenance } from './provenance';
 import { createRose, type Rose } from './roseView';
 import { createTerrainSection, type TerrainSection } from './terrainSection';
@@ -48,7 +50,7 @@ export function renderRoseTable(day: Day, elevations: Record<BandKey, number>, s
             h('th', { scope: 'row' }, `${BAND_LABELS[b]} ${elevations[b]} m`),
             ASPECTS.map((a) => {
               const c = byKey.get(`${b}/${a}`);
-              if (!c) return h('td', null, '–');
+              if (!c) return h('td', null, noData());
               const on = selected.band === b && selected.aspect === a;
               return h('td', { class: on ? 'is-selected' : null }, scoreChip(c.score), h('span', { class: 'cell-class' }, readScore(c.class, scoreStep(c.score).label, c.powder_depth_cm).className));
             }),
@@ -87,6 +89,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
   session.day = dayParam ?? session.day;
 
   const regionId = entry.region;
+  const officialUrl = entry.avalanche_url ?? null;
   const el = entry.elevation;
   const elevations: Record<BandKey, number> = { base: el.base_m, mid: el.mid_m, top: el.top_m };
   const terrainResort = { id, name: entry.name, lat: entry.lat, lon: entry.lon, timezone: entry.timezone, elevations };
@@ -148,6 +151,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     root.classList.toggle('is-outdated', age.level === 'outdated');
     const tableHost = h('div', {});
     const summaryHost = h('div', {});
+    const contextHost = h('div', { class: 'context-host' });
     const heading3 = h('h3', { class: 'sub' });
 
     const rose: Rose = createRose({
@@ -173,7 +177,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     });
     const ensemble = createEnsembleSection({ probability: store.getProbability(id) });
     const timeline = createTimeline(file.hourly);
-    const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, modelRun: file.generated_at });
+    const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, officialUrl, modelRun: file.generated_at });
 
     function paintTable(): void {
       setChildren(tableHost, renderRoseTable(currentDay(), elevations, selected));
@@ -189,6 +193,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       const bc = bestCell(d);
       const reading = readScore(bc.class, scoreStep(bc.score).label, bc.powder_depth_cm);
       setChildren(bestLine, `Best cell: ${BAND_LABELS[bc.band]}, ${bc.aspect} facing. ${reading.kind === 'unknown' ? reading.text : reading.kind === 'dry' ? reading.text : `Score ${bc.score}, ${reading.text}.`}`);
+      setChildren(contextHost, renderContext(d));
       setChildren(confidence, `${confidenceText(d.confidence)}. ${d.kind === 'past' ? 'This day is in the past (model analysis).' : d.kind === 'today' ? 'Snapshot at 09:00 local time, first lifts.' : 'Forecast; confidence falls with lead time.'}`);
       setChildren(heading3, `Powder on ${dayParts(d.date).long}`);
       rose.setCells(d.cells);
@@ -224,6 +229,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       headline,
       bestLine,
       confidence,
+      contextHost,
       h(
         'section',
         { class: 'card', 'aria-labelledby': 'rose-heading' },

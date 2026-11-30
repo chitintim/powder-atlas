@@ -113,6 +113,20 @@ describe('terrain section without 3D', () => {
     expect(sparse.el.querySelector('[data-coverage]')?.textContent).toContain('Few runs are mapped');
   });
 
+  it('says how many area-mapped pistes are not shown, only when there are some', async () => {
+    document.body.innerHTML = '';
+    const index = sampleTerrainIndex();
+    (index.resorts.kiroro as { polygon_runs_skipped?: number }).polygon_runs_skipped = 20;
+    const withSkips = createTerrainSection({ resort: RESORT, terrain: Promise.resolve(sampleTerrain('kiroro')), terrainIndex: Promise.resolve(index), date: '2026-11-30', cells: dayOf('2026-11-30') }, deps().deps);
+    await flush();
+    expect(withSkips.el.querySelector('[data-polygons-skipped]')?.textContent).toBe('20 pistes mapped as areas in OpenStreetMap are not shown.');
+    document.body.innerHTML = '';
+    (index.resorts.kiroro as { polygon_runs_skipped?: number }).polygon_runs_skipped = 0;
+    const none = createTerrainSection({ resort: RESORT, terrain: Promise.resolve(sampleTerrain('kiroro')), terrainIndex: Promise.resolve(index), date: '2026-11-30', cells: dayOf('2026-11-30') }, deps().deps);
+    await flush();
+    expect(none.el.querySelector('[data-polygons-skipped]')).toBeNull();
+  });
+
   it('says so when a resort has no terrain file', async () => {
     document.body.innerHTML = '';
     const s = await mount({ terrain: null });

@@ -22,6 +22,7 @@ import {
   type BandSummary,
   type Cell,
   type Components,
+  type ContextLine,
   type Day,
   type Flag,
   type Hourly,
@@ -46,6 +47,8 @@ import {
   type TerrainFile,
   type TerrainIndex,
   type TerrainIndexEntry,
+  CONTEXT_BASES,
+  MAX_CONTEXT_LINES,
 } from './types';
 
 /** Allowed gap between the stored score and round(100 x product of components). */
@@ -224,6 +227,7 @@ function indexResort(v: unknown, path: string): IndexResort {
   checkDayRun(outlook, `${path}.outlook`);
   return {
     ...(o.status === undefined || o.status === null ? {} : { status: oneOf(o.status, RESORT_STATUSES, `${path}.status`) }),
+    ...(o.avalanche_url === undefined ? {} : { avalanche_url: httpUrlOrNull(o.avalanche_url, `${path}.avalanche_url`) }),
     id: idStr(o.id, `${path}.id`),
     name: nonEmpty(o.name, `${path}.name`),
     name_local: strOrNull(o.name_local, `${path}.name_local`),
@@ -309,7 +313,11 @@ function cell(v: unknown, path: string, expectBand: BandKey, expectAspect: Aspec
 
 function bandSummary(v: unknown, path: string): BandSummary {
   const o = obj(v, path);
-  const n = (k: string, min = -1e6, max = 1e6) => rangedOrNull(o[k] ?? null, `${path}.${k}`, min, max);
+  // The contract allows `null` for every daily value (an incomplete local day), but the key itself must be there.
+  const n = (k: string, min = -1e6, max = 1e6) => {
+    if (!(k in o)) fail(`${path}.${k}`, 'missing; write null when there is no value');
+    return rangedOrNull(o[k], `${path}.${k}`, min, max);
+  };
   return {
     band: oneOf(o.band, BAND_KEYS, `${path}.band`),
     new_snow_24h_cm: n('new_snow_24h_cm', 0, 1000),
@@ -325,6 +333,20 @@ function bandSummary(v: unknown, path: string): BandSummary {
     freezing_level_m: n('freezing_level_m', -1000, 12000),
     sunshine_h: n('sunshine_h', 0, 24),
   };
+}
+
+function contextLines(v: unknown, path: string): ContextLine[] {
+  const list = arr(v, path);
+  if (list.length > MAX_CONTEXT_LINES) fail(path, `expected at most ${MAX_CONTEXT_LINES} lines, got ${list.length}`);
+  return list.map((x, i) => {
+    const p = `${path}[${i}]`;
+    const o = obj(x, p);
+    return {
+      text: nonEmpty(o.text, `${p}.text`),
+      basis: oneOf(o.basis, CONTEXT_BASES, `${p}.basis`),
+      source: o.source === null ? null : nonEmpty(o.source, `${p}.source`),
+    };
+  });
 }
 
 function day(v: unknown, path: string): Day {
@@ -348,6 +370,7 @@ function day(v: unknown, path: string): Day {
     headline: nonEmpty(o.headline, `${path}.headline`),
     confidence: oneOf(o.confidence, CONFIDENCES, `${path}.confidence`),
     bands_summary,
+    ...(o.context === undefined || o.context === null ? {} : { context: contextLines(o.context, `${path}.context`) }),
     cells,
   };
 }
@@ -552,6 +575,7 @@ function terrainIndexEntry(v: unknown, path: string): TerrainIndexEntry {
     bbox,
     camera,
     coverage: strOrNull(o.coverage, `${path}.coverage`),
+    ...(o.polygon_runs_skipped === undefined ? {} : { polygon_runs_skipped: ranged(o.polygon_runs_skipped, `${path}.polygon_runs_skipped`, 0, 1e6) }),
   };
 }
 

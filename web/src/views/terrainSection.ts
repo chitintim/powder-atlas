@@ -164,6 +164,11 @@ export function legendItems(): { label: string; color: string; kind: 'step' | 'u
   ];
 }
 
+/** One line for runs OpenStreetMap maps as areas, which the run list and map leave out. */
+export function polygonsSkippedText(n: number): string {
+  return n === 1 ? '1 piste mapped as an area in OpenStreetMap is not shown.' : `${n} pistes mapped as areas in OpenStreetMap are not shown.`;
+}
+
 export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partial<TerrainDeps> = {}): TerrainSection {
   const deps: TerrainDeps = { ...defaultDeps, ...depsIn };
   const { resort } = opts;
@@ -524,6 +529,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       const sparse = /sparse/i.test(entry.coverage);
       notes.push(h('p', { class: sparse ? 'note' : 'small', 'data-coverage': '' }, `Run data coverage: ${entry.coverage}.${sparse ? ' Few runs are mapped here, so this view probably misses some.' : ''}`));
     }
+    const skipped = entry?.polygon_runs_skipped ?? 0;
+    if (skipped > 0) notes.push(h('p', { class: 'small', 'data-polygons-skipped': '' }, polygonsSkippedText(skipped)));
     if (f.runs.features.length === 0) {
       notes.push(h('p', { class: 'note' }, f.lifts.features.length > 0 ? 'No runs are mapped for this resort, so the map shows lifts only.' : 'No runs or lifts are mapped for this resort yet.'));
     }
