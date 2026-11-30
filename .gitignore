@@ -34,3 +34,7 @@ data/raw/
 # Env files
 .env*
 
+
+# Generated forecast JSON (built by the pipeline, never committed)
+web/public/data/*
+!web/public/data/.gitkeep
