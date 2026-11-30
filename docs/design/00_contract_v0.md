@@ -256,3 +256,70 @@ Rules:
 
 Track-out, resort-reported lift status and base depth are not modelled; the
 front end says so rather than guessing.
+
+## Probability files
+
+Written by `uv run python -m powder_atlas.probability.run [--resort ID] [--offline]` to
+`web/public/data/probability/{resort_id}.json` (36 files) and `index.json` (generated,
+git-ignored). Method and definitions: `08_powder_day_probability.md`. Source: the ECMWF IFS
+ensemble (51 members) through Open-Meteo, one run costs 367.2 weighted calls.
+
+```json
+{
+  "schema_version": 1, "resort_id": "hakuba", "generated_at": "…Z", "fetched_at": "…Z",
+  "model": {"id": "ecmwf_ifs025_ensemble", "members": 51, "resolution_km": 25.0,
+            "provider": "…", "grid_cell_elevation_m": 1587.0},
+  "attribution": ["…"], "notes": ["…"],
+  "bands": [{"key": "base", "elevation_m": 751}, {"key": "mid", "elevation_m": 1290},
+            {"key": "top", "elevation_m": 1829}],
+  "days": [{"date": "2026-12-01", "kind": "today | forecast", "per_band": [
+    {"band": "base | mid | top", "n_members": 51,
+     "new_snow_cm": {"p10": 2.1, "p50": 7.4, "p90": 14.0},
+     "p_ge_5cm": 0.71, "p_ge_15cm": 0.12, "p_ge_30cm": 0.0, "p_rain": 0.04,
+     "p_powder_day": 0.1, "p_cold_all_day": 0.8,
+     "precip_24h_mm": {"p10": 1.7, "p50": 2.8, "p90": 5.4}, "precip_spread_mm": 3.7,
+     "display": {"new_snow": "typical 7 cm, plausible range 2-14 cm", "p_ge_5cm": "70 %",
+                 "p_ge_15cm": "10 %", "p_ge_30cm": "< 5 %", "p_rain": "5 %",
+                 "p_powder_day": "10 %", "powder_day_words": "unlikely"}}]}]
+}
+```
+
+`index.json`: `{schema_version, generated_at, fetched_at, model, band: "mid", note,
+resorts: {id: {days: [{date, p_powder_day, p_ge_15cm, n_members}]}}}` (mid band, for the map).
+
+Rules:
+
+- Every probability is a share of the ensemble members (`n_members` is stored), a float in
+  0..1. It is NOT calibrated; `notes` says so and the front end must too. Nothing is
+  post-processed.
+- A powder day is the heuristic: new snow >= 15 cm in the 24 h to 09:00 local AND mean
+  new-snow density <= 110 kg/m3 AND rain < 1 mm at the band. It is not the score and the
+  files never feed it; show it next to the score.
+- Show `display` strings, not the raw floats: nearest 5 %, "< 5 %" below 2.5 %, "> 95 %"
+  from 97.5 %. "0 %" and "100 %" never appear (the schema rejects them).
+- Days start with today (local date) and run up to seven days ahead as far as a full 24 h
+  window exists (7 to 8 days). No past days. Window and day definition as the deterministic
+  chain (`snapshot_index`, 09:00 local).
+- Missing file or day means "no ensemble result"; the front end shows nothing, not zero.
+
+## Logistics files
+
+`web/public/logistics/transfers.json` (about 45 kB, committed; built by
+`uv run python -m powder_atlas.logistics.build` from `registry/gateways.json`; see
+`web/public/logistics/README.md`). Top level: `schema_version`, `generated_at`, `attribution`,
+`fix_the_map`, `drive_min_is`, `rail_times_note`, `airports`, `rail_hubs`, `origins`, `resorts`.
+- `airports`: IATA to `{name, lat, lon, timezone, country}` from OurAirports; `timezone` is
+  hand-mapped by country (OurAirports has none). `rail_hubs` (keys like `rail:nagano`) is alike
+  plus `wikidata`. `origins` lists the London airports.
+- `resorts[id]`: `{target, gateways, notes}`. `target` is `registry` (the registry point),
+  `lift-base` (lowest lift end, used when the registry point snapped over 1.5 km from a road) or
+  `village` (a town centre). `notes` are winter caveats, all unverified.
+- A gateway row, fastest first: `{from, kind, km, drive_min, method, snap_m, retrieved, check, via?}`.
+  `kind` is `airport` or `rail_hub`; `method` is `osrm-fossgis`, `osrm-demo` or `estimated`.
+  `check` is `null` or text (snap over 1.5 km, a winter-closed pass or slow track on the route, a
+  re-timed last mile, route/great-circle under 1.15); a row with a `check` needs a human.
+- `drive_min` is a router's free-flow car time to the target, with slow tracks near the end
+  re-timed to 30 km/h. It is not a transfer time: no traffic, snow, car pick-up, train or bus
+  (the design multiplies it by 1.25 and adds buffers). Rail times from airports to stations are
+  not in the file; a person adds them. The target can be a ski-area road a few km from the
+  village, so times are to the ski area, not to a bed.

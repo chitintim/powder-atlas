@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "comment": "Hand-maintained input for powder_atlas.logistics.build. Airport name, coordinates and country come from OurAirports by IATA code; time zones are NOT in OurAirports and are hand-mapped from the country (every airport used here is in a single-zone country or region).",
+  "timezone_source": "hand-mapped by country, 2026-11-30 (OurAirports has no time zone field)",
+  "country_timezones": {
+    "FR": "Europe/Paris",
+    "CH": "Europe/Zurich",
+    "IT": "Europe/Rome",
+    "GB": "Europe/London",
+    "JP": "Asia/Tokyo",
+    "US": "America/Denver"
+  },
+  "origins": [
+    {"iata": "LHR", "why": "London Heathrow. Worked-example origin."},
+    {"iata": "LGW", "why": "London Gatwick."},
+    {"iata": "STN", "why": "London Stansted."},
+    {"iata": "LTN", "why": "London Luton."},
+    {"iata": "LCY", "why": "London City."},
+    {"iata": "SEN", "why": "London Southend."}
+  ],
+  "regions": {
+    "french-alps": {
+      "gateways": [
+        {"iata": "GVA", "max_gc_km": 300, "why": "Main gateway for the whole French Alps from the UK; most scheduled and low-cost flights. 110 to 190 km from every resort here."},
+        {"iata": "LYS", "max_gc_km": 300, "why": "Lyon Saint-Exupery. Alternative with UK flights; autoroute to Grenoble, Chambery and the Tarentaise."},
+        {"iata": "GNB", "max_gc_km": 300, "why": "Grenoble-Isere. Winter charter and UK flights; closest to Alpe d'Huez, Les Deux Alpes and La Grave."},
+        {"iata": "CMF", "max_gc_km": 300, "why": "Chambery. Winter-only UK flights; closest scheduled airport to the Tarentaise."},
+        {"iata": "TRN", "max_gc_km": 300, "why": "Turin Caselle. Reaches Serre Chevalier and the Fréjus tunnel side; routes to the Tarentaise may use passes closed in winter."},
+        {"iata": "MXP", "max_gc_km": 175, "why": "Milan Malpensa. Only Chamonix, Flaine and Avoriaz are within about 4 h, through the Mont-Blanc tunnel (checked by routing)."},
+        {"iata": "ZRH", "max_gc_km": 200, "why": "Zurich. Only the closest Portes du Soleil and Chamonix side could be within about 4 h (checked by routing)."}
+      ],
+      "excluded": [
+        {"iata": "INN", "why": "Innsbruck: nearest resort here is about 290 km in a straight line, so more than 4 h by road. Not routed."}
+      ],
+      "rail_hubs": []
+    },
+    "hokkaido": {
+      "gateways": [
+        {"iata": "CTS", "max_gc_km": 300, "why": "New Chitose. The international gateway for all of Hokkaido."},
+        {"iata": "AKJ", "max_gc_km": 140, "why": "Asahikawa. Domestic flights from Tokyo; closest to Furano, Asahidake, Kamui and Tomamu."},
+        {"iata": "HKD", "max_gc_km": 130, "why": "Hakodate. Only sensible for Niseko, Rusutsu and Kiroro at the southwest end; long drive, mainly a domestic alternative."}
+      ],
+      "excluded": [],
+      "rail_hubs": []
+    },
+    "tohoku": {
+      "gateways": [
+        {"iata": "AOJ", "max_gc_km": 200, "why": "Aomori. Closest to Hakkoda; also reaches Appi Kogen."},
+        {"iata": "HNA", "max_gc_km": 200, "why": "Hanamaki (Iwate). Closest to Geto Kogen and Appi Kogen."},
+        {"iata": "SDJ", "max_gc_km": 200, "why": "Sendai. Biggest Tohoku airport; closest to Zao Onsen."},
+        {"iata": "GAJ", "max_gc_km": 200, "why": "Yamagata. Small domestic airport near Zao Onsen."}
+      ],
+      "excluded": [],
+      "rail_hubs": []
+    },
+    "niigata-nagano": {
+      "gateways": [
+        {"iata": "HND", "max_gc_km": 250, "why": "Tokyo Haneda. Most visitors fly here, then take a train or bus; the road leg is for car hire."},
+        {"iata": "NRT", "max_gc_km": 250, "why": "Tokyo Narita. Main international airport; same note as Haneda."},
+        {"iata": "KIJ", "max_gc_km": 250, "why": "Niigata. Closest big airport to Kagura and Myoko on the Sea of Japan side."},
+        {"iata": "MMJ", "max_gc_km": 250, "why": "Matsumoto. Small airport (few flights) near Hakuba and Nozawa Onsen."},
+        {"iata": "TOY", "max_gc_km": 250, "why": "Toyama. Closest airport to Hakuba from the west."}
+      ],
+      "excluded": [],
+      "rail_hubs": ["nagano", "iiyama", "echigo-yuzawa", "joetsumyoko"]
+    },
+    "benchmark-us": {
+      "gateways": [
+        {"iata": "SLC", "max_gc_km": 300, "why": "Salt Lake City. The only gateway for Alta and Snowbird."}
+      ],
+      "excluded": [],
+      "rail_hubs": []
+    }
+  },
+  "rail_hubs": {
+    "nagano": {
+      "name": "Nagano Station",
+      "wikidata": "Q374916",
+      "max_gc_km": 50,
+      "why": "Hokuriku Shinkansen from Tokyo; start of the bus and car legs to Hakuba, Nozawa Onsen, Shiga Kogen, Madarao and Myoko."
+    },
+    "iiyama": {
+      "name": "Iiyama Station",
+      "wikidata": "Q5995045",
+      "max_gc_km": 50,
+      "why": "Hokuriku Shinkansen stop; closest station to Nozawa Onsen and Madarao."
+    },
+    "echigo-yuzawa": {
+      "name": "Echigo-Yuzawa Station",
+      "wikidata": "Q1188630",
+      "max_gc_km": 50,
+      "why": "Joetsu Shinkansen from Tokyo; closest station to Kagura."
+    },
+    "joetsumyoko": {
+      "name": "Joetsumyoko Station",
+      "wikidata": "Q15629351",
+      "max_gc_km": 50,
+      "why": "Hokuriku Shinkansen stop; closest station to Myoko and Lotte Arai."
+    }
+  },
+  "target_overrides": {
+    "alta": {
+      "wikidata": "Q116129",
+      "why": "The registry point snaps to a summer-only road in Albion Basin (route 58.8 km, longer than the real approach up SR-210). Route to the town of Alta instead."
+    }
+  }
+}
