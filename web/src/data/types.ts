@@ -66,6 +66,7 @@ export interface CellRef {
 
 export interface OutlookDay {
   date: string;
+  kind: DayKind;
   best_score: number;
   best_cell: CellRef;
   class: SnowClass;
@@ -245,7 +246,34 @@ export type LiftFeature = Feature<LineStringGeometry, LiftProperties>;
 export interface TerrainFile {
   schema_version: 1;
   id: string;
+  generated_at?: string;
+  simplify_tolerance_m?: number;
   attribution: string[];
   runs: FeatureCollection<RunFeature>;
   lifts: FeatureCollection<LiftFeature>;
+}
+
+/** Suggested camera for the 3D view (web/public/terrain/index.json). */
+export interface TerrainCamera {
+  center: [number, number];
+  zoom: number;
+  bearing: number;
+  pitch: number;
+}
+
+export interface TerrainIndexEntry {
+  run_count: number;
+  lift_count: number;
+  run_length_km: number | null;
+  /** [west, south, east, north] */
+  bbox: [number, number, number, number] | null;
+  camera: TerrainCamera | null;
+  /** For example "sparse OSM data" (fewer than 10 runs mapped). */
+  coverage: string | null;
+}
+
+export interface TerrainIndex {
+  schema_version: 1;
+  attribution: string[];
+  resorts: Record<string, TerrainIndexEntry>;
 }

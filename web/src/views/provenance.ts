@@ -1,6 +1,11 @@
 import type { ResortFile } from '../data/types';
 import { fmtInstant } from '../lib/format';
+import { FOOTER_ATTRIBUTION, type AttributionLink } from '../config/sources';
 import { h } from '../ui/dom';
+
+function links(items: readonly AttributionLink[]): (HTMLElement | string)[] {
+  return items.flatMap((l, i) => [i > 0 ? ', ' : '', h('a', { href: l.href, rel: 'noopener', target: '_blank' }, l.label)]);
+}
 
 export const NOT_MODELLED = [
   'Track-out: how much of the snow other skiers have already skied.',
@@ -38,6 +43,15 @@ export function renderProvenance(file: ResortFile, sample: boolean): HTMLElement
     file.notes.length > 0 || file.resort.notes
       ? h('ul', null, [...(file.resort.notes ? [file.resort.notes] : []), ...file.notes].map((n) => h('li', null, n)))
       : null,
+    h('h3', null, 'Map, terrain and run data'),
+    h(
+      'ul',
+      { class: 'attrib' },
+      h('li', null, 'Basemap: ', links(FOOTER_ATTRIBUTION.basemap), ', with data from ', links(FOOTER_ATTRIBUTION.osm), '.'),
+      h('li', null, 'Elevation for the 3D map: ', links(FOOTER_ATTRIBUTION.terrain.slice(0, 1)), ' (made from national elevation models), with ', links(FOOTER_ATTRIBUTION.terrain.slice(1)), ' as an automatic backup. The backup is coarser (about 30 m).'),
+      h('li', null, 'Runs and lifts: ', links(FOOTER_ATTRIBUTION.runs), '. Open Database Licence: derived data stays under the same licence. The facing direction of each run is estimated from its line.'),
+      h('li', null, 'Sun position: calculated in your browser from the NOAA solar formulas. Nothing is fetched.'),
+    ),
     h('h3', null, 'What this does not model'),
     h('ul', null, NOT_MODELLED.map((n) => h('li', null, n))),
   );

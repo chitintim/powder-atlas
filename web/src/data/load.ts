@@ -2,8 +2,8 @@
  * Fetches pipeline files relative to the page. If data/index.json is missing the
  * app falls back to the bundled sample data and says so (sample flag).
  */
-import type { IndexFile, ResortFile, TerrainFile } from './types';
-import { validateIndex, validateResortFile, validateTerrain } from './validate';
+import type { IndexFile, ResortFile, TerrainFile, TerrainIndex } from './types';
+import { validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from './validate';
 
 export type FetchLike = (url: string) => Promise<Response>;
 
@@ -72,4 +72,10 @@ export async function loadTerrain(id: string, fetchFn?: FetchLike): Promise<Terr
   if (!/^[a-z0-9-]+$/.test(id)) return null;
   const raw = await fetchJsonOrNull(`terrain/${id}.json`, fetchFn);
   return raw === null ? null : validateTerrain(raw);
+}
+
+/** The terrain index is optional too: null when missing. */
+export async function loadTerrainIndex(fetchFn?: FetchLike): Promise<TerrainIndex | null> {
+  const raw = await fetchJsonOrNull('terrain/index.json', fetchFn);
+  return raw === null ? null : validateTerrainIndex(raw);
 }

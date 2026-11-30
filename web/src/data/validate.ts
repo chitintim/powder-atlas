@@ -28,6 +28,8 @@ import {
   type SnowClass,
   type Source,
   type TerrainFile,
+  type TerrainIndex,
+  type TerrainIndexEntry,
 } from './types';
 
 /** Allowed gap between the stored score and round(100 x product of components). */
@@ -114,6 +116,7 @@ function outlookDay(v: unknown, path: string): OutlookDay {
   const o = obj(v, path);
   return {
     date: dateStr(o.date, `${path}.date`),
+    kind: oneOf(o.kind, DAY_KINDS, `${path}.kind`),
     best_score: score(o.best_score, `${path}.best_score`),
     best_cell: cellRef(o.best_cell, `${path}.best_cell`),
     class: oneOf(o.class, SNOW_CLASSES, `${path}.class`),
@@ -150,8 +153,10 @@ export function validateIndex(input: unknown): IndexFile {
   if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
   const resorts = arr(o.resorts, 'resorts').map((x, i) => indexResort(x, `resorts[${i}]`));
   const dates = resorts[0]?.outlook.map((d) => d.date);
+  const kinds = resorts[0]?.outlook.map((d) => d.kind);
   resorts.forEach((r, i) => {
     if (dates && r.outlook.some((d, j) => d.date !== dates[j])) fail(`resorts[${i}].outlook`, 'dates differ from the first resort');
+    if (kinds && r.outlook.some((d, j) => d.kind !== kinds[j])) fail(`resorts[${i}].outlook`, 'kinds differ from the first resort');
   });
   return {
     schema_version: 1,
@@ -388,4 +393,48 @@ export function validateTerrain(input: unknown): TerrainFile {
     runs: { type: 'FeatureCollection', features },
     lifts: { type: 'FeatureCollection', features: liftFeatures },
   };
+}
+
+// ---- terrain/index.json -------------------------------------------------------
+
+function lngLat(v: unknown, path: string): [number, number] {
+  const a = arr(v, path);
+  if (a.length < 2) fail(path, 'expected [lon, lat]');
+  return [num(a[0], `${path}[0]`), num(a[1], `${path}[1]`)];
+}
+
+function terrainIndexEntry(v: unknown, path: string): TerrainIndexEntry {
+  const o = obj(v, path);
+  let bbox: TerrainIndexEntry['bbox'] = null;
+  if (o.bbox !== null && o.bbox !== undefined) {
+    const b = arr(o.bbox, `${path}.bbox`).map((x, i) => num(x, `${path}.bbox[${i}]`));
+    if (b.length !== 4) fail(`${path}.bbox`, 'expected [west, south, east, north]');
+    bbox = [b[0] as number, b[1] as number, b[2] as number, b[3] as number];
+  }
+  let camera: TerrainIndexEntry['camera'] = null;
+  if (o.camera !== null && o.camera !== undefined) {
+    const c = obj(o.camera, `${path}.camera`);
+    camera = {
+      center: lngLat(c.center, `${path}.camera.center`),
+      zoom: num(c.zoom, `${path}.camera.zoom`),
+      bearing: num(c.bearing ?? 0, `${path}.camera.bearing`),
+      pitch: num(c.pitch ?? 60, `${path}.camera.pitch`),
+    };
+  }
+  return {
+    run_count: num(o.run_count, `${path}.run_count`),
+    lift_count: num(o.lift_count, `${path}.lift_count`),
+    run_length_km: numOrNull(o.run_length_km ?? null, `${path}.run_length_km`),
+    bbox,
+    camera,
+    coverage: strOrNull(o.coverage, `${path}.coverage`),
+  };
+}
+
+export function validateTerrainIndex(input: unknown): TerrainIndex {
+  const o = obj(input, '');
+  if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
+  const resorts: Record<string, TerrainIndexEntry> = {};
+  for (const [id, v] of Object.entries(obj(o.resorts, 'resorts'))) resorts[id] = terrainIndexEntry(v, `resorts.${id}`);
+  return { schema_version: 1, attribution: o.attribution === undefined ? [] : strList(o.attribution, 'attribution'), resorts };
 }

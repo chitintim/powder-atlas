@@ -75,6 +75,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
 
   const el = entry.elevation;
   const elevations: Record<BandKey, number> = { base: el.base_m, mid: el.mid_m, top: el.top_m };
+  const terrainResort = { id, name: entry.name, lat: entry.lat, lon: entry.lon, timezone: entry.timezone, elevations };
   const head = h(
     'header',
     { class: 'page-head' },
@@ -88,6 +89,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
   const body = h('div', { class: 'resort-body' }, h('p', { class: 'note', role: 'status' }, 'Loading resort data…'));
   root.append(crumbs, head, body);
 
+  let terrainDestroy: (() => void) | null = null;
   view.ready = store
     .getResort(id)
     .then((file) => {
@@ -132,7 +134,13 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
       },
     });
 
-    const terrain: TerrainSection = createTerrainSection(store.getTerrain(id), currentDay().cells);
+    const terrain: TerrainSection = createTerrainSection({
+      resort: terrainResort,
+      terrain: store.getTerrain(id),
+      terrainIndex: store.getTerrainIndex(),
+      date,
+      cells: currentDay().cells,
+    });
     const timeline = createTimeline(file.hourly);
 
     function paintTable(): void {
@@ -153,7 +161,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
       renderWhy(whyPanel, cellAt(selected), elevations[selected.band]);
       paintTable();
       setChildren(summaryHost, renderBandSummary(d, elevations));
-      terrain.setDay(d.cells);
+      terrain.setDay(d.cells, d.date);
     }
 
     const strip: DayStrip = createDayStrip({
@@ -188,9 +196,11 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
       renderAvalancheSection(file.avalanche),
       renderProvenance(file, store.sample),
     );
+    terrainDestroy = () => terrain.destroy();
     paintDay();
     timeline.reveal();
   }
 
+  view.destroy = () => terrainDestroy?.();
   return view;
 }

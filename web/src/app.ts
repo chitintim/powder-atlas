@@ -59,6 +59,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
       h('li', null, 'Terrain: ', links(FOOTER_ATTRIBUTION.terrain)),
       h('li', null, 'Weather: ', links(FOOTER_ATTRIBUTION.weather), ' (CC BY 4.0)'),
       h('li', null, 'Map data: ', links(FOOTER_ATTRIBUTION.osm)),
+      h('li', null, 'Runs and lifts: ', links(FOOTER_ATTRIBUTION.runs)),
     ),
     h('p', { class: 'small', id: 'generated-at' }, store ? `Data generated ${fmtInstant(store.index.generated_at)}${store.sample ? ' (sample)' : ''}.` : 'No data loaded.'),
   );

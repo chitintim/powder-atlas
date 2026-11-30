@@ -35,7 +35,7 @@ describe('shell', () => {
     expect(root.querySelector('.sample-banner')?.textContent).toBe(SAMPLE_BANNER);
     expect(root.querySelector('footer')?.textContent).toContain(DISCLAIMER);
     const footer = root.querySelector('footer')?.textContent ?? '';
-    for (const word of ['Basemap', 'Terrain', 'Weather', 'OpenStreetMap']) expect(footer).toContain(word);
+    for (const word of ['Basemap', 'Terrain', 'Weather', 'OpenStreetMap', 'OpenSkiMap']) expect(footer).toContain(word);
   });
   it('about page has the repo link and the avalanche rule', async () => {
     const root = await mountAt('#/about');
@@ -117,6 +117,8 @@ describe('resort page', () => {
     expect(root.querySelectorAll('.summary-table thead th')).toHaveLength(4);
     expect(root.querySelector('.tl-chart')?.getAttribute('aria-label')).toContain('Total snowfall');
     expect(root.querySelector('details.tl-details summary')).not.toBeNull();
+    expect(root.querySelector('.summary-table')?.textContent).toContain('Refill during lift hours (09:00–16:00)');
+    expect(sampleStore().kinds).toEqual(['past', 'past', 'past', 'today', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast']);
     expect(root.querySelector('#terrain-3d-mount')).not.toBeNull();
     expect(root.querySelector('.terrain-body')?.textContent).toContain('No run data');
     expect(root.querySelector('#avalanche-heading')?.parentElement?.textContent).toContain('No avalanche bulletin data loaded for this resort yet');

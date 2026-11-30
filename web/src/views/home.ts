@@ -60,6 +60,18 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     return !session.region || r.region === session.region;
   }
 
+  /** Marker -> list: mark the list item of the resort under the pointer or focus. */
+  function markItem(id: string | null): void {
+    list.querySelectorAll('.rank-item').forEach((li) => li.classList.toggle('is-linked', id !== null && (li as HTMLElement).dataset.resortId === id));
+  }
+
+  /** List -> marker: hover or keyboard focus on an item highlights its marker. */
+  function linkedId(ev: Event): string | null {
+    return (ev.target as Element | null)?.closest<HTMLElement>('.rank-item')?.dataset.resortId ?? null;
+  }
+  for (const type of ['focusin', 'mouseover']) list.addEventListener(type, (ev) => map?.highlight(linkedId(ev)));
+  for (const type of ['focusout', 'mouseout']) list.addEventListener(type, () => map?.highlight(null));
+
   function renderList(): void {
     const date = session.date as string;
     const ranked = rankResorts(store.index.resorts, date, session.region);
@@ -76,7 +88,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
         const snow = outlook.new_snow_24h_cm === null ? 'new snow unknown' : `${fmtNum(outlook.new_snow_24h_cm)} cm new snow in 24 h`;
         return h(
           'li',
-          { class: 'rank-item' },
+          { class: 'rank-item', 'data-resort-id': resort.id },
           h(
             'a',
             { href: buildHash({ name: 'resort', id: resort.id, day: date }), class: 'rank-link' },
@@ -160,6 +172,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
         index: store.index,
         date: session.date as string,
         visible,
+        onHover: (id) => markItem(id),
         onOpen: (id) => {
           location.hash = buildHash({ name: 'resort', id, day: session.date });
         },

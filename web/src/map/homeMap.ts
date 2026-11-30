@@ -14,11 +14,15 @@ export interface HomeMapOptions {
   date: string;
   onOpen: (resortId: string) => void;
   visible: (r: IndexResort) => boolean;
+  /** The pointer or focus moved onto a marker (id) or off it (null). The list uses this to mark its item. */
+  onHover?: (resortId: string | null) => void;
 }
 
 export interface HomeMap {
   setDate(date: string): void;
   setVisible(visible: (r: IndexResort) => boolean, fit: boolean): void;
+  /** Mark one resort's marker (from the list: pointer hover or keyboard focus), or none. */
+  highlight(resortId: string | null): void;
   destroy(): void;
 }
 
@@ -41,7 +45,10 @@ export function createHomeMap(container: HTMLElement, opts: HomeMapOptions): Hom
     el.className = 'map-marker';
     // The ranked list is the keyboard route; markers stay named and clickable for pointer and screen-reader users.
     el.tabIndex = -1;
+    el.dataset.resortId = r.id;
     el.addEventListener('click', () => opts.onOpen(r.id));
+    for (const ev of ['mouseenter', 'focus'] as const) el.addEventListener(ev, () => opts.onHover?.(r.id));
+    for (const ev of ['mouseleave', 'blur'] as const) el.addEventListener(ev, () => opts.onHover?.(null));
     const marker = new Marker({ element: el }).setLngLat([r.lon, r.lat]).addTo(atlas.map);
     markers.set(r.id, { marker, el, resort: r });
   }
@@ -60,14 +67,15 @@ export function createHomeMap(container: HTMLElement, opts: HomeMapOptions): Hom
     }
   }
 
-  function fit(): void {
+  /** Fit to the coordinates of the resorts that are shown (the selected region, or all). */
+  function fit(instant: boolean): void {
     const pts = opts.index.resorts.filter(visible);
     const b = boundsOf(pts);
-    if (b) atlas.fitBounds(b);
+    if (b) atlas.fitBounds(b, instant);
   }
 
   paint();
-  fit();
+  fit(true);
 
   return {
     setDate(d) {
@@ -77,7 +85,14 @@ export function createHomeMap(container: HTMLElement, opts: HomeMapOptions): Hom
     setVisible(v, doFit) {
       visible = v;
       paint();
-      if (doFit) fit();
+      if (doFit) fit(false);
+    },
+    highlight(id) {
+      for (const [rid, m] of markers) {
+        const on = rid === id;
+        m.el.classList.toggle('is-highlighted', on);
+        m.el.style.zIndex = on ? '2' : '';
+      }
     },
     destroy() {
       for (const { marker } of markers.values()) marker.remove();

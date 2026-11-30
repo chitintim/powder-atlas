@@ -33,6 +33,7 @@ function mulberry32(seed) {
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
+const r3 = (x) => Math.round(x * 1000) / 1000;
 const pad = (n) => String(n).padStart(2, '0');
 
 function addDays(iso, n) {
@@ -127,7 +128,7 @@ function bandDay(hours, b, d) {
   const w24 = windowRows(hours, d, 9 - 24, 9);
   const w72 = windowRows(hours, d, 9 - 72, 9);
   const cal = windowRows(hours, d, 0, 24);
-  const day = windowRows(hours, d, 9, 17);
+  const day = windowRows(hours, d, 9, 16); // lift hours, 09:00-16:00 local (contract)
   const snow24 = sum(w24.map((r) => r.bands[b].snowfall_cm));
   const snow72 = sum(w72.map((r) => r.bands[b].snowfall_cm));
   const rho = (() => {
@@ -327,14 +328,15 @@ function buildResort(id) {
         const surfaceComp = { none: 1, sun_crust: 0.35, rain_crust: 0.15, melt_freeze: 0.4, wet_snow: 0.25 }[next.surface];
         const soft = next.soft;
         const comps = {
-          depth: r2(clamp(Math.pow(soft / 28, 0.75), 0.04, 1)),
-          density: r2(clamp(1 - (next.rho - 70) / 170, 0.15, 1)),
-          wind: r2(wind),
-          surface: r2(cls === 'dust_on_crust' ? 0.6 : surfaceComp),
-          layering: fl.has('upside_down') ? 0.7 : fl.has('rain_on_snow') ? 0.75 : 1,
-          underneath: fl.has('thin_cover_unknown') ? 0.6 : next.crustUnder ? 0.85 : 0.95,
+          depth: r3(clamp(Math.pow(soft / 28, 0.75), 0.04, 1)),
+          density: r3(clamp(1 - (next.rho - 70) / 170, 0.15, 1)),
+          wind: r3(wind),
+          surface: r3(cls === 'dust_on_crust' ? 0.6 : surfaceComp),
+          layering: r3(fl.has('upside_down') ? 0.7 : fl.has('rain_on_snow') ? 0.75 : 1),
+          underneath: r3(fl.has('thin_cover_unknown') ? 0.6 : next.crustUnder ? 0.85 : 0.95),
         };
         if (cls === 'unknown') comps.depth = 0.1;
+        // Contract: components are written with 3 decimals and score = round(100 x product of the written values).
         const product = Object.values(comps).reduce((p, x) => p * x, 1);
         const score = Math.round(100 * product);
         const flagList = [...fl];
@@ -429,7 +431,7 @@ for (const id of IDS) {
       const best = day.cells.reduce((m, c) => (c.score > m.score ? c : m), day.cells[0]);
       const mid = day.bands_summary.find((x) => x.band === 'mid');
       return {
-        date: day.date, best_score: best.score, best_cell: { band: best.band, aspect: best.aspect },
+        date: day.date, kind: day.kind, best_score: best.score, best_cell: { band: best.band, aspect: best.aspect },
         class: best.class, new_snow_24h_cm: mid.new_snow_24h_cm, headline: day.headline,
       };
     }),

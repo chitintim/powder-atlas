@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { rawSample } from '../testing/sampleFixtures';
-import { DataValidationError, validateIndex, validateResortFile, validateTerrain } from './validate';
+import { rawSample, rawTerrain } from '../testing/sampleFixtures';
+import { COMPONENT_KEYS } from './types';
+import { DataValidationError, validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from './validate';
 
 const IDS = ['kiroro', 'hakuba', 'val-disere', 'chamonix'];
 
@@ -128,5 +129,70 @@ describe('terrain files', () => {
     const bad = structuredClone(good);
     (bad.runs.features[0] as Json).properties.aspect = 'up';
     expectError(() => validateTerrain(bad), 'aspect');
+  });
+});
+
+describe('contract catch-up', () => {
+  it('index outlook entries carry kind, and it is required', () => {
+    const raw = rawSample('index.json') as Json;
+    expect(raw.resorts[0].outlook.map((o: Json) => o.kind)).toEqual(['past', 'past', 'past', 'today', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast']);
+    const idx = validateIndex(raw);
+    expect(idx.resorts[0]?.outlook[3]?.kind).toBe('today');
+    delete raw.resorts[0].outlook[2].kind;
+    expectError(() => validateIndex(raw), 'outlook[2].kind');
+  });
+  it('rejects an unknown kind and kinds that differ between resorts', () => {
+    const raw = rawSample('index.json') as Json;
+    raw.resorts[1].outlook[4].kind = 'today';
+    expectError(() => validateIndex(raw), 'kinds differ');
+    const raw2 = rawSample('index.json') as Json;
+    raw2.resorts[0].outlook[0].kind = 'yesterday';
+    expectError(() => validateIndex(raw2), 'outlook[0].kind');
+  });
+  it('sample components have at most 3 decimals and score is exactly round(100 x product)', () => {
+    for (const id of IDS) {
+      const f = resort(id);
+      for (const d of f.days) {
+        for (const c of d.cells) {
+          let product = 1;
+          for (const k of COMPONENT_KEYS) {
+            const v = c.components[k] as number;
+            expect(Math.abs(Math.round(v * 1000) - v * 1000)).toBeLessThan(1e-6);
+            product *= v;
+          }
+          expect(c.score).toBe(Math.round(100 * product));
+        }
+      }
+    }
+  });
+  it('keeps the +-1 tolerance for the real pipeline', () => {
+    const f = resort();
+    const c = f.days[3].cells[0];
+    const product = COMPONENT_KEYS.reduce((p: number, k) => p * c.components[k], 1);
+    c.score = Math.round(100 * product) + 1;
+    expect(() => validateResortFile(f)).not.toThrow();
+    c.score = Math.round(100 * product) + 2;
+    expectError(() => validateResortFile(f), 'does not match');
+  });
+});
+
+describe('terrain index', () => {
+  it('accepts the committed file', () => {
+    const idx = validateTerrainIndex(rawTerrain('index'));
+    expect(Object.keys(idx.resorts).length).toBeGreaterThan(30);
+    expect(idx.resorts.kiroro?.camera?.pitch).toBe(60);
+    expect(idx.resorts.kiroro?.bbox).toHaveLength(4);
+    expect(idx.resorts.hakkoda?.coverage).toBe('sparse OSM data');
+  });
+  it('rejects a bad camera or bbox', () => {
+    const raw = rawTerrain('index') as Json;
+    raw.resorts.kiroro.bbox = [1, 2, 3];
+    expectError(() => validateTerrainIndex(raw), 'bbox');
+    const raw2 = rawTerrain('index') as Json;
+    raw2.resorts.kiroro.camera.center = 'here';
+    expectError(() => validateTerrainIndex(raw2), 'camera.center');
+  });
+  it('the committed kiroro terrain file validates', () => {
+    expect(validateTerrain(rawTerrain('kiroro')).runs.features.length).toBeGreaterThan(10);
   });
 });

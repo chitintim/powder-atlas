@@ -19,7 +19,7 @@ export const SUMMARY_ROWS: readonly Row[] = [
     help: 'Under 70 very light, 70 to 100 light, 100 to 150 medium, over 150 heavy (kg/m³).',
     value: (b) => (b.new_snow_density_kg_m3 === null ? '–' : `${fmtNum(b.new_snow_density_kg_m3)}\u00a0kg/m³, ${densityWord(b.new_snow_density_kg_m3)}`),
   },
-  { label: 'Refill during lift hours', help: 'New snow that falls while the lifts run.', value: (b) => fmtUnit(b.refill_lift_hours_cm, 'cm') },
+  { label: 'Refill during lift hours (09:00–16:00)', help: 'New snow that falls between 09:00 and 16:00 local time, while the lifts usually run.', value: (b) => fmtUnit(b.refill_lift_hours_cm, 'cm') },
   { label: 'Temperature range', value: (b) => range(b.temp_min_c, b.temp_max_c) },
   { label: 'Wet-bulb maximum', help: 'Wet-bulb temperature combines air temperature and humidity. Near 0 °C or above, snow turns to rain.', value: (b) => fmtUnit(b.wet_bulb_max_c, '°C', 1) },
   {

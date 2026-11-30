@@ -1,7 +1,7 @@
 /** Test-only: the committed sample data, loaded through Vite so no Node typings are needed. */
 import { createStore, type Store } from '../state';
-import type { IndexFile, ResortFile } from '../data/types';
-import { validateIndex, validateResortFile } from '../data/validate';
+import type { IndexFile, ResortFile, TerrainFile, TerrainIndex } from '../data/types';
+import { validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from '../data/validate';
 
 const files = import.meta.glob('../../public/sample-data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
@@ -32,5 +32,23 @@ export function sampleStore(): Store {
       return f;
     },
     terrain: async () => null,
+    terrainIndex: async () => null,
   });
+}
+
+const terrainFiles = import.meta.glob('../../public/terrain/{kiroro,hakkoda,index}.json', { eager: true, import: 'default' }) as Record<string, unknown>;
+
+/** A committed terrain file (kiroro, hakkoda) or the terrain index (`index`), as raw JSON. */
+export function rawTerrain(name: 'kiroro' | 'hakkoda' | 'index'): unknown {
+  const key = Object.keys(terrainFiles).find((k) => k.endsWith(`terrain/${name}.json`));
+  if (!key) throw new Error(`no terrain file ${name}`);
+  return structuredClone(terrainFiles[key]);
+}
+
+export function sampleTerrain(name: 'kiroro' | 'hakkoda' = 'kiroro'): TerrainFile {
+  return validateTerrain(rawTerrain(name));
+}
+
+export function sampleTerrainIndex(): TerrainIndex {
+  return validateTerrainIndex(rawTerrain('index'));
 }

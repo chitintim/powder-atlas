@@ -1,0 +1,214 @@
+/**
+ * Pure logic for the 3D terrain view: filters, the join from runs to the day's cell
+ * scores, the data handed to the map, and the text of the run detail panel.
+ * No DOM and no MapLibre in here, so all of it is unit-tested.
+ */
+import type { Aspect, BandKey, Cell, Feature, FeatureCollection, LineStringGeometry, LiftFeature, RunFeature, RunProperties, TerrainIndexEntry } from '../data/types';
+import { BAND_LABELS, CLASS_LABELS } from './classes';
+import { SCORE_STEPS, scoreStep } from './scoreScale';
+
+// ---- difficulty and grooming ------------------------------------------------------
+
+export const DIFFICULTY_ORDER = ['novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme', 'unknown'] as const;
+
+export const difficultyKey = (p: Pick<RunProperties, 'difficulty'>): string => p.difficulty?.trim().toLowerCase() || 'unknown';
+
+export function difficultyLabel(key: string): string {
+  return key === 'unknown' ? 'Unknown difficulty' : key.charAt(0).toUpperCase() + key.slice(1);
+}
+
+/** Difficulty keys that occur in the runs, in a fixed easy-to-hard order (other names after, unknown last). */
+export function difficultiesPresent(runs: readonly RunFeature[]): string[] {
+  const seen = new Set(runs.map((r) => difficultyKey(r.properties)));
+  const known = DIFFICULTY_ORDER.filter((d) => d !== 'unknown' && seen.has(d));
+  const rest = [...seen].filter((d) => d !== 'unknown' && !(DIFFICULTY_ORDER as readonly string[]).includes(d)).sort();
+  return [...known, ...rest, ...(seen.has('unknown') ? ['unknown'] : [])];
+}
+
+/** OSM piste:grooming values that mean the run is prepared. `backcountry`, `mogul` and missing are not. */
+const GROOMED = new Set(['classic', 'skating', 'classic+skating', 'scooter']);
+export const isGroomed = (grooming: string | null): boolean => grooming !== null && GROOMED.has(grooming.trim().toLowerCase());
+
+export function groomingLabel(grooming: string | null): string {
+  if (grooming === null) return 'Not recorded';
+  const g = grooming.trim().toLowerCase();
+  if (GROOMED.has(g)) return `Groomed (${g})`;
+  if (g === 'backcountry') return 'Not groomed (backcountry)';
+  if (g === 'mogul') return 'Moguls, not groomed';
+  return grooming;
+}
+
+export interface RunFilters {
+  /** Difficulty keys the user switched off. */
+  hiddenDifficulties: ReadonlySet<string>;
+  hideGroomed: boolean;
+}
+
+export const NO_FILTERS: RunFilters = { hiddenDifficulties: new Set(), hideGroomed: false };
+
+export function filterRuns(runs: readonly RunFeature[], f: RunFilters): RunFeature[] {
+  return runs.filter((r) => !f.hiddenDifficulties.has(difficultyKey(r.properties)) && !(f.hideGroomed && isGroomed(r.properties.grooming)));
+}
+
+// ---- the join to the day's cells ----------------------------------------------------
+
+export function cellFor(p: Pick<RunProperties, 'band' | 'aspect'>, cells: readonly Cell[]): Cell | null {
+  if (!p.band || !p.aspect) return null;
+  return cells.find((c) => c.band === p.band && c.aspect === p.aspect) ?? null;
+}
+
+/** Index into SCORE_STEPS for a score, or -1 when there is no score (flat, unknown aspect or no cell). */
+export function stepIndex(score: number | null): number {
+  if (score === null) return -1;
+  return SCORE_STEPS.indexOf(scoreStep(score));
+}
+
+export interface StyledRunProps {
+  id: string;
+  name: string;
+  /** Score of the run's band and aspect cell, or -1 when unknown. */
+  score: number;
+  /** Index into SCORE_STEPS, or -1 when unknown (drawn grey). */
+  step: number;
+}
+export type StyledRun = Feature<LineStringGeometry, StyledRunProps>;
+export type StyledRuns = FeatureCollection<StyledRun>;
+
+/** The GeoJSON given to the map: each run's line plus the score and step for the selected day. */
+export function styleRuns(runs: readonly RunFeature[], cells: readonly Cell[]): StyledRuns {
+  return {
+    type: 'FeatureCollection',
+    features: runs.map((r) => {
+      const cell = cellFor(r.properties, cells);
+      return {
+        type: 'Feature',
+        geometry: r.geometry,
+        properties: { id: r.properties.id, name: r.properties.name?.trim() ?? '', score: cell ? cell.score : -1, step: stepIndex(cell ? cell.score : null) },
+      };
+    }),
+  };
+}
+
+export const UNKNOWN_COLOR = '#8a919b';
+export const UNKNOWN_LABEL = 'Flat or unknown aspect (no score)';
+export const STEP_COLORS: readonly string[] = SCORE_STEPS.map((s) => s.fill);
+
+/** MapLibre expression: colour by the `step` property, grey for -1. */
+export function stepColorExpression(): unknown[] {
+  return ['match', ['get', 'step'], ...STEP_COLORS.flatMap((c, i) => [i, c]), UNKNOWN_COLOR];
+}
+
+export interface StyledLiftProps {
+  id: string;
+  name: string;
+  aerialway: string;
+}
+export type StyledLifts = FeatureCollection<Feature<LineStringGeometry, StyledLiftProps>>;
+
+/** Lift lines for the map, with empty strings instead of nulls so label expressions stay simple. */
+export function liftCollection(lifts: readonly LiftFeature[]): StyledLifts {
+  return {
+    type: 'FeatureCollection',
+    features: lifts.map((l) => ({
+      type: 'Feature',
+      geometry: l.geometry,
+      properties: { id: l.properties.id, name: l.properties.name?.trim() ?? '', aerialway: l.properties.aerialway ?? '' },
+    })),
+  };
+}
+
+// ---- camera -------------------------------------------------------------------------
+
+export type CameraSpec =
+  | { kind: 'camera'; center: [number, number]; zoom: number; bearing: number; pitch: number }
+  | { kind: 'bounds'; bounds: [number, number, number, number]; pitch: number }
+  | { kind: 'center'; center: [number, number]; zoom: number; pitch: number };
+
+export const DEFAULT_PITCH = 60;
+
+/** Camera for the resort: the suggestion in terrain/index.json, else its bbox, else the resort's point. */
+export function initialCamera(entry: TerrainIndexEntry | null | undefined, resort: { lat: number; lon: number }): CameraSpec {
+  if (entry?.camera) return { kind: 'camera', ...entry.camera };
+  if (entry?.bbox) return { kind: 'bounds', bounds: entry.bbox, pitch: DEFAULT_PITCH };
+  return { kind: 'center', center: [resort.lon, resort.lat], zoom: 13, pitch: DEFAULT_PITCH };
+}
+
+export function lineBounds(geometry: LineStringGeometry): [number, number, number, number] | null {
+  const pts = geometry.coordinates;
+  if (pts.length === 0) return null;
+  let w = Infinity;
+  let s = Infinity;
+  let e = -Infinity;
+  let n = -Infinity;
+  for (const p of pts) {
+    w = Math.min(w, p[0]);
+    e = Math.max(e, p[0]);
+    s = Math.min(s, p[1]);
+    n = Math.max(n, p[1]);
+  }
+  return [w, s, e, n];
+}
+
+/** Compass bearing from the line's first to its last point (runs are stored downhill). */
+export function lineBearing(geometry: LineStringGeometry): number | null {
+  const pts = geometry.coordinates;
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  if (!a || !b || pts.length < 2) return null;
+  const k = Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180);
+  const dx = (b[0] - a[0]) * k;
+  const dy = b[1] - a[1];
+  if (dx === 0 && dy === 0) return null;
+  return ((((Math.atan2(dx, dy) * 180) / Math.PI) % 360) + 360) % 360;
+}
+
+// ---- detail panel text ----------------------------------------------------------------
+
+const ASPECT_WORD: Record<Aspect, string> = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' };
+
+export const ASPECT_CAVEAT =
+  "The facing direction is estimated from the run's line: it is the average downhill direction along the line, not a measure of the slope itself. Traverses and long flat tracks can point away from the true slope aspect.";
+export const SCORE_SCOPE = 'The score belongs to the whole band and aspect, not to this exact run.';
+export const UNKNOWN_ASPECT_TEXT = 'Flat or unknown aspect';
+
+export interface RunDetailModel {
+  name: string;
+  /** Label and value pairs, in display order. */
+  facts: { label: string; value: string }[];
+  /** null when the run has no score. */
+  score: { value: number; stepLabel: string; className: string; why: string[] } | null;
+  noScoreReason: string | null;
+  caveats: string[];
+}
+
+const fmt = (n: number | null, unit: string): string => (n === null ? '–' : `${Math.round(n)}${unit}`);
+
+export function formatLength(m: number | null): string {
+  if (m === null) return '–';
+  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
+}
+
+export function runDetailModel(run: RunFeature, cell: Cell | null, bandElevation?: Partial<Record<BandKey, number>>): RunDetailModel {
+  const p = run.properties;
+  const bandElev = p.band ? bandElevation?.[p.band] : undefined;
+  const band = p.band ? `${BAND_LABELS[p.band]}${bandElev !== undefined ? ` (${bandElev} m)` : ''}` : 'Not assigned';
+  const elev = p.elev_min_m === null && p.elev_max_m === null ? '–' : `${fmt(p.elev_min_m, '')}–${fmt(p.elev_max_m, '')} m`;
+  const slope = p.slope_mean_deg === null && p.slope_max_deg === null ? '–' : `mean ${fmt(p.slope_mean_deg, '°')}, steepest ${fmt(p.slope_max_deg, '°')}`;
+  const faces = p.aspect ? `${ASPECT_WORD[p.aspect]} (${p.aspect})` : UNKNOWN_ASPECT_TEXT;
+  const score = cell ? { value: cell.score, stepLabel: scoreStep(cell.score).label, className: CLASS_LABELS[cell.class], why: cell.why } : null;
+  return {
+    name: p.name?.trim() || 'Unnamed run',
+    facts: [
+      { label: 'Difficulty', value: difficultyLabel(difficultyKey(p)) },
+      { label: 'Grooming', value: groomingLabel(p.grooming) },
+      { label: 'Length', value: formatLength(p.length_m) },
+      { label: 'Elevation', value: elev },
+      { label: 'Slope', value: slope },
+      { label: 'Faces', value: faces },
+      { label: 'Band', value: band },
+    ],
+    score,
+    noScoreReason: score ? null : p.aspect ? 'No score: the day has no cell for this band and aspect.' : 'No score: the run is flat or its facing direction is unknown.',
+    caveats: [ASPECT_CAVEAT, ...(score ? [SCORE_SCOPE] : [])],
+  };
+}

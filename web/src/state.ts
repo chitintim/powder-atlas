@@ -1,5 +1,5 @@
-import { loadIndex, loadResort, loadTerrain, type FetchLike } from './data/load';
-import { TODAY_INDEX, type DayKind, type IndexFile, type ResortFile, type TerrainFile } from './data/types';
+import { loadIndex, loadResort, loadTerrain, loadTerrainIndex, type FetchLike } from './data/load';
+import type { DayKind, IndexFile, ResortFile, TerrainFile, TerrainIndex } from './data/types';
 
 /** Everything the views read. Resort and terrain files are fetched on demand and cached. */
 export interface Store {
@@ -7,30 +7,30 @@ export interface Store {
   readonly index: IndexFile;
   /** The 10 dates, oldest first. */
   readonly dates: readonly string[];
-  /** Kind of each date. The index has no `kind`, so it follows the fixed grid: 3 past, today, 6 forecast. */
+  /** Kind of each date, read from the index outlook. */
   readonly kinds: readonly DayKind[];
   getResort(id: string): Promise<ResortFile>;
   getTerrain(id: string): Promise<TerrainFile | null>;
-}
-
-export function kindsFor(count: number): DayKind[] {
-  return Array.from({ length: count }, (_, i) => (i < TODAY_INDEX ? 'past' : i === TODAY_INDEX ? 'today' : 'forecast'));
+  /** terrain/index.json (cameras, bounding boxes, coverage notes), or null when missing or unreadable. */
+  getTerrainIndex(): Promise<TerrainIndex | null>;
 }
 
 export interface StoreLoaders {
   resort?: (id: string) => Promise<ResortFile>;
   terrain?: (id: string) => Promise<TerrainFile | null>;
+  terrainIndex?: () => Promise<TerrainIndex | null>;
 }
 
 export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoaders = {}, fetchFn?: FetchLike): Store {
   const dates = index.resorts[0]?.outlook.map((o) => o.date) ?? [];
   const resorts = new Map<string, Promise<ResortFile>>();
   const terrain = new Map<string, Promise<TerrainFile | null>>();
+  let terrainIndex: Promise<TerrainIndex | null> | undefined;
   return {
     sample,
     index,
     dates,
-    kinds: kindsFor(dates.length),
+    kinds: index.resorts[0]?.outlook.map((o) => o.kind) ?? [],
     getResort(id) {
       let p = resorts.get(id);
       if (!p) {
@@ -47,6 +47,10 @@ export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoa
         terrain.set(id, p);
       }
       return p;
+    },
+    getTerrainIndex() {
+      terrainIndex ??= (loaders.terrainIndex ? loaders.terrainIndex() : loadTerrainIndex(fetchFn)).catch(() => null);
+      return terrainIndex;
     },
   };
 }
