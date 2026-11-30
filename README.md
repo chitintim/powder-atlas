@@ -32,6 +32,11 @@ keys, no accounts, no paid services.
   that cannot be parsed completely becomes a link. For other areas the app links to
   the official source, or says plainly: "We have no avalanche bulletin source for
   this area."
+- **Outlook grid.** One page (`#/outlook`) with a row per resort and a column per day,
+  counted from each resort's own local today: best score, new snow, and markers for
+  low confidence and the ensemble. Sort it or filter by region; linked from the home page.
+- **How it works.** A page (`#/model`) that draws the score model from `model.json`: the
+  six component curves, the density rules and every parameter with its source or HEURISTIC label.
 - **Trip planner (beta).** A page that works out, in your browser, which resorts you
   can reach on a weekend trip from London and how long the flight windows are. It
   uses gateway airports, road times from a router and your own assumptions. It does

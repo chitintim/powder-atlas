@@ -27,6 +27,7 @@ Decisions and designs. Where a design and the code disagree, the code is the fac
 - [07_trip_planner.md](design/07_trip_planner.md): "can I get there?": what is built (beta) and what is still assumption or open.
 - [08_powder_day_probability.md](design/08_powder_day_probability.md): the ensemble "chance of fresh snow": method, limits, how to check it later.
 - [09_regional_context.md](design/09_regional_context.md): the weather-context sentences per day: what is shown and what never is.
+- [10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive: what each run stores, lead times, parameter hash, how skill is checked later.
 - [review_2026-11-30.md](design/review_2026-11-30.md): a review of the designs, 40 findings and how each was resolved.
 
 ## research/

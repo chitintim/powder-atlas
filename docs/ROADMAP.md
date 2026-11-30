@@ -26,6 +26,9 @@ good the numbers are, and making them better where they are not.
 - Avalanche stage with strict expiry rules (server and browser) and the "no bulletin source" wording.
 - Ensemble stage: chance of fresh snow from the 51-member ECMWF ensemble (raw member shares).
 - Trip logistics data and the trip planner page (beta).
+- Outlook grid page (`#/outlook`): all resorts by day on one table, sortable, filter by region.
+- Model card (`model.json`) and the "How it works" page (`#/model`): the score curves, density rules and every parameter with its source or HEURISTIC label.
+- Forecast archive (`archive/`, [design 10](design/10_forecast_archive.md)): each online run kept with lead times and a parameter hash.
 - First observation check, the density dataset, and the density model evaluation (a clean negative result).
 - CI with all dependency groups, a skip allow-list and a duplicate test-name guard; `check-dist`, `validate-data`;
   the manual `Site` workflow.
@@ -46,8 +49,8 @@ good the numbers are, and making them better where they are not.
 - **The model hand-over step.** Where the surface model changes mid-forecast (AROME or MSM to IFS, HRRR to GFS), band
   temperatures step by a median 1 to 1.5 K and up to 11 K at single resorts. An offset correction exists but is
   OFF because it made things worse. Find a better rule. Spec §11.
-- **Archive the ensemble runs, then calibrate.** The "chance of fresh snow" is a raw share of 51 members, probably
-  too sure (under-dispersed) and without mountain detail. Keep each run, match it to observations later, and report
+- **Calibrate the ensemble from the archive.** The "chance of fresh snow" is a raw share of 51 members, probably
+  too sure (under-dispersed) and without mountain detail. Runs are now archived; match them to observations, and report
   reliability before any wording says "probability". FIRST_TASKS task 12.
 - **Check the trip planner by hand.** The planner's flight times, buffers and winter-flagged routes are assumptions.
   A person must read real timetables for the London to Geneva weekend, add rail times for the Honshu stations, and
@@ -72,6 +75,8 @@ good the numbers are, and making them better where they are not.
 
 ## Next (a few weeks)
 
+- **Lift-day notes:** possible wind hold from gusts at the top, storm-day skiing.
+- **Use the archive:** first lift-time skill report after two snowy weeks.
 - **Tune the HEURISTIC parameter families against observations.** Crust trigger, refreeze, wind erosion, settling,
   albedo (spec §10 lists them; "Tuned by" gives the evaluation section). Use a documented method, hold out data,
   and log every change. Do the stability check first (evaluation plan §5c: which parameters flip the best cell).

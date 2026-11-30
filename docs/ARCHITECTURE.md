@@ -25,6 +25,11 @@ flowchart LR
   end
   EXPORT --> DATA["web/public/data/<br/>index.json, resorts/id.json"]
   OMENS["Open-Meteo ensemble API<br/>ECMWF, 51 members"] --> ENS["fetch.ensemble +<br/>probability: member shares"]
+  EXPORT --> MC["export.model_card"]
+  MC --> MJ["web/public/data/model.json"]
+  EXPORT --> ARC["archive: compact run,<br/>lead times, params hash"]
+  ENS --> ARC
+  ARC --> AD["data/archive/<br/>git-ignored"]
   FETCH -.cached band weather.-> ENS
   ENS --> PJ["web/public/data/probability/id.json"]
   BRA["Météo-France BRA XML"] --> AVA["avalanche: ingest,<br/>match massif, expiry"]
@@ -40,6 +45,7 @@ flowchart LR
   LOG --> LJ["web/public/logistics/transfers.json<br/>committed"]
   DATA --> WEB["web/: static site<br/>MapLibre, 3D powder map, why panel,<br/>ensemble block, trip planner"]
   PJ --> WEB
+  MJ --> WEB
   AVJ --> WEB
   TJ --> WEB
   SJ --> WEB
@@ -65,8 +71,9 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 | `snow` | Band meteorology (weather at each band height), the hourly cell state machine, snapshot at 09:00. All tunable numbers are in `params.py`. | `bandmet.py`, `model.py`, `params.py` | `tests/snow/` |
 | `score` | Six components and the score, class table and flags, plain-English text and day confidence. | `components.py`, `classify.py`, `explain.py` | `tests/score/` |
 | `context` | A few factual sentences per day on the weather pattern (wind, warming, foehn and similar). Description only: never touches a score, class, flag or confidence. | `day_context()` | `tests/context/` |
-| `export` | Runs the model for one resort, validates against pydantic models of the contract, writes JSON atomically. | `build_resort()` | `tests/export/` |
+| `export` | Runs the model for one resort, validates against pydantic models of the contract, writes JSON atomically. `model_card.py` writes `model.json`: the component curves sampled from the real functions, the density rules and every parameter with its basis. | `build_resort()`, `model_card.py` | `tests/export/` |
 | `pipeline.py` | Registry to forecast to model to score to JSON, one resort at a time; one failure does not stop the rest. | `python -m powder_atlas.pipeline` | `tests/test_pipeline.py` |
+| `archive` | Keeps each online pipeline run and ensemble run compactly under `data/archive/` with lead times and a hash of the model parameters, so skill by lead time can be checked later. Has a loader. See [design/10](design/10_forecast_archive.md). | `archive/cli.py`, `write.py`, `read.py` | `tests/archive/` |
 | `probability` | The "chance of fresh snow": per ensemble member and band, rain/snow split, density and fresh depth, then shares of members per day. Raw shares, not calibrated; never part of the score. | `python -m powder_atlas.probability.run` | `tests/probability/` |
 | `avalanche` | Finds Météo-France BRA bulletins, parses them, maps resorts to massifs, decides current or expired, writes one file per resort. A bulletin that cannot be parsed completely becomes a link. Links only for Japan and Utah; elsewhere the "no bulletin source" wording. | `python -m powder_atlas.avalanche.run` | `tests/avalanche/` |
 | `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles (`slope.py`, checked by `slope_check.py`), and zone rasters (`zones.py`, checked by `zones_check.py`) that give each patch of ground its elevation band and facing direction. | `terrain.build`, `terrain.slope`, `terrain.zones` | `tests/terrain/` |
@@ -76,10 +83,10 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 
 Front end, in `web/src/`: `data/` (load and validate the JSON, including probability and logistics),
 `views/` (home with the ensemble tag, resort, why panel, band table, weather-context block, ensemble
-section, avalanche section, terrain section, about, trip planner), `map/` (MapLibre, 3D, slope
+section, avalanche section, terrain section, about, outlook grid, model page, trip planner), `map/` (MapLibre, 3D, slope
 overlay), `lib/` (pure helpers: solar position, aspect rose, wording, router, ensemble wording,
 `lib/trip/` the trip engine, assumptions and time zones), `ui/`, `config/` (sources and the
-disclaimer text), `styles/`. Routes: `#/`, `#/resort/{id}`, `#/about`, `#/trip`. Tests sit next
+disclaimer text), `styles/`. Routes: `#/`, `#/resort/{id}`, `#/about`, `#/trip`, `#/outlook`, `#/model`. Tests sit next
 to the code as `*.test.ts`. The trip planner runs entirely in the browser and loads lazily.
 
 ## Files and who reads them
@@ -91,6 +98,8 @@ to the code as `*.test.ts`. The trip planner runs entirely in the browser and lo
 | `registry/avalanche_regions.json` | `avalanche.run --rebuild-regions` (committed) | `avalanche.run` |
 | `web/public/data/index.json` | pipeline (git-ignored) | web home page and map |
 | `web/public/data/resorts/{id}.json` | pipeline (git-ignored) | web resort page |
+| `web/public/data/model.json` | pipeline, `export/model_card.py` (git-ignored) | web "How it works" page |
+| `data/archive/` | pipeline and `probability.run`, via `archive` (git-ignored) | `archive` loader; skill reports |
 | `web/public/data/avalanche/{id}.json`, `index.json` | `avalanche.run` (git-ignored) | web avalanche section |
 | `web/public/data/probability/{id}.json`, `index.json` | `probability.run` (git-ignored) | web ensemble section and the home-list tag |
 | `registry/gateways.json` | by hand | `logistics.build` |

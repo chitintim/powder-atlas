@@ -17,7 +17,7 @@ elevation bands by 8 slope aspects, and writes static JSON. A TypeScript site
 (Vite, MapLibre) shows a map, a list, a day strip, a resort page with a 3D
 resort map (a "powder map": the terrain itself is coloured by the day's score for each
 patch's elevation band and facing direction, with runs and lifts on top), official French avalanche bulletins, a "chance of fresh snow"
-block from the ensemble, and a beta trip planner. It runs locally. It is not
+block from the ensemble, a beta trip planner, an outlook grid (all resorts by day on one page), a "How it works" page that draws the score model, and a forecast archive that keeps each online run for later skill checks. It runs locally. It is not
 deployed. The code was checked by tests and by text-based reads of the running
 page. Nobody has yet looked at it with their eyes, and the score has never been
 compared with a skier's judgement.
@@ -71,6 +71,9 @@ own reasoning.
 | Ensemble outlook | Share of 51 ECMWF members giving a 15 cm light-snow day. Raw, uncalibrated | `probability/` | Tested. Not compared with outcomes |
 | Avalanche information | France: official bulletin shown as published, with strict expiry. Japan and Utah: links. Elsewhere: "no source" message | `avalanche/`, `registry/avalanche_regions.json` | Tested. 14 of 36 area assignments need a human check |
 | Terrain, 3D resort map, zone rasters, slope overlay | 3D map with a powder map over the terrain (from zone rasters: one image per resort that assigns each patch of ground to one of the 24 cells), runs coloured by score or difficulty, lifts, sun time, opacity, viewpoints, full screen, slope bands from 30 degrees up. The map loads by itself on wide screens | `terrain/` (`zones*.py`, `slope.py`), `web/public/terrain/zones/`, `web/` | Tested. Slope overlay compared numerically with per-run slopes. Zone rasters checked against run aspects (below). Never looked at |
+| Outlook grid | One table at `#/outlook`: a row per resort, a column per day counted from each resort's own local today, with best score, new snow, low-confidence and ensemble markers; sorting and a region filter; linked from the home page | `web/src/views/outlook.ts`, `web/src/lib/outlookGrid.ts` | Tested. Not seen by eye |
+| Model card and "How it works" page | The pipeline writes `web/public/data/model.json`: the six component curves sampled from the real functions, the density rules and their known weakness, and every model parameter with its source or a HEURISTIC label. The page at `#/model` draws it | `src/powder_atlas/export/model_card.py`, `web/src/views/model.ts` | Tested. Not seen by eye |
+| Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. Nothing archived yet that was compared with observations |
 | Trip planner (beta) | Which resorts you can reach on a weekend from London. No flights or prices | `logistics/`, `web/public/logistics/` | Tested. Assumptions for times and buffers |
 | Evaluation | First observation check, density dataset, density model study | `evaluation/`, `ml/`, `docs/evaluation/` | Done once, honestly. See below |
 | Density model | Statistical model for new-snow density | `ml/` | Evaluated. Not used: nothing passed |
@@ -81,8 +84,8 @@ own reasoning.
 
 Counts are from fresh runs on 2026-11-30.
 
-- **Python tests:** 1,234 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** 663 passed (`npm --prefix web test`).
+- **Python tests:** 1,284 passed (`uv run --all-groups pytest -q`).
+- **Front-end tests:** 727 passed (`npm --prefix web test`).
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
   Python suite with all dependency groups, failing on any skip not on a short
@@ -124,7 +127,7 @@ Counts are from fresh runs on 2026-11-30.
 Most important first.
 
 1. **Nobody has looked at the user interface.** Every check so far read the DOM,
-   the console and computed styles, or ran tests. Layout, spacing, colour and
+   the console and computed styles, or ran tests. The outlook grid and the "How it works" page have not been looked at either. Layout, spacing, colour and
    readability may have flaws a person would see at once. This applies most of all to the new 3D map: whether the
    coloured patches line up with the terrain, the opacity, whether the toolbar is
    crowded on a phone, dark mode and full screen were never seen.
@@ -150,8 +153,7 @@ Most important first.
    sentences appear on only 4 days (the rain-snow limit rule of thumb, at 4 resorts); the
    other French pattern rules have not been seen on real data. The Japanese forecaster-rule
    sentences appear on about 50 resort days.
-8. **Ensemble shares are raw.** Not calibrated, and no archive of past runs exists
-   to calibrate them against.
+8. **Ensemble shares are raw.** Not calibrated, and the archive that could calibrate them has only just started to fill.
 9. **Trip planner is assumption-based.** Flight durations, buffers and the winter
    drive factor are assumed. Rail times for Honshu are missing. 57 road routes carry
    a winter-check note and need a person. No deep links.
@@ -192,18 +194,20 @@ about 7% better than the best constant when whole stations are held out, and it
 does worse than the blend on heavy snow. The rule blend stays for now. This is the
 top scientific open issue.
 
-**3. The design review ([review_2026-11-30.md](design/review_2026-11-30.md)).**
+**3. The model card ([model.json](../web/public/data/model.json)).** It counts 119 parameters, of which 108 are rules of thumb (HEURISTIC). That is the honest size of the tuning problem.
+
+**4. The design review ([review_2026-11-30.md](design/review_2026-11-30.md)).**
 40 findings, 4 of them blockers. All four blockers were applied or fixed. In the
 Resolution table: 15 applied, 5 applied differently, 10 fixed in model and pipeline
 work, 10 deferred (to 02 wording, contract fields, registry labels, a second
 reference slope), none rejected. The deferred list is open work.
 
-**4. Code reviews (counts as reported by the reviewers; not recorded in the repo).**
+**5. Code reviews (counts as reported by the reviewers; not recorded in the repo).**
 Pipeline: 0 blockers, 7 major. Front end: 3 blockers, 14 major. Model: 1 blocker,
 7 major. Blockers and majors were fixed. The invariant experiments in the model
 review are listed above.
 
-**5. The late-features review** (ensemble, regional context, trip planner, zone rasters
+**6. The late-features review** (ensemble, regional context, trip planner, zone rasters
 and the 3D map). 1 blocker (weather-pattern rule sentences fired on days with almost no
 snow) and 14 major findings. All were applied: the context rules now need modelled snow,
 ensemble wording says "share of members", and the trip planner flags returns that only
@@ -260,6 +264,7 @@ reach the airport at night.
 - Is the trip planner worth pursuing with no flight data? Would a bring-your-own-key
   mode be acceptable later? (Candidates are in research 09 and design 07; none used.)
 - Keep the name `powder-atlas`?
+- Lift-day notes (possible wind hold, storm-day skiing) were planned and not built.
 - Refresh cadence if deployed: 2 to 4 runs a day fit the free tier (about 750
   weighted calls per full run with the ensemble, of 10,000 a day). That tier is for
   non-commercial use.
@@ -284,8 +289,9 @@ Nothing in this list has been done.
 1. Look at the site, the 3D map above all, on a phone and a laptop. Fix what looks wrong.
 2. Decide the interim density rule and rerun the density experiments
    ([FIRST_TASKS](FIRST_TASKS.md) tasks 2 and 3).
-3. Start the ski-day diary and archive every forecast run from the first snowy
-   week, so the score and the ensemble can be checked later.
+3. Start the ski-day diary. The forecast archive now exists and fills with every
+   online run (pipeline and ensemble), so run the pipeline from the first snowy
+   week and the score and the ensemble can be checked later by lead time.
 4. Work on precipitation at altitude against SNOTEL gauges and French bulletin
    snowfall (task 6).
 5. Decide on deployment (Pages and a schedule) once steps 1 and 2 are done.
@@ -298,6 +304,7 @@ Nothing in this list has been done.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit
 - [design/02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec, with worked examples
 - [design/review_2026-11-30.md](design/review_2026-11-30.md): the design review and its Resolution
+- [design/10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive
 - [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md), [04_model_handover.md](evaluation/04_model_handover.md)
 - [DATA_LICENSES.md](../DATA_LICENSES.md): every data source, credit string and unconfirmed item
 - [CONTRIBUTING.md](../CONTRIBUTING.md)

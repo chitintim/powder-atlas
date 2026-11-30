@@ -2,7 +2,7 @@
 
 Thirteen starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the ensemble and the trip planner. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
@@ -42,7 +42,7 @@ and a guess at which model part is responsible (precipitation, density, crust, w
 A fixed 10:1 (100 kg/m³) gives 26 and the training-set median gives 25
 ([03_density_model.md](evaluation/03_density_model.md) §0 and §5.1). The density sets one of the six score components, so
 a choice that is simply better would help every score. No statistical model has passed the shipping rule, so this is a
-decision between simple options, and it can be taken now.
+decision between simple options, and it can be taken now. A better density rule would show up for users on the "How it works" page (`#/model`), which draws the density rules from `web/public/data/model.json`.
 
 **Read first.** [03_density_model.md](evaluation/03_density_model.md) §4 and §5, `physics/density.py`,
 `snow/bandmet.py` (where the blend is used), evaluation plan §1.
@@ -241,23 +241,17 @@ the validator and the types in one pull request.
 
 ---
 
-## 12. Archive the ensemble runs for later reliability checks (an afternoon, then ongoing)
+## 12. Use the archive: first skill report (an afternoon, after the first snowy fortnight)
 
-**Why.** The "chance of fresh snow" is a raw share of 51 ensemble members. It is not calibrated, and it cannot be checked until runs
-are kept next to what later happened. An ensemble file is overwritten at each run; a run that is not saved today cannot be recovered.
+**Why.** Every online pipeline run and ensemble run is now archived under `data/archive/` with lead times and a hash of the model parameters. The archive only fills when someone runs the pipeline, so run it through a snowy stretch. The "chance of fresh snow" is a raw share of 51 ensemble members and is not calibrated; only archived runs can show whether it is reliable.
 
-**Read first.** [08_powder_day_probability.md](design/08_powder_day_probability.md) §5 and §6, the contract's "Probability files",
-`src/powder_atlas/probability/run.py`, evaluation plan §6 (the shadow log).
+**Read first.** [10_forecast_archive.md](design/10_forecast_archive.md), `src/powder_atlas/archive/` (`read.py` is the loader), [08_powder_day_probability.md](design/08_powder_day_probability.md) §5 and §6, evaluation plan §6.
 
-**Do.** Add a small step that copies each run's probability files (or only the per-day numbers) to a dated, git-ignored folder under `data/cache/`, with the
-run time and the model run it used. Write a loader. Then, after a few storms, build a reliability table against SNOTEL and BRA
-new snow: when the app says "about 30 %", how often did it happen? Do not change the wording in the app until that table exists.
+**Do.** After the first snowy fortnight, load the archived forecasts with `powder_atlas.archive` and join them with SNOTEL, AMeDAS and French-bulletin snowfall by lead time. Write the first skill report: new-snow bias and error by lead time, and a reliability table for the ensemble ("about 30 %": how often did it happen?). Do not change the wording in the app until that table exists.
 
-**Done when.** The archive step has tests; a note in `docs/evaluation/` shows the first reliability table, even if it is thin, and says what
-number of events would be enough.
+**Done when.** A note in `docs/evaluation/` with the first skill report, even if thin, that says how many events would be enough.
 
-**Pitfalls.** One run a day is about 370 weighted calls (3.7 percent of the free allowance), and the allowance is shared with the pipeline. Match by local date at
-09:00, as the files do. Past days are not in the files.
+**Pitfalls.** Match by local date at 09:00, as the files do. Runs made with different parameter hashes are different models: do not pool them blindly. One ensemble run is about 370 weighted calls of the free allowance, shared with the pipeline.
 
 ---
 
