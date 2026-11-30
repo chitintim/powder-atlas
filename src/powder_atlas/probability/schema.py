@@ -1,0 +1,140 @@
+"""Pydantic models of the probability files (contract section "Probability files")."""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+SCHEMA_VERSION = 1
+BandKey = Literal["base", "mid", "top"]
+DayKind = Literal["today", "forecast"]
+_BAD_PCT = re.compile(r"(?<![\d.])(0|100) ?%")
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _finite(v: float) -> float:
+    if not math.isfinite(v):
+        raise ValueError("value must be finite")
+    return v
+
+
+class ModelInfo(_Strict):
+    id: str
+    members: int = Field(ge=2)
+    resolution_km: float
+    provider: str
+    grid_cell_elevation_m: float
+
+
+class BandRef(_Strict):
+    key: BandKey
+    elevation_m: int
+
+
+class Quantiles(_Strict):
+    p10: float
+    p50: float
+    p90: float
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Quantiles:
+        for v in (self.p10, self.p50, self.p90):
+            _finite(v)
+        if not self.p10 <= self.p50 <= self.p90:
+            raise ValueError("need p10 <= p50 <= p90")
+        return self
+
+
+class Display(_Strict):
+    new_snow: str
+    p_ge_5cm: str
+    p_ge_15cm: str
+    p_ge_30cm: str
+    p_rain: str
+    p_powder_day: str
+    powder_day_words: str
+
+    @field_validator("p_ge_5cm", "p_ge_15cm", "p_ge_30cm", "p_rain", "p_powder_day")
+    @classmethod
+    def _no_certainty(cls, v: str) -> str:
+        if _BAD_PCT.search(v):
+            raise ValueError(f"display value {v!r} states 0 % or 100 %")
+        return v
+
+
+class PerBand(_Strict):
+    band: BandKey
+    n_members: int = Field(ge=2)
+    new_snow_cm: Quantiles
+    p_ge_5cm: float = Field(ge=0, le=1)
+    p_ge_15cm: float = Field(ge=0, le=1)
+    p_ge_30cm: float = Field(ge=0, le=1)
+    p_rain: float = Field(ge=0, le=1)
+    p_powder_day: float = Field(ge=0, le=1)
+    p_cold_all_day: float = Field(ge=0, le=1)  # wet-bulb below 0 C in every hour of the window
+    precip_24h_mm: Quantiles
+    precip_spread_mm: float = Field(ge=0)  # p90 - p10 of the 24 h precipitation
+    display: Display
+
+    @model_validator(mode="after")
+    def _monotone(self) -> PerBand:
+        if not self.p_ge_30cm <= self.p_ge_15cm <= self.p_ge_5cm:
+            raise ValueError("threshold fractions must not increase with the threshold")
+        if self.p_powder_day > self.p_ge_15cm + 1e-9:
+            raise ValueError("p_powder_day cannot exceed p_ge_15cm")
+        return self
+
+
+class Day(_Strict):
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    kind: DayKind
+    per_band: list[PerBand]
+
+
+class ProbabilityFile(_Strict):
+    schema_version: int = SCHEMA_VERSION
+    resort_id: str
+    generated_at: str
+    fetched_at: str
+    model: ModelInfo
+    attribution: list[str]
+    notes: list[str]
+    bands: list[BandRef]
+    days: list[Day]
+
+    @model_validator(mode="after")
+    def _bands_match(self) -> ProbabilityFile:
+        keys = [b.key for b in self.bands]
+        if keys != ["base", "mid", "top"]:
+            raise ValueError("bands must be base, mid, top in that order")
+        for d in self.days:
+            if [p.band for p in d.per_band] != keys:
+                raise ValueError(f"day {d.date}: per_band must follow bands")
+        return self
+
+
+class IndexDay(_Strict):
+    date: str
+    p_powder_day: float = Field(ge=0, le=1)
+    p_ge_15cm: float = Field(ge=0, le=1)
+    n_members: int
+
+
+class IndexResort(_Strict):
+    days: list[IndexDay]
+
+
+class IndexFile(_Strict):
+    schema_version: int = SCHEMA_VERSION
+    generated_at: str
+    fetched_at: str
+    model: str
+    band: Literal["mid"] = "mid"
+    note: str
+    resorts: dict[str, IndexResort]
