@@ -24,11 +24,15 @@ Blend rules (decisions, tested in ``tests/fetch/test_blend.py``):
   mean over the preceding hour). We keep that convention unchanged.
 * Units are converted to m/s, hPa, m, mm, deg C if the API ever answers differently.
 * Tiny numerical overshoots are clipped (RH and cloud to 0..100, negative precipitation,
-  radiation, wind and snow depth to 0). Anything further off is left for ``validate()`` to flag.
+  wind and snow depth to 0). Anything further off is left for ``validate()`` to flag.
+* Radiation (ghi/dni/dhi) cannot be negative; models emit small negative values as a numerical
+  artefact. Values in [-50, 0) W/m2 are set to 0; values below -50 are set to NaN (missing, never
+  silently zeroed). The number of cleaned values per variable is logged at INFO.
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -37,7 +41,11 @@ import numpy as np
 from powder_atlas.fetch.models import GROUPS, ResortForecast, SourceInfo
 from powder_atlas.fetch.plan import LEVELS_HPA, PROFILE_VARS, SURFACE_VARS, RegionPlan
 
+log = logging.getLogger(__name__)
+
 MIN_LEVELS = 3
+RADIATION_VARS = ("ghi_wm2", "dni_wm2", "dhi_wm2")
+RADIATION_ARTEFACT_FLOOR_WM2 = -50.0  # at or above: rounding artefact -> 0; below: missing
 _HOUR = np.timedelta64(1, "h")
 
 
@@ -159,16 +167,25 @@ def parse_location(
 
 
 def _clean(name: str, a: np.ndarray) -> np.ndarray:
-    """Clip tiny overshoots; leave anything bigger for validate()."""
+    """Clip tiny overshoots; leave anything bigger for validate() (radiation: see module doc)."""
     a = a.copy()
     if name in ("rh_2m_pct", "cloud_pct", "rh_pct"):
         a = np.where((a > 100) & (a <= 105), 100.0, a)
         a = np.where((a < 0) & (a >= -5), 0.0, a)
     elif name in (
-        "precip_mm", "ghi_wm2", "dni_wm2", "dhi_wm2", "wind_10m_ms", "gust_10m_ms",
-        "snow_depth_m", "wind_ms",
+        "precip_mm", "wind_10m_ms", "gust_10m_ms", "snow_depth_m", "wind_ms",
     ):  # fmt: skip
         a = np.where((a < 0) & (a >= -1), 0.0, a)
+    elif name in RADIATION_VARS:
+        floor = RADIATION_ARTEFACT_FLOOR_WM2
+        with np.errstate(invalid="ignore"):
+            small, large = (a < 0) & (a >= floor), a < floor
+        if small.any() or large.any():
+            log.info(
+                "%s: cleaned negative radiation: %d set to 0 (min %.4g), %d set to NaN",
+                name, int(small.sum()), float(np.nanmin(a)), int(large.sum()),
+            )  # fmt: skip
+        a = np.where(small, 0.0, np.where(large, np.nan, a))
     elif name in ("wind_dir_10m_deg", "wind_dir_deg"):
         a = np.where(np.isfinite(a), np.mod(a, 360.0), a)
     return a
