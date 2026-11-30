@@ -54,7 +54,7 @@ def test_snow_threshold():
 def test_rain_threshold_and_where():
     assert notes(rain_base_mm=0.9) == []
     assert notes(rain_base_mm=1.0) == [
-        "Rain is modelled at the base during lift hours (about 1.0 mm)."
+        "Rain is modelled at the base during lift hours (about 1 mm)."
     ]
     (s,) = notes(rain_base_mm=2.0, rain_mid_mm=1.0)
     assert "at the base and mid-mountain" in s
@@ -65,7 +65,7 @@ def test_cold_threshold():
     assert notes(top_temp_min_c=-19.9) == []
     (s,) = notes(top_temp_min_c=-20.0)
     assert (
-        s == "It is modelled very cold at the top during lift hours, about −20 °C before any wind."
+        s == "It is modelled very cold at the top during lift hours, about -20 °C before any wind."
     )
 
 
@@ -108,3 +108,16 @@ def test_wording_scan():
         for s in notes(**kw):
             assert s and not BANNED.search(s) and not CLAIM.search(s), s
     assert RULES.max_notes == 3
+
+
+def test_rain_whole_mm_and_floor_of_one():
+    assert notes(rain_base_mm=7.0) == [
+        "Rain is modelled at the base during lift hours (about 7 mm)."
+    ]
+    assert "(about 1 mm)" in notes(rain_base_mm=1.2)[0]
+    assert "(about 2 mm)" in notes(rain_base_mm=1.6)[0]
+
+
+def test_snow_depth_rounding():
+    assert notes(snow_mid_cm=18.0)[0].startswith("About 18 cm ")
+    assert notes(snow_mid_cm=23.0)[0].startswith("About 25 cm ")

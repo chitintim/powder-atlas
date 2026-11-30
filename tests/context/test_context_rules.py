@@ -352,7 +352,9 @@ def test_utah_nw_description_makes_no_lake_effect_claim() -> None:
 def test_wind_sentence_exact_form_and_tense() -> None:
     fc = japan(ws=12.4, dirn=315.0)
     past = text_of(fc, "wind", past=True)
-    assert past == "Winds at about 1,500 m (850 hPa) were from the north-west at about 45 km/h."
+    assert past == (
+        "In the model, winds at about 1,500 m (850 hPa) were from the north-west at about 45 km/h."
+    )
     fut = text_of(fc, "wind", past=False)
     assert fut == "Winds at about 1,500 m (850 hPa) will be from the north-west at about 45 km/h."
 
@@ -410,7 +412,7 @@ def test_lift_window_used_when_only_it_has_precipitation() -> None:
     pr = np.zeros(len(fc.precip_mm))
     pr[H + 2 : H + 6] = 1.0  # dry before the snapshot, wet during the lift hours
     out = compose(make_inputs(replace(fc, precip_mm=pr)))
-    assert out[0].text.startswith("During lift hours, winds at about")
+    assert out[0].text.startswith("In the model, during lift hours, winds at about")
     assert "sea_effect" in [x.key for x in out]
 
 
@@ -510,3 +512,10 @@ def test_randomised_sweep_has_no_banned_or_favouring_words() -> None:
     assert total > 500
     # the sweep reaches every rule, so the scan above covered every sentence template
     assert seen >= set(RULES)
+
+
+def test_past_day_wind_sentence_has_model_prefix_only_on_past_days() -> None:
+    fc = japan(ws=12.4, dirn=315.0)
+    assert text_of(fc, "wind", past=True).startswith("In the model, winds at about ")
+    assert text_of(fc, "wind", past=False).startswith("Winds at about ")
+    assert "In the model" not in text_of(fc, "wind", past=False)

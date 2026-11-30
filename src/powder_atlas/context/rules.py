@@ -199,6 +199,9 @@ def wind_line(i: Inputs) -> Line | None:
         return None
     past = _tense(i, w)
     lead = "During lift hours, winds" if w.label == "lifts" else "Winds"
+    if past and i.past:
+        # past days are short-range model output, not measurements
+        lead = "In the model, " + lead[0].lower() + lead[1:]
     where = f"{lead} at about {metres(s.height_m)} ({s.level_hpa} hPa)"
     v = kmh(s.wind_kmh)
     if v == 0:
