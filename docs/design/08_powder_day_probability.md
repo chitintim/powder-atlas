@@ -22,7 +22,7 @@ feeds the score and is shown next to it, never merged into it.
 - Variables: `precipitation` and `temperature_2m`, per member. Pressure levels and humidity per
   member cost too much (every member counts as a variable).
 - Request: `ensemble-api.open-meteo.com/v1/ensemble`, `elevation=nan` (cell height, as in the
-  deterministic chain), `cell_selection=nearest`, `timezone=GMT`, `past_days=1`,
+  deterministic chain), `cell_selection=nearest`, `timezone=GMT`, `past_days=2` (was 1; Open-Meteo counts from the UTC date, so with 1 a US evening lost today's window; the cost is unchanged, `max(1, days/14)`; offline runs may still read answers cached with 1),
   `forecast_days=8`. 12 locations per request, through the shared polite client
   (`EnsembleClient` in `fetch/ensemble.py`: cache max age 3 h, shared ledger and caps, stop on 429).
 - Cost (verified from `X-RateLimit-Cost`): 2 variables x 51 members / 10 = 10.2 per location.
@@ -65,11 +65,25 @@ Words first, numbers second, no false precision. Strings are in the file (`displ
 percentages to the nearest 5 %, below 2.5 % shown as "< 5 %", from 97.5 % as "> 95 %", never "0 %"
 or "100 %" (the schema rejects them). The raw fraction is stored next to the string. Words for
 `p_powder_day`: very unlikely (< 5 %), unlikely, possible, about even, likely, very likely
-(>= 85 %); bins are a HEURISTIC. Suggested wording: "Powder day: possible (25 %), 12 of 51
+(>= 85 %); bins are a HEURISTIC, applied to the displayed percentage. Suggested wording: "Powder day: possible (25 %), 12 of 51
 members", always with "ensemble forecast, not calibrated". Show the `notes` text behind an
 info control. Put it in its own block next to the score. Show the range ("typical 7 cm,
-plausible range 2-14 cm") rather than one number. A wide `precip_spread_mm` should be called out
-as "uncertain".
+middle 80 % of members 2-14 cm") rather than one number. "Middle 80 % of members" is the
+range from the 6th lowest to the 6th highest of 51 members; it is NOT a plausible range, and the
+detailed model fell outside it on 22 of 252 resort-days (mid band, rounded cm) in the first run.
+Strings: "typical 3 cm, middle 80 % of members up to 8 cm" (lower end under 1 cm), "about 2 cm"
+(both ends equal), "typical: little (under 1 cm), ..." (median under 1 cm). Every percentage is
+the share of the 51 ensemble members and `notes` says so; do not call it a "chance" without
+"share of members" next to it. The word is binned on the DISPLAYED percentage (a share that shows
+"5 %" is "unlikely", not "very unlikely"). `precip_spread_mm` is stored but not shown.
+
+Freshness fields: `fetched_at` is when the ensemble answer was fetched (a cached answer is older
+than `generated_at`; `--offline` accepts any age), `run_age_hours` is `generated_at - fetched_at`
+at build time, in each file and in `index.json` (there for the oldest file). Each index day has
+`display_p_powder_day`, the mid-band share as the same display string as the resort files. `kind` is
+`today` exactly for the resort's local date of "now" (as the deterministic export); the first day
+can be `forecast` only if today's window is missing from the data. The index lists only files
+written in the run or fetched within 24 h. A member set under 40 is refused.
 
 ## 5. Limitations (read before using)
 
@@ -83,6 +97,8 @@ as "uncertain".
 - Fixed lapse rate, fixed or deterministic-borrowed RH and wind, no inversion, no
   profile-based density: all members get the same humidity and wind, so the spread is
   temperature and precipitation spread only and underestimates the real uncertainty.
+- Days 5 to 7 come from 6-hourly blocks spread evenly over their hours; the 24 h window cuts those
+  blocks at both ends, so the amount there is a pro-rata share of the edge block, not an observed split.
 - Precipitation timing within a 3 h block is evenly spread, so a rain/snow switch inside a
   block is smoothed.
 - No state model: no settling, wind transport, crust or sun. Density is the new-snow density

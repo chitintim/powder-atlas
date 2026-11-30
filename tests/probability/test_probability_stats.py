@@ -107,4 +107,31 @@ def test_words_are_monotone_in_probability():
 
 def test_snow_range_text():
     assert stats.snow_range_display(0.0, 0.1, 0.2) == "little or no new snow (< 1 cm)"
-    assert stats.snow_range_display(2.2, 7.4, 14.0) == "typical 7 cm, plausible range 2-14 cm"
+    assert (
+        stats.snow_range_display(2.2, 7.4, 14.0) == "typical 7 cm, middle 80 % of members 2-14 cm"
+    )
+    assert (
+        stats.snow_range_display(0.1, 3.0, 8.0) == "typical 3 cm, middle 80 % of members up to 8 cm"
+    )
+    assert (
+        stats.snow_range_display(0.1, 0.2, 1.2)
+        == "typical: little (under 1 cm), middle 80 % of members up to 1 cm"
+    )
+    assert (
+        stats.snow_range_display(2.0, 2.2, 2.4) == "typical 2 cm, middle 80 % of members about 2 cm"
+    )
+    for t in (stats.snow_range_display(0.1, 0.2, 1.2), stats.snow_range_display(0.1, 3.0, 8.0)):
+        assert "< 1-" not in t and "plausible" not in t
+
+
+def test_words_agree_with_the_displayed_percentage():
+    # 0.0392 shows "5 %" and must not read "very unlikely" (which means "< 5 %")
+    assert stats.pct_display(0.0392) == "5 %" and stats.words(0.0392) == "unlikely"
+    assert stats.pct_display(0.024) == "< 5 %" and stats.words(0.024) == "very unlikely"
+    assert stats.words(0.98) == "very likely"
+    for f in np.linspace(0, 1, 401):
+        shown = stats.pct_display(f)
+        if shown == "< 5 %":
+            assert stats.words(f) == "very unlikely"
+        else:
+            assert stats.words(f) != "very unlikely"

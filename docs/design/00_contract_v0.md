@@ -290,6 +290,7 @@ ensemble (51 members) through Open-Meteo, one run costs 367.2 weighted calls.
 ```json
 {
   "schema_version": 1, "resort_id": "hakuba", "generated_at": "…Z", "fetched_at": "…Z",
+  "run_age_hours": 5.5,
   "model": {"id": "ecmwf_ifs025_ensemble", "members": 51, "resolution_km": 25.0,
             "provider": "…", "grid_cell_elevation_m": 1587.0},
   "attribution": ["…"], "notes": ["…"],
@@ -301,14 +302,15 @@ ensemble (51 members) through Open-Meteo, one run costs 367.2 weighted calls.
      "p_ge_5cm": 0.71, "p_ge_15cm": 0.12, "p_ge_30cm": 0.0, "p_rain": 0.04,
      "p_powder_day": 0.1, "p_cold_all_day": 0.8,
      "precip_24h_mm": {"p10": 1.7, "p50": 2.8, "p90": 5.4}, "precip_spread_mm": 3.7,
-     "display": {"new_snow": "typical 7 cm, plausible range 2-14 cm", "p_ge_5cm": "70 %",
+     "display": {"new_snow": "typical 7 cm, middle 80 % of members 2-14 cm", "p_ge_5cm": "70 %",
                  "p_ge_15cm": "10 %", "p_ge_30cm": "< 5 %", "p_rain": "5 %",
                  "p_powder_day": "10 %", "powder_day_words": "unlikely"}}]}]
 }
 ```
 
-`index.json`: `{schema_version, generated_at, fetched_at, model, band: "mid", note,
-resorts: {id: {days: [{date, p_powder_day, p_ge_15cm, n_members}]}}}` (mid band, for the map).
+`index.json`: `{schema_version, generated_at, fetched_at, run_age_hours, model, band: "mid", note,
+resorts: {id: {days: [{date, p_powder_day, display_p_powder_day, p_ge_15cm, n_members}]}}}`
+(mid band, for the map; `fetched_at` is the oldest file's, `run_age_hours` its age at build time).
 
 Rules:
 

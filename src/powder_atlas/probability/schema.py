@@ -101,7 +101,8 @@ class ProbabilityFile(_Strict):
     schema_version: int = SCHEMA_VERSION
     resort_id: str
     generated_at: str
-    fetched_at: str
+    fetched_at: str  # when the ensemble answer was fetched (the cache may serve an older one)
+    run_age_hours: float = Field(ge=0)  # generated_at minus fetched_at, at build time
     model: ModelInfo
     attribution: list[str]
     notes: list[str]
@@ -122,8 +123,16 @@ class ProbabilityFile(_Strict):
 class IndexDay(_Strict):
     date: str
     p_powder_day: float = Field(ge=0, le=1)
+    display_p_powder_day: str  # same rounding as the resort files: "35 %", "< 5 %", "> 95 %"
     p_ge_15cm: float = Field(ge=0, le=1)
     n_members: int
+
+    @field_validator("display_p_powder_day")
+    @classmethod
+    def _no_certainty(cls, v: str) -> str:
+        if _BAD_PCT.search(v):
+            raise ValueError(f"display value {v!r} states 0 % or 100 %")
+        return v
 
 
 class IndexResort(_Strict):
@@ -133,7 +142,8 @@ class IndexResort(_Strict):
 class IndexFile(_Strict):
     schema_version: int = SCHEMA_VERSION
     generated_at: str
-    fetched_at: str
+    fetched_at: str  # the oldest ensemble fetch among the files listed
+    run_age_hours: float = Field(ge=0)  # generated_at minus that fetched_at
     model: str
     band: Literal["mid"] = "mid"
     note: str

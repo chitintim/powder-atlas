@@ -55,6 +55,12 @@ DEFAULT_OUT = REPO / "web" / "public" / "data" / "probability"
 DEFAULT_BUDGET = 450.0  # weighted calls; a full 36-resort run costs 367.2
 BANDS = ("base", "mid", "top")
 MAX_DAYS_AHEAD = 7
+INDEX_MAX_AGE_H = 24.0  # files older than this (and not written this run) are not indexed
+# Open-Meteo counts ``past_days`` from the UTC date. With 1, the 24 h window of a local "today"
+# that is still the previous UTC date (US evening) starts before the data, so the day was lost.
+PAST_DAYS = 2
+LEGACY_PAST_DAYS = 1  # answers cached before the change; offline runs may still read them
+MIN_MEMBERS = 40  # a short member set would be shown as if it were the full ensemble
 RESOLUTION_KM = 25.0
 PROVIDER = "ECMWF (IFS ensemble, open data) via Open-Meteo"
 ATTRIBUTION = [
@@ -68,10 +74,20 @@ def _stamp(t: datetime) -> str:
     return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _parse(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def _age_hours(now: datetime, fetched_at: datetime) -> float:
+    return round(max(0.0, (now - fetched_at).total_seconds()) / 3600.0, 1)
+
+
 def notes_for(n_members: int, rh_source: str, wind_source: str) -> list[str]:
     return [
-        f"These are shares of the {n_members} members of one coarse (about 25 km) global "
-        "ensemble, not calibrated probabilities for a mountain point. The members are usually "
+        f"Every percentage here is the share of the {n_members} ensemble members that meet the "
+        "condition, not a calibrated probability for a mountain point, and the words "
+        '("unlikely", "about even") label that share. The members are one coarse (about 25 km) '
+        "global ensemble; they are usually "
         "too alike (under-dispersed) and the model smooths mountains, so big totals are "
         "more likely to be under- than over-called. Nothing was done to correct this.",
         "A powder day here means 15 cm or more of new snow in the 24 hours to 09:00 local, "
@@ -80,8 +96,11 @@ def notes_for(n_members: int, rh_source: str, wind_source: str) -> list[str]:
         f"Band temperature = ensemble 2 m temperature moved to the band height with a fixed "
         f"{LAPSE_K_PER_KM} K per km (heuristic). Relative humidity: {rh_source}. "
         f"Wind for the density rule: {wind_source}.",
-        "Probabilities are shown to the nearest 5 % and never as 0 % or 100 %.",
-        "Not avalanche information. Show next to the score, never merged into it.",
+        f"Shares of the {n_members} members are shown to the nearest 5 % and never as 0 % or "
+        '100 %. "Middle 80 % of members" is the range from the 6th lowest to the 6th highest '
+        "member; the detailed model's own number can fall outside it (it did on 22 of 252 "
+        "resort-days in the first run).",
+        "Not avalanche information.",
     ]
 
 
@@ -94,6 +113,8 @@ def build_resort_file(
     ctx: DeterministicContext | None = None,
 ) -> ProbabilityFile:
     """All days and bands for one resort. Raises ValueError if no day can be built."""
+    if loc.n_members < MIN_MEMBERS:
+        raise ValueError(f"only {loc.n_members} ensemble members; need at least {MIN_MEMBERS}")
     tz = ZoneInfo(resort.timezone)
     today = now.astimezone(tz).date()
     elev = {
@@ -130,9 +151,8 @@ def build_resort_file(
                 break
             per_band.append(_per_band(key, st))
         if per_band:
-            days.append(
-                Day(date=d.isoformat(), kind="today" if k == 0 else "forecast", per_band=per_band)
-            )
+            kind = "today" if d == today else "forecast"
+            days.append(Day(date=d.isoformat(), kind=kind, per_band=per_band))
     if not days:
         raise ValueError("no day with a complete 24 h window in the ensemble data")
     n = max(p.n_members for p in days[0].per_band)
@@ -151,6 +171,7 @@ def build_resort_file(
         resort_id=resort.id,
         generated_at=_stamp(now),
         fetched_at=_stamp(fetched_at),
+        run_age_hours=_age_hours(now, fetched_at),
         model=ModelInfo(
             id=f"{MODEL_ID}_ensemble",
             members=loc.n_members,
@@ -197,6 +218,17 @@ def _per_band(key: str, st: stats.BandDayStats) -> PerBand:
     )
 
 
+def _fetch_chunk(client: EnsembleClient, resorts: list[Resort]):
+    lats, lons = [r.lat for r in resorts], [r.lon for r in resorts]
+    try:
+        return fetch_ensemble(client, lats, lons, past_days=PAST_DAYS)
+    except OpenMeteoError as e:
+        if not client.offline or isinstance(e, BudgetExceeded | RateLimited):
+            raise
+        # Offline only: answers cached before PAST_DAYS went from 1 to 2 are still usable.
+        return fetch_ensemble(client, lats, lons, past_days=LEGACY_PAST_DAYS)
+
+
 def build_index(files: list[ProbabilityFile], generated_at: datetime) -> IndexFile:
     resorts = {}
     for f in sorted(files, key=lambda x: x.resort_id):
@@ -207,17 +239,22 @@ def build_index(files: list[ProbabilityFile], generated_at: datetime) -> IndexFi
                 IndexDay(
                     date=d.date,
                     p_powder_day=mid.p_powder_day,
+                    display_p_powder_day=mid.display.p_powder_day,
                     p_ge_15cm=mid.p_ge_15cm,
                     n_members=mid.n_members,
                 )
             )
         resorts[f.resort_id] = IndexResort(days=days)
+    oldest = min(f.fetched_at for f in files)
+    oldest = min(f.fetched_at for f in files)
     return IndexFile(
         generated_at=_stamp(generated_at),
-        fetched_at=min(f.fetched_at for f in files),
+        fetched_at=oldest,
+        run_age_hours=_age_hours(generated_at, _parse(oldest)),
         model=files[0].model.id,
-        note="Mid band. Raw member fractions from a coarse ensemble; show with the display "
-        "rounding of the resort files (nearest 5 %, never 0 % or 100 %).",
+        note="Mid band. p_* are raw shares of the ensemble members from a coarse ensemble, not "
+        "calibrated probabilities; display_p_powder_day is the same share rounded to the "
+        "nearest 5 % (never 0 % or 100 %).",
         resorts=resorts,
     )
 
@@ -260,9 +297,7 @@ def run(
             failed.update({i: f"not fetched: {stop}" for i in todo})
             continue
         try:
-            locs, fetched_at = fetch_ensemble(
-                client, [by_id[i].lat for i in chunk], [by_id[i].lon for i in chunk]
-            )
+            locs, fetched_at = _fetch_chunk(client, [by_id[i] for i in chunk])
         except (BudgetExceeded, RateLimited) as e:
             stop = e
             failed.update({i: f"not fetched: {e}" for i in todo})
@@ -288,9 +323,14 @@ def run(
             if p.name == "index.json":
                 continue
             try:
-                files.append(ProbabilityFile.model_validate_json(p.read_text(encoding="utf-8")))
+                pf_ = ProbabilityFile.model_validate_json(p.read_text(encoding="utf-8"))
             except ValueError:
                 continue
+            # A resort whose fetch failed this run keeps an old file; it is not indexed
+            # unless that file's ensemble data are still fresh.
+            fresh = _age_hours(now, _parse(pf_.fetched_at)) <= INDEX_MAX_AGE_H
+            if pf_.resort_id in written or fresh:
+                files.append(pf_)
         (out_dir / "index.json").write_text(dumps(build_index(files, now)) + "\n", encoding="utf-8")
     return written, failed, stop
 

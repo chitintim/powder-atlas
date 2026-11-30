@@ -65,8 +65,8 @@ def resort_notes(resort_id: str, region: str) -> list[str]:
             )
         if resort_id in {"la-grave", "serre-chevalier"}:
             notes.append(
-                "Col du Lautaret (Grenoble side) is normally open but can close in snow or "
-                f"avalanche risk; Galibier is closed {u}."
+                "Col du Lautaret (Grenoble side) is normally open but the road can be closed "
+                f"after heavy snowfall; Galibier is closed {u}."
             )
         if resort_id in {"alpe-d-huez", "les-deux-alpes"}:
             notes.append(f"Col de Sarenne between the two resorts is closed in winter {u}.")

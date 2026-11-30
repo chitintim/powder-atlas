@@ -128,17 +128,29 @@ def pct_display(frac: float) -> str:
     return f"{int(math.floor(pct / 5.0 + 0.5)) * 5} %"
 
 
+def shown_pct(frac: float) -> int:
+    """The percentage ``pct_display`` shows as a number: 0 for "< 5 %", 100 for "> 95 %"."""
+    pct = 100.0 * min(max(frac, 0.0), 1.0)
+    if pct < 2.5:
+        return 0
+    if pct >= 97.5:
+        return 100
+    return int(math.floor(pct / 5.0 + 0.5)) * 5
+
+
 def words(frac: float) -> str:
-    """Plain-language label for a probability. HEURISTIC bins."""
-    if frac < 0.05:
+    """Plain-language label for a probability, binned on the percentage that is DISPLAYED, so
+    the word and the number never disagree. HEURISTIC bins."""
+    pct = shown_pct(frac)
+    if pct < 5:
         return "very unlikely"
-    if frac < 0.25:
+    if pct < 25:
         return "unlikely"
-    if frac < 0.45:
+    if pct < 45:
         return "possible"
-    if frac < 0.65:
+    if pct < 65:
         return "about even"
-    if frac < 0.85:
+    if pct < 85:
         return "likely"
     return "very likely"
 
@@ -149,8 +161,15 @@ def cm_display(x: float) -> str:
 
 
 def snow_range_display(p10: float, p50: float, p90: float) -> str:
-    """For example ``"typical 7 cm, plausible range 2-14 cm"``."""
+    """For example ``"typical 7 cm, middle 80 % of members 2-14 cm"``."""
     lo, mid, hi = cm_display(p10), cm_display(p50), cm_display(p90)
     if mid == "< 1" and hi == "< 1":
         return "little or no new snow (< 1 cm)"
-    return f"typical {mid} cm, plausible range {lo}-{hi} cm"
+    typical = "typical: little (under 1 cm)" if mid == "< 1" else f"typical {mid} cm"
+    if lo == "< 1":
+        span = f"up to {hi} cm"
+    elif lo == hi:
+        span = f"about {lo} cm"
+    else:
+        span = f"{lo}-{hi} cm"
+    return f"{typical}, middle 80 % of members {span}"

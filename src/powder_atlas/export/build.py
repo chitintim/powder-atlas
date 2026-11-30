@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from powder_atlas.context import day_context
+from powder_atlas.context.build import window_freezing_level
 from powder_atlas.fetch.models import ResortForecast, SourceInfo
 from powder_atlas.registry.load import REGISTRY_DIR
 from powder_atlas.registry.models import Resort
@@ -335,7 +336,16 @@ def build_resort(
                 confidence=conf,
                 bands_summary=summaries,
                 cells=cells,
-                context=_context(resort, fc, kind, h, summaries[0].freezing_level_m, now),
+                context=_context(
+                    resort,
+                    fc,
+                    kind,
+                    h,
+                    window_freezing_level(run.met.freezing_level_m, h),
+                    summaries[1].new_snow_24h_cm,
+                    summaries[1].rain_mm,
+                    now,
+                ),
             )
         )
         b = best_cell(scored)
@@ -419,12 +429,21 @@ def _context(
     kind: str,
     h: int,
     freezing_level_m: float | None,
+    snow_mid_cm: float | None,
+    rain_mid_mm: float | None,
     now: datetime,
 ) -> list[sc.ContextLine]:
     """Regional weather context (explanation only). A failure here never fails the resort."""
     try:
         lines = day_context(
-            resort, fc, kind=kind, h_snap=h, now=now, freezing_level_m=freezing_level_m
+            resort,
+            fc,
+            kind=kind,
+            h_snap=h,
+            now=now,
+            freezing_level_m=freezing_level_m,
+            snow_mid_cm=snow_mid_cm,
+            rain_mid_mm=rain_mid_mm,
         )
         return [sc.ContextLine(**x) for x in lines]
     except Exception:

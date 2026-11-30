@@ -62,6 +62,9 @@ def make_inputs(
     past: bool = True,
     h: int = H,
     freezing_level_m: float | None = None,
+    snow_mid_cm: float | None = 20.0,
+    rain_mid_mm: float | None = 0.0,
+    lifts_past: bool | None = None,
 ) -> Inputs:
     return Inputs(
         region=region,
@@ -70,6 +73,9 @@ def make_inputs(
         w24=window_stats(fc, h - 23, h + 1, "24h"),
         wlift=window_stats(fc, h + 1, h + 8, "lifts"),
         freezing_level_m=freezing_level_m,
+        snow_mid_cm=snow_mid_cm,
+        rain_mid_mm=rain_mid_mm,
+        lifts_past=lifts_past,
         band_elev_m=dict(ELEV),
     )
 

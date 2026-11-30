@@ -125,7 +125,14 @@ def test_day_context_for_a_real_registry_resort_and_an_easterly_flow() -> None:
     texts = {}
     for rid in ("val-disere", "val-thorens"):
         lines = day_context(
-            reg[rid], fc, kind="forecast", h_snap=H, now=NOW, freezing_level_m=ELEV["mid"]
+            reg[rid],
+            fc,
+            kind="forecast",
+            h_snap=H,
+            now=NOW,
+            freezing_level_m=ELEV["mid"],
+            snow_mid_cm=12.0,
+            rain_mid_mm=0.0,
         )
         texts[rid] = " ".join(x["text"] for x in lines)
     assert "retour d'est" in texts["val-disere"]

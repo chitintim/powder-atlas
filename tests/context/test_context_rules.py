@@ -42,12 +42,12 @@ def japan(t850=-9.0, dirn=315.0, ws=14.0, **kw):
     ("t850", "want"),
     [
         (-5.4, None),  # rounds to -5: no tier
-        (-6.0, "snow rather than rain near sea level"),
-        (-8.4, "snow rather than rain near sea level"),
-        (-9.0, "heavy snow in the mountains"),
-        (-11.4, "heavy snow in the mountains"),
-        (-12.0, "heavy snow on the plains"),
-        (-16.0, "heavy snow on the plains"),
+        (-6.0, "snow rather than rain down to low levels"),
+        (-8.4, "snow rather than rain down to low levels"),
+        (-9.0, "associate with heavy snow in the mountains"),
+        (-11.4, "associate with heavy snow in the mountains"),
+        (-12.0, "associate with heavy snow in the mountains"),  # the plains tier is unused
+        (-16.0, "associate with heavy snow in the mountains"),
     ],
 )
 def test_jma_t850_tiers_at_their_thresholds(t850: float, want: str | None) -> None:
@@ -57,9 +57,39 @@ def test_jma_t850_tiers_at_their_thresholds(t850: float, want: str | None) -> No
         assert "jma_t850" not in ks
         return
     txt = text_of(fc, "jma_t850")
-    assert want in txt and txt.startswith("By the rule of thumb Japanese forecasters use,")
+    assert want in txt and "Japanese forecasters" in txt
+    assert "plains" not in txt and "if moisture" not in txt
     line = next(x for x in compose(make_inputs(fc)) if x.key == "jma_t850")
     assert line.basis == "rule" and "JMA Fukuoka" in (line.source or "")
+
+
+@pytest.mark.parametrize(
+    ("snow", "rain", "t850", "want"),
+    [
+        (2.9, 0.0, -10.0, None),  # under 3 cm: neither tier
+        (3.0, 0.0, -7.0, "snow rather than rain"),
+        (3.0, 1.0, -7.0, None),  # 1 mm of rain at the mid band switches the guide off
+        (3.0, 0.9, -7.0, "snow rather than rain"),
+        (9.9, 0.0, -10.0, "snow rather than rain"),  # not enough snow for the heavy tier
+        (10.0, 0.0, -10.0, "heavy snow in the mountains"),
+        (15.0, 4.0, -10.0, "heavy snow in the mountains"),  # the heavy tier has no rain gate
+        (None, 0.0, -10.0, None),  # unknown snow: no sentence
+    ],
+)
+def test_jma_sentences_are_gated_on_modelled_snow(snow, rain, t850, want) -> None:
+    ins = make_inputs(japan(t850=t850), snow_mid_cm=snow, rain_mid_mm=rain)
+    line = rules.jma_t850_line(ins)
+    if want is None:
+        assert line is None
+    else:
+        assert line is not None and want in line.text
+
+
+def test_japanese_context_on_a_day_without_snow_is_the_wind_sentence_only() -> None:
+    fc = japan(t850=-12.0)
+    assert keys(fc, snow_mid_cm=1.4, rain_mid_mm=0.0) == ["wind"]
+    assert keys(fc, snow_mid_cm=0.0, rain_mid_mm=7.3) == ["wind"]
+    assert keys(fc, snow_mid_cm=2.9) == ["wind"]
 
 
 def test_jma_needs_precipitation() -> None:
@@ -116,8 +146,9 @@ def test_jma_triple_needs_the_winter_flow() -> None:
         (270.0, True),
         (359.0, True),
         (0.0, True),
-        (22.4, True),
-        (22.5, False),
+        (11.2, True),
+        (11.3, False),
+        (22.4, False),
     ],
 )
 def test_sea_effect_sector_edges(dirn: float, fires: bool) -> None:
@@ -135,7 +166,9 @@ def test_sea_effect_needs_precipitation_and_wording() -> None:
     assert "sea_effect" not in keys(japan(precip_mm=0.0))
     txt = text_of(japan(t850=-9.0), "sea_effect")
     assert "cold air crossing the Sea of Japan" in txt and "usual sea-effect set-up" in txt
-    assert "-9 °C" in txt
+    assert "-9 °C" in txt and txt.startswith("The flow at 850 hPa")  # self-contained
+    assert "sea_effect" not in keys(japan(), snow_mid_cm=2.9)
+    assert "sea_effect" in keys(japan(), snow_mid_cm=3.0)
 
 
 def test_inland_wind_only_for_niigata_nagano_and_cites_the_bins() -> None:
@@ -193,13 +226,20 @@ def test_regime_needs_precipitation() -> None:
 def test_nw_regime_wording_makes_no_claim_about_winners() -> None:
     txt = text_of(france(315.0), "fr_nw", "french-alps")
     assert "régime de nord-ouest" in txt and "French forecasters call" in txt
+    assert "the kind French forecasters call" in txt  # hedged: the name is not verified
+    for fn in ("fr_nw", "fr_atlantic", "fr_retour"):
+        flow = france(315.0 if fn == "fr_nw" else 250.0 if fn == "fr_atlantic" else 110.0, ws=11.0)
+        kw = dict(freezing_level_m=2300.0, massif="Haute-Tarentaise")
+        assert fn in keys(flow, "french-alps", snow_mid_cm=3.0, **kw)
+        assert fn not in keys(flow, "french-alps", snow_mid_cm=2.9, **kw)
 
 
 def test_atlantic_flow_quotes_the_freezing_level_and_needs_it() -> None:
     fc = france(250.0)
     assert "fr_atlantic" not in keys(fc, "french-alps")
     txt = text_of(fc, "fr_atlantic", "french-alps", freezing_level_m=2314.0)
-    assert "about 2,300 m" in txt and "from the west)" in txt and "freezing level" in txt
+    assert "about 2,300 m" in txt and "from the west" in txt and "freezing level" in txt
+    assert "resembles" in txt and "same 24 hours" in txt
     assert "fr_atlantic" not in keys(france(292.5), "french-alps", freezing_level_m=2314.0)
     assert "fr_atlantic" not in keys(france(202.4), "french-alps", freezing_level_m=2314.0)
 
@@ -234,25 +274,10 @@ def test_retour_d_est_is_worded_as_resemblance() -> None:
     assert line.basis == "description" and "our guess" in (line.source or "")
 
 
-@pytest.mark.parametrize(
-    ("dirn", "ws", "rh", "fires"),
-    [
-        (160.0, 15.0, 59.0, True),
-        (230.0, 15.0, 59.0, True),
-        (159.9, 15.0, 59.0, False),
-        (230.1, 15.0, 59.0, False),
-        (200.0, 14.9, 59.0, False),
-        (200.0, 15.0, 60.0, False),
-    ],
-)
-def test_foehn_description_thresholds(dirn, ws, rh, fires) -> None:
-    fc = france(dirn, ws=ws, rh=rh, precip_mm=0.0)  # foehn needs no precipitation
-    assert ("fr_foehn" in keys(fc, "french-alps")) is fires
-
-
-def test_foehn_makes_no_claim_about_snow_loss() -> None:
-    txt = text_of(france(200.0, ws=16.0, rh=40.0, precip_mm=0.0), "fr_foehn", "french-alps")
-    assert "goes with foehn" in txt and "snow" not in txt.lower()
+def test_foehn_sentence_is_gone() -> None:
+    assert "fr_foehn" not in RULES and "fr_foehn" not in PRIORITY["FR"]
+    fc = france(200.0, ws=16.0, rh=40.0, precip_mm=0.0)
+    assert keys(fc, "french-alps") == ["wind"]
 
 
 @pytest.mark.parametrize(

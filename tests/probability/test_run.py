@@ -40,7 +40,8 @@ def test_file_validates_and_has_expected_days():
             assert pb.p_ge_30cm <= pb.p_ge_15cm <= pb.p_ge_5cm
             assert pb.p_powder_day <= pb.p_ge_15cm
     assert pf.model.members == 51 and pf.model.id == "ecmwf_ifs025_ensemble"
-    assert any("not calibrated" in n for n in pf.notes)
+    assert any("not a calibrated probability" in n for n in pf.notes)
+    assert any("share of the 51 ensemble members" in n for n in pf.notes)
     assert "nan" not in prun.dumps(pf).lower().replace("ensemble", "")
 
 
