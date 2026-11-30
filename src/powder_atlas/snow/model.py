@@ -34,6 +34,7 @@ class Sun:
 
     zenith_deg: np.ndarray  # (T,)
     is_day: np.ndarray  # (T,) bool
+    direct: np.ndarray  # (T, 8) direct beam on the slope per aspect, W/m2 (0 behind the slope)
     direct_plus_diffuse: np.ndarray  # (T, 8) W/m2 on the reference slope per aspect
     reflect_factor: np.ndarray  # (T,) GHI * (1 - cos b) / 2; times albedo gives the reflected
 
@@ -63,6 +64,7 @@ def compute_sun(
     return Sun(
         zenith_deg=z,
         is_day=z < 90.0,
+        direct=sl.direct_wm2,
         direct_plus_diffuse=sl.direct_wm2 + sl.diffuse_wm2,
         reflect_factor=met.ghi_wm2 * (1.0 - cb) / 2.0,
     )
@@ -72,7 +74,7 @@ def compute_sun(
 class BandHistory:
     """Hourly series per aspect, kept for the 24 h windows at the snapshots."""
 
-    melt_energy_mj: np.ndarray  # (T, 8) max(Q, 0) in MJ/m2: the energy that melts (sun term)
+    melt_energy_mj: np.ndarray  # (T, 8) max(Q, 0), MJ/m2, SUN hours only
     melt_mm: np.ndarray  # (T, 8)
     eroded_mm: np.ndarray  # (T, 8)
     deposited_mm: np.ndarray  # (T, 8)
@@ -237,7 +239,11 @@ def run_band(
     rho_lo = met.rho_lo.tolist()
     rho_hi = met.rho_hi.tolist()
     pending = 0.0  # snowfall below eps_snow_mm, carried to the next cohort (M8)
-    cloud = res.cloud_frac.tolist()
+    # Effective cloud fraction for the longwave term: where the model's cloud cover disagrees with
+    # its own direct radiation (cloud 100 % with DNI 550 W/m2), trust the radiation by day.
+    clear = 1.0 - np.minimum(1.0, res.dni_wm2 / p.dni_clear_ref_wm2)
+    day = sun.is_day & ~res.radiation_missing
+    cloud = np.where(day, np.minimum(res.cloud_frac, clear), res.cloud_frac).tolist()
     last_t = 0.0
     for h in range(n):
         if not valid[h]:
@@ -294,9 +300,12 @@ def run_band(
             q = e_abs + lw + h_ex * tw_b - p.q_melt_min_wm2
             melt = np.maximum(q, 0.0) * 3600.0 / _LF_J_KG
             hist.melt_mm[h] = melt
-            hist.melt_energy_mj[h] = np.maximum(q, 0.0) * 0.0036
-            denom = e_abs + h_ex * max(tw_b, 0.0)
-            share = np.where(denom > 0, e_abs / np.where(denom > 0, denom, 1.0), 0.0)
+            # A melt hour is SUN-caused only if the absorbed DIRECT beam on this slope is above the
+            # positive turbulent (wet-bulb) term and there is direct beam at all; else AIR-caused.
+            direct_abs = (1.0 - alb) * sun.direct[h]
+            is_sun = (sun.direct[h] > 0.0) & (direct_abs > h_ex * max(tw_b, 0.0))
+            hist.melt_energy_mj[h] = np.where(is_sun, np.maximum(q, 0.0) * 0.0036, 0.0)
+            share = is_sun.astype(float)
             # Refreeze on the same budget: Q < 0 (and air below a ceiling).
             freezing_a = ((q < 0.0) & (t_b < p.refreeze_t_max_c)).tolist()
             ml = melt.tolist()

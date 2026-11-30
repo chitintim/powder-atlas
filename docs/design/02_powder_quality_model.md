@@ -307,9 +307,22 @@ sun crust needs a high sun and air near or above 0 C (Ex 2: March, +3 C), or an 
 therefore removes sun crusts from cold clear mid-winter days. Caveat: the model's cloud cover and its direct radiation
 sometimes disagree (100 % cloud with 550 W/m2 direct normal in AROME); `LW_net` then nearly vanishes.
 
-If `M >= melt_wet_min` (0.1 mm): `L = min(L_max, L + M)`; `share_sun = E_abs / (E_abs + h_ex * max(Tw_b, 0))`;
-`cause_sun += M * share_sun`, `cause_air += M * (1 - share_sun)`; `refreeze_h = 0`; `wet_top`. Always, for the sun term of
-the surface component: `sun_mj[h] = max(Q, 0) * 0.0036` (MJ/m2), kept as an hourly series. `share_sun` uses `Tw_b`.
+Amended 2026-11-30 (follow-up pass). Cause of a melt hour: it is a SUN hour only if the direct beam on this slope is
+above zero AND the absorbed direct beam `(1 - alb) * DNI * cos_i` exceeds the positive turbulent term `h_ex * max(Tw_b,
+0)`; otherwise it is an AIR hour. (Before, the sun share was `E_abs` including diffuse light, so a north slope in
+November, which gets no direct beam, could be typed `sun_crust` after a warm-air melt; Val d'Isere base showed this.)
+The crust type is the cause with most melt in the wet episode: `rain` if `cause_rain >= 2` mm, else `melt_freeze` if air
+>= sun, else `sun`. A surface is typed as a crust only if the episode's melt plus rain is at least `crust_min` = 1.0 mm
+w.e. (HEURISTIC; was 0.3); below that the layers just dry out. `sun_affected` and the sun term use the melt energy of SUN
+hours only, so they need real direct beam on the slope.
+
+Effective cloud for `LW_net` (follow-up pass, HEURISTIC): by day, where radiation is available,
+`c_eff = min(cloud_pct/100, 1 - min(1, DNI / dni_clear_ref))` with `dni_clear_ref` = 700 W/m2; at night `c_eff` is the
+model's cloud cover. It guards against hours where the model reports 100 % cloud and 550 W/m2 of direct beam.
+
+If `M >= melt_wet_min` (0.1 mm): `L = min(L_max, L + M)`;
+`cause_sun += M` for a sun hour, else `cause_air += M`; `refreeze_h = 0`; `wet_top`. Always, for the sun term of
+the surface component: `sun_mj[h] = max(Q, 0) * 0.0036` (MJ/m2) for SUN hours, else 0, kept as an hourly series. 
 
 (f) Refreeze. Amended 2026-11-30 (review M10): on the same energy balance. If `L > 0`, no melt this hour (`M <
 melt_wet_min`) and no rain, and the freeze test holds (`Q < 0` and `T_b < refreeze_t_max` = 3 C, a ceiling HEURISTIC
@@ -404,7 +417,7 @@ fake a trend): `G = (rho_bottom - rho_top) / rho_all`, each a bulk density. `rig
 `|rho_bottom - rho_top| >= 15` kg/m3; `upside_down` if `G <= -0.15` and the same difference test; else `none`.
 (`G_thr`, `drho_min`: HEURISTIC; research 03 §1.6 defines a similar project index.)
 
-D6 Sums at the snapshot for the cell: `sunE` (MJ/m2) = melt energy `max(Q, 0)` summed from the hour of the last
+D6 Sums at the snapshot for the cell: `sunE` (MJ/m2) = melt energy `max(Q, 0)` of SUN hours only (5.3 e) summed from the hour of the last
 snowfall on THIS cell, but never further back than 24 h (Amended 2026-11-30, review M9: the 24 h sum used to include
 sun that fell before the last snowfall and could not touch the new surface; the `T_b >= -8 C` step is gone, because
 only melt energy counts); `rain24`, eroded `E24`, deposited `D24` over 24 h. Hours since snow `hs = h - last_snow_h`.
@@ -488,17 +501,18 @@ what is under the snow; with only about 30 cm it may be firm or bare in places. 
 Light snow (about 80 kg/m³). It is cold (-11 °C), so the snow stays dry."
 
 **Ex 2. Same storm, S and N aspect, two sunny days later in March (amended: the old January story is Ex 2b).** The
-Ex 1 storm, but hour 0 is 2027-03-10 00:00 UTC. Then 48 h dry, `u_b` 1.5, RH 55, `T_b = -10 + 13 sin(pi (hl-7)/10)` for
-local hours 7 to 17 (max +3.0 at noon), else -10; sky 0.95 by day. Snapshot index 152 (57 h since snow). At 12:00 local
-on day 1 (index 131): zenith 50.5. S slope: `E_abs` 103.5 W/m2 (albedo 0.83), `LW_net` -84.8, `h_ex Tw_b` = 9.75 * -0.42 =
--4.1, so **`Q` = +14.6 W/m2, `M` 0.16 mm/h**. N slope: `E_abs` 32.0, **`Q` = -56.9: no melt**. S melts 1.38 mm in 2 days,
-wets the top cohorts, which refreeze at night as a `sun` crust. **N cell:** run 22.0 cm, `rho_s` 119.8 (settled), depth
-0.769, density 0.789, underneath 0.923; **score 56, `settled_powder`**; flag `thin_cover_unknown`. **S cell:** the top
-is a sun crust, passed as skin (under 2 cm): run 19.5 cm, `rho_s` 121.0; surface 0.300 (the sun term is not reached: melt
-energy since the snow 0.16 MJ/m2 < 0.3); depth 0.727, density 0.783, underneath 0.892; **score 15, `sun_crust`**; flags
-`refrozen`, `thin_cover_unknown`. Why (S): "A thin sun crust sits on top: the sun melted the surface and it froze again.
-Only about 19 cm of loose snow under the crust. We do not know what is under the snow; with only about 19 cm it may be
-firm or bare in places."
+Ex 1 storm, but hour 0 is 2027-03-10 00:00 UTC. Then 48 h dry, `u_b` 1.5, RH 55, `T_b = -10 + 15 sin(pi (hl-7)/10)` for
+local hours 7 to 17 (max +5.0 at noon), else -10; sky 0.95 by day. Snapshot index 152 (57 h since snow). At 12:00 local
+on day 1 (index 131): zenith 50.5, `Tw` +1.3 C. S slope: `E_abs` 103.5 W/m2 (albedo 0.83, of which 91.5 direct beam), `LW_net`
+-84.8, `h_ex Tw_b` = +12.6, so **`Q` = +31 W/m2, `M` 0.34 mm/h**, a SUN hour (direct 91.5 > turbulent 12.6). N slope: `E_abs`
+32.0, **`Q` = -40: no melt**. S melts 2.8 mm in 2 days (more than `crust_min` 1.0 mm in one wet episode), which refreezes at
+night as a `sun` crust. (With +3 C afternoons the S slope melts 1.4 mm in two episodes under 1 mm each and gets no crust.)
+**N cell:** run 22.0 cm, `rho_s` 120.0 (settled), depth 0.769, density 0.788, underneath 0.923; **score 56,
+`settled_powder`**; flag `thin_cover_unknown`. **S cell:** the top is a sun crust, passed as skin (under 2 cm): run 18.2
+cm, `rho_s` 121.8; surface 0.294 (sun melt energy since the snow 0.38 MJ/m2); depth 0.702, density 0.780, underneath 0.877;
+**score 14, `sun_crust`**; flags `sun_affected`, `refrozen`, `thin_cover_unknown`. Why (S): "A thin sun crust sits on top:
+the sun melted the surface and it froze again. Only about 18 cm of loose snow under the crust. We do not know what is
+under the snow; with only about 18 cm it may be firm or bare in places."
 
 **Ex 2b. A cold clear December day does not crust a south slope (new; this replaces the earlier January story).** The
 Ex 1 storm with hour 0 on 2026-12-10 00:00 UTC at 43.0 N, then two clear days as in Ex 2 but with afternoons only to
@@ -725,8 +739,9 @@ unless the source says "recalled".
 | `snapshot_slack_h` (2) | 6 | h | HEURISTIC | 0 to 12 | - |
 | latent heat; slope `b` | 0.334; 30 | MJ/kg; deg | FSM2 docs; contract | - | - |
 | `melt_wet_min`, `N_rf` | 0.1, 3 | mm/h, h | HEURISTIC | 0.05 to 0.3; 2 to 6 | 05§4 |
+| `dni_clear_ref` (effective cloud for `LW_net`) | 700 | W/m2 | HEURISTIC | 500 to 900 | 05§4 |
 | `refreeze_t_max` (refreeze on `Q < 0`, M10) | 3 | C | HEURISTIC | 1 to 5 | 05§4 |
-| `crust_min`, `R_rain_crust`, `rho_crust`, `skin_cm` (M7) | 0.3, 2.0, 400, 2 | mm, mm, kg/m3, cm | HEURISTIC | 0.1 to 1; 1 to 5; 350 to 500; 1 to 4 | 05§4 |
+| `crust_min`, `R_rain_crust`, `rho_crust`, `skin_cm` (M7) | 1.0, 2.0, 400, 2 | mm, mm, kg/m3, cm | HEURISTIC | 0.1 to 1; 1 to 5; 350 to 500; 1 to 4 | 05§4 |
 | settling tau0, rho_max cold, melt; cold factor `c4` (M4) | 200, 300, 500; 0.04 | h, kg/m3; 1/K | Essery 2015 Eq. 19; c4 from CLM5/Anderson (VERIFIED), use in this form is HEURISTIC | tau0 100 to 400; c4 0.02 to 0.07 | 05§5 |
 | albedo min, max, tau cold, tau melt, S_alpha; `alb0` | 0.5, 0.85, 1000, 100, 10; 0.70 | -, -, h, h, kg/m2; - | Essery 2015 Eq. 10 (max from FSM2 code); `alb0` HEURISTIC | `alb0` 0.55 to 0.8 | 05§5 |
 | `n_surf_cm`, `D_dust`, `D_unknown` (M1) | 10, 10, 40 | cm | HEURISTIC | 5 to 15; 5 to 20; 30 to 60 | 05§5 |

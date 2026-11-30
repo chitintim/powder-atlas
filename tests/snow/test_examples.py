@@ -12,7 +12,7 @@ from _examples import run_example
 # example -> aspect -> (score, class, depth cm, surface density kg/m3)
 EXPECTED = {
     1: {"N": (77, "cold_powder", 32.3, 79.2)},
-    2: {"N": (56, "settled_powder", 22.0, 119.8), "S": (15, "sun_crust", 19.5, 121.0)},
+    2: {"N": (56, "settled_powder", 22.0, 120.0), "S": (14, "sun_crust", 18.2, 121.8)},
     3: {
         "W": (5, "wind_affected", 6.5, 183.0),
         "E": (0, "wind_slab", 0.0, 207.0),

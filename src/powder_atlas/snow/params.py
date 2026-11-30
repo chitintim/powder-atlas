@@ -88,6 +88,9 @@ class ModelParams:
     # (physical motivation only). HEURISTIC, to tune.
     lw_clear_wm2: float = 85.0
     lw_cloud_k: float = 0.9
+    # Daytime effective cloud fraction c_eff = min(cloud, 1 - min(1, DNI / this)); at night the
+    # model's cloud cover is used. HEURISTIC, to tune (the model's cloud and DNI can disagree).
+    dni_clear_ref_wm2: float = 700.0
     q_melt_min_wm2: float = 0.0  # extra energy needed before melt starts. HEURISTIC, to tune
     cloud_default_pct: float = 50.0  # cloud cover used when the model has none. HEURISTIC
     # Refreeze: the same energy balance Q < 0 with liquid water present, and the air must be
@@ -95,7 +98,7 @@ class ModelParams:
     refreeze_t_max_c: float = 3.0
     melt_wet_min_mm: float = 0.1  # smallest hourly melt that wets the surface. HEURISTIC
     n_rf_h: int = 3  # freezing hours needed to form a crust. HEURISTIC, to tune
-    crust_min_mm: float = 0.3  # least liquid that makes a crust. HEURISTIC, to tune
+    crust_min_mm: float = 1.0  # least melt+rain (mm w.e.) that types a crust. HEURISTIC, to tune
     r_rain_crust_mm: float = 2.0  # rain share that makes a rain crust. HEURISTIC, to tune
     rho_crust_kg_m3: float = 400.0  # density of a crusted cohort. HEURISTIC, to tune
     # A non-powder skin on top is "breakable" if it is at most this thick (cm). Measured in

@@ -165,8 +165,8 @@ def _storm_then_sun(peak_c: float, t0: str, lat: float) -> tuple[Forcing, int]:
 
 
 def ex2() -> tuple[Forcing, int]:
-    """Ex 1 storm, then two sunny days in MARCH (sun 20 degrees higher), afternoons to +3 C."""
-    return _storm_then_sun(3.0, "2027-03-10T00", LAT)
+    """Ex 1 storm, then two sunny days in MARCH (sun 20 degrees higher), afternoons to +5 C."""
+    return _storm_then_sun(5.0, "2027-03-10T00", LAT)
 
 
 def ex2b() -> tuple[Forcing, int]:
