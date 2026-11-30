@@ -130,6 +130,16 @@ Rules:
 }
 ```
 
+As built: the file also carries `generated_at` and `simplify_tolerance_m`. A
+run's `id` is an OpenSkiMap id, with the OSM element in an optional `osm`
+property; `gladed` is present when OSM has it. `aspect` is `null` for runs
+flatter than 6° on average. Aspect is the downhill direction along the run
+line, an approximation of the terrain aspect. Only line geometries are kept.
+
+`web/public/terrain/index.json` maps each resort id to run and lift counts,
+counts by aspect and band, a bounding box, a suggested camera and a coverage
+note (for example "sparse OSM data").
+
 The front end ranks runs by joining each run's `band` and `aspect` to the
 day's `cells`.
 
