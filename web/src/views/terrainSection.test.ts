@@ -48,7 +48,7 @@ function fakeMap(): FakeMap {
   const focus = vi.fn();
   const sun = vi.fn();
   const destroy = vi.fn();
-  const handle: TerrainMapHandle = { setRuns: runs, setSelected: selected, focusRun: focus, setSun: sun, resetCamera: vi.fn(), destroy };
+  const handle: TerrainMapHandle = { setRuns: runs, setSelected: selected, focusRun: focus, setSun: sun, setSlopeOverlay: vi.fn(), resetCamera: vi.fn(), destroy };
   let opts: TerrainMapOptions | null = null;
   const create = vi.fn((_el: HTMLElement, o: TerrainMapOptions) => {
     opts = o;

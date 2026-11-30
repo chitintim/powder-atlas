@@ -278,6 +278,36 @@ export interface TerrainIndex {
   resorts: Record<string, TerrainIndexEntry>;
 }
 
+// ---- slope overlay (web/public/terrain/slope/index.json) -----------------------
+
+/** One slope class: from `min_deg` up to `max_deg` (null: no upper limit). `alpha` is baked into the PNG. */
+export interface SlopeClass {
+  min_deg: number;
+  max_deg: number | null;
+  color: string;
+  alpha: number;
+}
+
+/** [lon, lat] of top-left, top-right, bottom-right, bottom-left: the order of a MapLibre image source. */
+export type ImageCorners = [[number, number], [number, number], [number, number], [number, number]];
+
+export interface SlopeEntry {
+  /** Path relative to `terrain/`, for example `slope/kiroro.png`. */
+  png: string;
+  corners: ImageCorners;
+  ground_resolution_m: number;
+  dem_source: string;
+  classes: SlopeClass[];
+  share_by_class: Record<string, number>;
+}
+
+export interface SlopeIndex {
+  schema_version: 1;
+  /** Credit line per DEM source name. */
+  attribution: Record<string, string>;
+  resorts: Record<string, SlopeEntry>;
+}
+
 // ---- avalanche (web/public/data/avalanche/{resort_id}.json) -------------------
 
 export const AVALANCHE_STATUSES = ['current', 'expired', 'none_in_season', 'no_official_bulletin', 'link_only'] as const;

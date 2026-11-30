@@ -709,6 +709,9 @@ ml = [
     { name = "pyproj" },
     { name = "scikit-learn" },
 ]
+terrain = [
+    { name = "pillow" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -729,6 +732,7 @@ ml = [
     { name = "pyproj", specifier = ">=3.8.0" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
 ]
+terrain = [{ name = "pillow", specifier = ">=13.0.0" }]
 
 [[package]]
 name = "pyarrow"

@@ -1,5 +1,5 @@
-import { loadAvalanche, loadIndex, loadResort, loadTerrain, loadTerrainIndex, type FetchLike } from './data/load';
-import type { AvalancheFile, DayKind, IndexFile, ResortFile, TerrainFile, TerrainIndex } from './data/types';
+import { loadAvalanche, loadIndex, loadResort, loadSlopeIndex, loadTerrain, loadTerrainIndex, type FetchLike } from './data/load';
+import type { AvalancheFile, DayKind, IndexFile, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './data/types';
 
 /** Everything the views read. Resort and terrain files are fetched on demand and cached. */
 export interface Store {
@@ -15,6 +15,8 @@ export interface Store {
   getAvalanche(id: string): Promise<AvalancheFile>;
   /** terrain/index.json (cameras, bounding boxes, coverage notes), or null when missing or unreadable. */
   getTerrainIndex(): Promise<TerrainIndex | null>;
+  /** terrain/slope/index.json, fetched on first call (the 3D view), or null when missing or unreadable. */
+  getSlopeIndex(): Promise<SlopeIndex | null>;
 }
 
 export interface StoreLoaders {
@@ -22,6 +24,7 @@ export interface StoreLoaders {
   terrain?: (id: string) => Promise<TerrainFile | null>;
   avalanche?: (id: string) => Promise<AvalancheFile>;
   terrainIndex?: () => Promise<TerrainIndex | null>;
+  slopeIndex?: () => Promise<SlopeIndex | null>;
 }
 
 export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoaders = {}, fetchFn?: FetchLike): Store {
@@ -29,6 +32,7 @@ export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoa
   const resorts = new Map<string, Promise<ResortFile>>();
   const terrain = new Map<string, Promise<TerrainFile | null>>();
   let terrainIndex: Promise<TerrainIndex | null> | undefined;
+  let slopeIndex: Promise<SlopeIndex | null> | undefined;
   return {
     sample,
     index,
@@ -58,6 +62,10 @@ export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoa
     getTerrainIndex() {
       terrainIndex ??= (loaders.terrainIndex ? loaders.terrainIndex() : loadTerrainIndex(fetchFn)).catch(() => null);
       return terrainIndex;
+    },
+    getSlopeIndex() {
+      slopeIndex ??= (loaders.slopeIndex ? loaders.slopeIndex() : loadSlopeIndex(fetchFn)).catch(() => null);
+      return slopeIndex;
     },
   };
 }

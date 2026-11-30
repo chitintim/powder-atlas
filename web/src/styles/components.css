@@ -220,3 +220,8 @@
 .avalanche .av-link-main { font-size: var(--text-md); }
 .avalanche .av-recent { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .avalanche .av-standing { margin-top: var(--space-3); }
+
+/* ---- slope-angle layer ---- */
+.slope-panel { margin-top: var(--space-2); }
+.legend-slope { border-radius: 2px; }
+.slope-info { margin-top: var(--space-2); }

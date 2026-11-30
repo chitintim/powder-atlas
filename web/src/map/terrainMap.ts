@@ -8,6 +8,7 @@
 import { GeoJSONSource, Map as MapLibreMap, NavigationControl, ScaleControl } from 'maplibre-gl';
 import { basemapStyleUrl, RUNS_ATTRIBUTION, type DemSource } from '../config/sources';
 import { createDemFailover } from '../lib/demFailover';
+import { SLOPE_LAYER_OPACITY, type SlopeOverlaySpec } from '../lib/slopeOverlay';
 import { hillshadeLight, type SunPosition } from '../lib/solar';
 import { stepColorExpression, UNKNOWN_COLOR } from '../lib/terrainRuns';
 import { prefersDark } from './createMap';
@@ -62,11 +63,24 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   let sun = opts.sun;
   let runs = opts.runs;
   let beforeId: string | undefined;
+  let slope: SlopeOverlaySpec | null = null;
 
   const say = (s: MapStatus) => opts.onStatus(s);
 
   function addHillshade(): void {
     map.addLayer(layer({ id: 'hillshade', type: 'hillshade', source: 'dem', paint: hillshadePaint(sun) }), beforeId);
+  }
+
+  /** Add or remove the slope image so it matches `slope`. It sits under every line layer, on the terrain. */
+  function syncSlope(): void {
+    if (map.getLayer('slope-overlay')) map.removeLayer('slope-overlay');
+    if (map.getSource('slope')) map.removeSource('slope');
+    if (!slope) return;
+    map.addSource('slope', { type: 'image', url: slope.url, coordinates: slope.coordinates });
+    map.addLayer(
+      layer({ id: 'slope-overlay', type: 'raster', source: 'slope', paint: { 'raster-opacity': SLOPE_LAYER_OPACITY, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }),
+      map.getLayer('lifts-casing') ? 'lifts-casing' : beforeId,
+    );
   }
 
   function setup(): void {
@@ -128,6 +142,8 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
         paint: textPaint,
       }),
     );
+
+    syncSlope();
 
     map.on('click', (e) => {
       const pad = 9;
@@ -208,6 +224,10 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       const p = hillshadePaint(next);
       map.setPaintProperty('hillshade', 'hillshade-illumination-direction', p['hillshade-illumination-direction'] as number);
       map.setPaintProperty('hillshade', 'hillshade-illumination-altitude', p['hillshade-illumination-altitude'] as number);
+    },
+    setSlopeOverlay(spec) {
+      slope = spec;
+      if (loaded) syncSlope();
     },
     resetCamera() {
       if (cam.kind === 'bounds') map.fitBounds(cam.bounds, fitOptions({ padding: 40, pitch: cam.pitch, bearing: 0 }));

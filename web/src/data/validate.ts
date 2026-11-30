@@ -29,7 +29,11 @@ import {
   type IndexFile,
   type IndexResort,
   type OutlookDay,
+  type ImageCorners,
   type ResortFile,
+  type SlopeClass,
+  type SlopeEntry,
+  type SlopeIndex,
   type SnowClass,
   type Source,
   type TerrainFile,
@@ -442,6 +446,60 @@ export function validateTerrainIndex(input: unknown): TerrainIndex {
   const resorts: Record<string, TerrainIndexEntry> = {};
   for (const [id, v] of Object.entries(obj(o.resorts, 'resorts'))) resorts[id] = terrainIndexEntry(v, `resorts.${id}`);
   return { schema_version: 1, attribution: o.attribution === undefined ? [] : strList(o.attribution, 'attribution'), resorts };
+}
+
+// ---- terrain/slope/index.json ---------------------------------------------------
+
+const SLOPE_PNG = /^slope\/[a-z0-9-]+\.png$/;
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+function slopeCorners(v: unknown, path: string): ImageCorners {
+  const a = arr(v, path);
+  if (a.length !== 4) fail(path, `expected 4 corners (top-left, top-right, bottom-right, bottom-left), got ${a.length}`);
+  const pts = a.map((p, i) => {
+    const pair = arr(p, `${path}[${i}]`);
+    if (pair.length !== 2) fail(`${path}[${i}]`, 'expected [lon, lat]');
+    const lon = num(pair[0], `${path}[${i}][0]`);
+    const lat = num(pair[1], `${path}[${i}][1]`);
+    if (lon < -180 || lon > 180 || lat < -90 || lat > 90) fail(`${path}[${i}]`, 'longitude or latitude out of range');
+    return [lon, lat] as [number, number];
+  });
+  return pts as ImageCorners;
+}
+
+function slopeClass(v: unknown, path: string): SlopeClass {
+  const o = obj(v, path);
+  const color = str(o.color, `${path}.color`);
+  if (!HEX_COLOR.test(color)) fail(`${path}.color`, 'expected a #rrggbb colour');
+  return {
+    min_deg: num(o.min_deg, `${path}.min_deg`),
+    max_deg: numOrNull(o.max_deg ?? null, `${path}.max_deg`),
+    color,
+    alpha: num(o.alpha ?? 1, `${path}.alpha`),
+  };
+}
+
+function slopeEntry(v: unknown, path: string): SlopeEntry {
+  const o = obj(v, path);
+  const png = str(o.png, `${path}.png`);
+  if (!SLOPE_PNG.test(png)) fail(`${path}.png`, 'expected a path like slope/{id}.png');
+  const res = num(o.ground_resolution_m, `${path}.ground_resolution_m`);
+  if (res <= 0) fail(`${path}.ground_resolution_m`, 'must be above zero');
+  const classes = arr(o.classes, `${path}.classes`).map((c, i) => slopeClass(c, `${path}.classes[${i}]`));
+  if (classes.length === 0) fail(`${path}.classes`, 'expected at least one class');
+  const share: Record<string, number> = {};
+  for (const [k, x] of Object.entries(o.share_by_class === undefined ? {} : obj(o.share_by_class, `${path}.share_by_class`))) share[k] = num(x, `${path}.share_by_class.${k}`);
+  return { png, corners: slopeCorners(o.corners, `${path}.corners`), ground_resolution_m: res, dem_source: str(o.dem_source, `${path}.dem_source`), classes, share_by_class: share };
+}
+
+export function validateSlopeIndex(input: unknown): SlopeIndex {
+  const o = obj(input, '');
+  if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
+  const attribution: Record<string, string> = {};
+  for (const [k, x] of Object.entries(o.attribution === undefined ? {} : obj(o.attribution, 'attribution'))) attribution[k] = str(x, `attribution.${k}`);
+  const resorts: Record<string, SlopeEntry> = {};
+  for (const [id, v] of Object.entries(obj(o.resorts, 'resorts'))) resorts[id] = slopeEntry(v, `resorts.${id}`);
+  return { schema_version: 1, attribution, resorts };
 }
 
 // ---- avalanche file -----------------------------------------------------------

@@ -138,6 +138,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
       resort: terrainResort,
       terrain: store.getTerrain(id),
       terrainIndex: store.getTerrainIndex(),
+      slopeIndex: () => store.getSlopeIndex(),
       date,
       cells: currentDay().cells,
     });

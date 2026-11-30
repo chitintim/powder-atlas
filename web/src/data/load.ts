@@ -2,8 +2,8 @@
  * Fetches pipeline files relative to the page. If data/index.json is missing the
  * app falls back to the bundled sample data and says so (sample flag).
  */
-import type { AvalancheFile, IndexFile, ResortFile, TerrainFile, TerrainIndex } from './types';
-import { validateAvalancheFile, validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from './validate';
+import type { AvalancheFile, IndexFile, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './types';
+import { validateAvalancheFile, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
 
 export type FetchLike = (url: string) => Promise<Response>;
 
@@ -78,6 +78,12 @@ export async function loadTerrain(id: string, fetchFn?: FetchLike): Promise<Terr
 export async function loadTerrainIndex(fetchFn?: FetchLike): Promise<TerrainIndex | null> {
   const raw = await fetchJsonOrNull('terrain/index.json', fetchFn);
   return raw === null ? null : validateTerrainIndex(raw);
+}
+
+/** terrain/slope/index.json (the slope-angle overlay list): null when missing. Fetched only when the 3D view opens. */
+export async function loadSlopeIndex(fetchFn?: FetchLike): Promise<SlopeIndex | null> {
+  const raw = await fetchJsonOrNull('terrain/slope/index.json', fetchFn);
+  return raw === null ? null : validateSlopeIndex(raw);
 }
 
 /**

@@ -1,5 +1,6 @@
 /** What the terrain section needs from the map. No MapLibre import, so the section stays in the main bundle. */
 import type { CameraSpec, StyledLifts, StyledRuns } from '../lib/terrainRuns';
+import type { SlopeOverlaySpec } from '../lib/slopeOverlay';
 import type { SunPosition } from '../lib/solar';
 
 export type MapStatus =
@@ -28,6 +29,8 @@ export interface TerrainMapHandle {
   focusRun(bounds: [number, number, number, number], bearing: number | null): void;
   /** Hillshade light follows the sun. */
   setSun(sun: SunPosition): void;
+  /** Show the slope-angle image draped on the terrain, beneath the runs; null removes it. The image is fetched when this is first called with a spec. */
+  setSlopeOverlay(spec: SlopeOverlaySpec | null): void;
   resetCamera(): void;
   destroy(): void;
 }

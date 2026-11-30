@@ -10,11 +10,12 @@
  * Everything decided here is a pure function in lib/terrainRuns.ts, lib/rankRuns.ts or
  * lib/solar.ts. The map module only draws what it is given.
  */
-import { ASPECTS, type BandKey, type Cell, type RunFeature, type TerrainFile, type TerrainIndex, type TerrainIndexEntry } from '../data/types';
+import { ASPECTS, type BandKey, type Cell, type RunFeature, type SlopeEntry, type SlopeIndex, type TerrainFile, type TerrainIndex, type TerrainIndexEntry } from '../data/types';
 import { BAND_LABELS, CLASS_LABELS } from '../lib/classes';
 import { fmtNum } from '../lib/format';
 import { prefersReducedMotion } from '../lib/motion';
 import { rankRuns, type RankedRun } from '../lib/rankRuns';
+import { SLOPE_LEGEND_TITLE, SLOPE_TOGGLE_LABEL, SLOPE_UNAVAILABLE, slopeCaveat, slopeLegend, slopeSpec, slopeSwatchCss } from '../lib/slopeOverlay';
 import { SCORE_STEPS, stepRange } from '../lib/scoreScale';
 import {
   clockText,
@@ -71,6 +72,8 @@ export interface TerrainSectionOptions {
   resort: TerrainResortInfo;
   terrain: Promise<TerrainFile | null>;
   terrainIndex: Promise<TerrainIndex | null>;
+  /** Called when the 3D view opens, not before: the slope list is only needed there. Omitted means no overlay. */
+  slopeIndex?: () => Promise<SlopeIndex | null>;
   date: string;
   cells: readonly Cell[];
 }
@@ -166,12 +169,18 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   let handle: TerrainMapHandle | null = null;
   let mapRequested = 0;
   let destroyed = false;
+  let slopeOn = false;
+  /** undefined: not asked yet. null: no overlay for this resort. */
+  let slopeEntry: SlopeEntry | null | undefined;
+  let slopeAttribution = '';
+  let slopeLoad: Promise<void> | null = null;
 
   const runIndex = new Map<string, RunFeature>();
 
   // ---- elements -------------------------------------------------------------------
   const mount3d = h('div', { id: 'terrain-3d-mount', class: 'terrain-3d-mount', 'data-terrain-mount': '' });
   const body = h('div', { class: 'terrain-body', 'aria-live': 'polite' }, h('p', { class: 'note' }, 'Loading run data…'));
+  const slopeHost = h('div', { class: 'slope-panel', 'data-slope-panel': '' });
   const mapNote = h('p', { class: 'note terrain-map-note', role: 'status', hidden: true });
   const detailHost = h('div', { class: 'run-detail why-panel', 'aria-live': 'polite', 'aria-atomic': 'true' });
   const filterHost = h('div', { class: 'terrain-filters-host' });
@@ -332,6 +341,67 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     }),
   );
 
+  // ---- slope overlay ------------------------------------------------------------------
+  function slopeOverlaySpec() {
+    return slopeEntry ? slopeSpec(slopeEntry, document.baseURI) : null;
+  }
+
+  function paintSlope(): void {
+    if (slopeEntry === undefined) {
+      setChildren(slopeHost);
+      return;
+    }
+    if (slopeEntry === null) {
+      setChildren(slopeHost, h('p', { class: 'note', 'data-slope-unavailable': '' }, SLOPE_UNAVAILABLE));
+      return;
+    }
+    const entry = slopeEntry;
+    const input = h('input', { type: 'checkbox', class: 'slope-toggle' });
+    input.checked = slopeOn;
+    input.addEventListener('change', () => {
+      slopeOn = input.checked;
+      handle?.setSlopeOverlay(slopeOn ? slopeOverlaySpec() : null);
+      paintSlope();
+      mount3d.querySelector<HTMLInputElement>('input.slope-toggle')?.focus();
+    });
+    const rows = slopeLegend(entry).map((r) => {
+      const sw = h('span', { class: 'legend-swatch legend-slope', 'aria-hidden': 'true' });
+      sw.style.background = slopeSwatchCss(r.color, r.alpha);
+      return h('li', null, sw, h('span', null, `${r.words} (${r.short})`));
+    });
+    setChildren(
+      slopeHost,
+      h('label', { class: 'check' }, input, h('span', null, SLOPE_TOGGLE_LABEL)),
+      slopeOn
+        ? h(
+            'div',
+            { class: 'slope-info' },
+            h('h4', { class: 'sub' }, SLOPE_LEGEND_TITLE),
+            h('ul', { class: 'legend slope-legend', 'aria-label': 'Slope angle legend' }, rows),
+            h('p', { class: 'small slope-caveat' }, slopeCaveat(entry)),
+            slopeAttribution ? h('p', { class: 'small' }, slopeAttribution) : null,
+          )
+        : null,
+    );
+  }
+
+  /** Ask for the slope list once, when the 3D view first opens. Never fetches the PNG: the map does, on first switch-on. */
+  function loadSlope(): void {
+    if (!slopeLoad) {
+      slopeLoad = (opts.slopeIndex ? opts.slopeIndex() : Promise.resolve(null))
+        .catch(() => null)
+        .then((idx) => {
+          slopeEntry = idx?.resorts[resort.id] ?? null;
+          slopeAttribution = slopeEntry ? (idx?.attribution[slopeEntry.dem_source] ?? '') : '';
+        });
+    }
+    void slopeLoad.then(() => {
+      if (destroyed) return;
+      paintSlope();
+      if (slopeOn && handle) handle.setSlopeOverlay(slopeOverlaySpec());
+    });
+  }
+
   // ---- 3D map -------------------------------------------------------------------------
   function showMapNote(text: string | null): void {
     mapNote.hidden = text === null;
@@ -382,7 +452,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
         showButton();
       } }, HIDE_3D_LABEL);
       const reset = h('button', { type: 'button', class: 'btn btn-quiet', onClick: () => handle?.resetCamera() }, 'Reset view');
-      setChildren(mount3d, h('div', { class: 'terrain-toolbar' }, reset, hide), mapEl, mapNote);
+      setChildren(mount3d, h('div', { class: 'terrain-toolbar' }, reset, hide), mapEl, slopeHost, mapNote);
       handle = mod.createTerrainMap(mapEl, {
         runs: styleRuns(visibleRuns(), cells),
         lifts: liftCollection(file.lifts.features),
@@ -393,6 +463,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
         onStatus: onMapStatus,
       });
       if (selectedId) handle.setSelected(selectedId);
+      paintSlope();
+      loadSlope();
     } catch {
       if (ticket !== mapRequested || destroyed) return;
       handle = null;
