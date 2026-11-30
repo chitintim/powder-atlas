@@ -386,3 +386,73 @@ export interface AvalancheFile {
   attribution: string | null;
   disclaimer: string;
 }
+
+// ---- probability files (docs/design/00_contract_v0.md, "Probability files") ----
+
+export const PROB_DAY_KINDS = ['today', 'forecast'] as const;
+export type ProbDayKind = (typeof PROB_DAY_KINDS)[number];
+
+export interface NewSnowRange {
+  p10: number;
+  p50: number;
+  p90: number;
+}
+
+/** The file's own display strings: "< 5 %", "25 %", "> 95 %". Shown as they are. */
+export interface ProbabilityDisplay {
+  new_snow: string;
+  p_ge_5cm: string;
+  p_ge_15cm: string;
+  p_ge_30cm: string;
+  p_rain: string;
+  p_powder_day: string;
+  powder_day_words: string;
+}
+
+export interface ProbabilityBandDay {
+  band: BandKey;
+  /** Members with a usable value; the shares below are shares of these. */
+  n_members: number;
+  new_snow_cm: NewSnowRange;
+  p_ge_5cm: number;
+  p_ge_15cm: number;
+  p_ge_30cm: number;
+  p_rain: number;
+  p_powder_day: number;
+  display: ProbabilityDisplay;
+}
+
+export interface ProbabilityDay {
+  date: string;
+  kind: ProbDayKind;
+  per_band: ProbabilityBandDay[];
+}
+
+export interface ProbabilityFile {
+  schema_version: 1;
+  resort_id: string;
+  generated_at: string;
+  fetched_at: string | null;
+  model: { id: string; members: number; resolution_km: number; provider: string };
+  attribution: string[];
+  /** Plain-language caveats. The first one is the "not calibrated" caveat and is shown word for word. */
+  notes: string[];
+  bands: { key: BandKey; elevation_m: number }[];
+  days: ProbabilityDay[];
+}
+
+export interface ProbabilityIndexDay {
+  date: string;
+  p_powder_day: number;
+  p_ge_15cm: number;
+  n_members: number;
+}
+
+export interface ProbabilityIndex {
+  schema_version: 1;
+  generated_at: string;
+  model: string;
+  band: 'mid';
+  note: string;
+  resorts: Record<string, ProbabilityIndexDay[]>;
+}

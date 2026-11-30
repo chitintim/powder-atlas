@@ -1,5 +1,5 @@
-import { loadAvalanche, loadIndex, loadResort, loadSlopeIndex, loadTerrain, loadTerrainIndex, type FetchLike } from './data/load';
-import type { AvalancheFile, IndexFile, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './data/types';
+import { loadAvalanche, loadIndex, loadProbability, loadProbabilityIndex, loadResort, loadSlopeIndex, loadTerrain, loadTerrainIndex, type FetchLike } from './data/load';
+import type { AvalancheFile, IndexFile, ProbabilityFile, ProbabilityIndex, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './data/types';
 
 /** Everything the views read. Resort and terrain files are fetched on demand and cached. */
 export interface Store {
@@ -15,6 +15,10 @@ export interface Store {
   getTerrainIndex(): Promise<TerrainIndex | null>;
   /** terrain/slope/index.json, fetched on first call (the 3D view), or null when missing or unreadable. */
   getSlopeIndex(): Promise<SlopeIndex | null>;
+  /** Ensemble file for a resort, or null when there is none or it cannot be read (the page then says so calmly). */
+  getProbability(id: string): Promise<ProbabilityFile | null>;
+  /** probability/index.json for the home list, or null when missing or unreadable. */
+  getProbabilityIndex(): Promise<ProbabilityIndex | null>;
 }
 
 export interface StoreLoaders {
@@ -23,13 +27,22 @@ export interface StoreLoaders {
   avalanche?: (id: string) => Promise<AvalancheFile>;
   terrainIndex?: () => Promise<TerrainIndex | null>;
   slopeIndex?: () => Promise<SlopeIndex | null>;
+  probability?: (id: string) => Promise<ProbabilityFile | null>;
+  probabilityIndex?: () => Promise<ProbabilityIndex | null>;
 }
 
 export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoaders = {}, fetchFn?: FetchLike): Store {
   const resorts = new Map<string, Promise<ResortFile>>();
   const terrain = new Map<string, Promise<TerrainFile | null>>();
+  const probability = new Map<string, Promise<ProbabilityFile | null>>();
   let terrainIndex: Promise<TerrainIndex | null> | undefined;
   let slopeIndex: Promise<SlopeIndex | null> | undefined;
+  let probabilityIndex: Promise<ProbabilityIndex | null> | undefined;
+  /** The ensemble is optional: a file that is missing or unreadable is "no result", with a note in the console. */
+  const quiet = (what: string) => (e: unknown): null => {
+    console.warn(`powder-atlas: ${what} could not be used. ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  };
   return {
     sample,
     skipped: index.skipped ?? 0,
@@ -62,6 +75,18 @@ export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoa
     getSlopeIndex() {
       slopeIndex ??= (loaders.slopeIndex ? loaders.slopeIndex() : loadSlopeIndex(fetchFn)).catch(() => null);
       return slopeIndex;
+    },
+    getProbability(id) {
+      let p = probability.get(id);
+      if (!p) {
+        p = (loaders.probability ? loaders.probability(id) : loadProbability(id, sample, fetchFn)).catch(quiet(`The ensemble file for ${id}`));
+        probability.set(id, p);
+      }
+      return p;
+    },
+    getProbabilityIndex() {
+      probabilityIndex ??= (loaders.probabilityIndex ? loaders.probabilityIndex() : loadProbabilityIndex(sample, fetchFn)).catch(quiet('probability/index.json'));
+      return probabilityIndex;
     },
   };
 }

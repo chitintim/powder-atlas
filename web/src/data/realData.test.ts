@@ -4,7 +4,8 @@
  * Every failure names the file and the JSON path, e.g. "resorts/kiroro.json: days[3].cells[5].score: ...".
  */
 import { describe, expect, it } from 'vitest';
-import { checkDayRun, validateAvalancheFile, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
+import { displayPct } from '../lib/ensemble';
+import { checkDayRun, validateAvalancheFile, validateIndex, validateProbabilityFile, validateProbabilityIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
 
 const files = import.meta.glob('../../public/data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const named = new Map(Object.entries(files).map(([k, v]) => [k.slice(k.indexOf('/data/') + 6), v]));
@@ -57,6 +58,28 @@ describe.skipIf(index === undefined)('real pipeline data in public/data', () => 
     check(`avalanche/${id}.json`, () => {
       const file = validateAvalancheFile(raw);
       expect(file.resort_id).toBe(id);
+    });
+  });
+});
+
+describe.skipIf(named.get('probability/index.json') === undefined)('ensemble files in public/data/probability', () => {
+  const pindex = named.get('probability/index.json');
+  const pindexValid = pindex === undefined ? null : validateProbabilityIndex(pindex);
+  const pids = [...named.keys()].filter((k) => /^probability\/(?!index)/.test(k)).map((k) => k.slice(12).replace(/\.json$/, ''));
+  it('probability/index.json validates', () => {
+    check('probability/index.json', () => validateProbabilityIndex(pindex));
+  });
+  it.each(pids)('probability/%s.json validates and agrees with the index', (id) => {
+    check(`probability/${id}.json`, () => {
+      const file = validateProbabilityFile(named.get(`probability/${id}.json`));
+      expect(file.resort_id).toBe(id);
+      const idx = pindexValid?.resorts[id];
+      expect(idx?.map((d) => d.date)).toEqual(file.days.map((d) => d.date));
+      // The home tag rounds the index fractions itself: it must give the file's own strings.
+      idx?.forEach((d, i) => {
+        const mid = file.days[i]?.per_band.find((b) => b.band === 'mid');
+        expect(displayPct(d.p_powder_day), `${id} day ${i}`).toBe(mid?.display.p_powder_day);
+      });
     });
   });
 });

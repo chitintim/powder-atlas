@@ -29,6 +29,13 @@ import {
   type IndexFile,
   type IndexResort,
   type OutlookDay,
+  PROB_DAY_KINDS,
+  type ProbabilityBandDay,
+  type ProbabilityDay,
+  type ProbabilityDisplay,
+  type ProbabilityFile,
+  type ProbabilityIndex,
+  type ProbabilityIndexDay,
   type ImageCorners,
   type ResortFile,
   type SlopeClass,
@@ -724,5 +731,129 @@ export function validateAvalancheFile(input: unknown): AvalancheFile {
     licence: strOrNull(o.licence, 'licence'),
     attribution: strOrNull(o.attribution, 'attribution'),
     disclaimer: str(o.disclaimer, 'disclaimer'),
+  };
+}
+
+// ---- probability/{id}.json and probability/index.json ---------------------------
+
+/** "< 5 %", "> 95 %", or a multiple of 5 from 5 to 95. Never "0 %" or "100 %". */
+function pctString(v: unknown, path: string): string {
+  const s = str(v, path);
+  const m = /^(\d{1,2}) %$/.exec(s);
+  const n = m ? Number(m[1]) : NaN;
+  if (s !== '< 5 %' && s !== '> 95 %' && !(n % 5 === 0 && n >= 5 && n <= 95)) fail(path, `expected "< 5 %", "> 95 %" or a multiple of 5 from 5 % to 95 %, got "${s}"`);
+  return s;
+}
+
+function fraction(v: unknown, path: string): number {
+  return ranged(v, path, 0, 1);
+}
+
+function probBand(v: unknown, path: string): ProbabilityBandDay {
+  const o = obj(v, path);
+  const n = num(o.n_members, `${path}.n_members`);
+  if (!Number.isInteger(n) || n < 1) fail(`${path}.n_members`, `expected a positive whole number, got ${n}`);
+  const ns = obj(o.new_snow_cm, `${path}.new_snow_cm`);
+  const new_snow_cm = {
+    p10: ranged(ns.p10, `${path}.new_snow_cm.p10`, 0, 1000),
+    p50: ranged(ns.p50, `${path}.new_snow_cm.p50`, 0, 1000),
+    p90: ranged(ns.p90, `${path}.new_snow_cm.p90`, 0, 1000),
+  };
+  if (new_snow_cm.p10 > new_snow_cm.p50 || new_snow_cm.p50 > new_snow_cm.p90) fail(`${path}.new_snow_cm`, 'expected p10 <= p50 <= p90');
+  const p_ge_5cm = fraction(o.p_ge_5cm, `${path}.p_ge_5cm`);
+  const p_ge_15cm = fraction(o.p_ge_15cm, `${path}.p_ge_15cm`);
+  const p_ge_30cm = fraction(o.p_ge_30cm, `${path}.p_ge_30cm`);
+  if (p_ge_30cm > p_ge_15cm || p_ge_15cm > p_ge_5cm) fail(path, 'expected p_ge_30cm <= p_ge_15cm <= p_ge_5cm');
+  const p_rain = fraction(o.p_rain, `${path}.p_rain`);
+  const p_powder_day = fraction(o.p_powder_day, `${path}.p_powder_day`);
+  if (p_powder_day > p_ge_15cm) fail(`${path}.p_powder_day`, 'a powder day needs 15 cm or more, so it cannot exceed p_ge_15cm');
+  const d = obj(o.display, `${path}.display`);
+  const display: ProbabilityDisplay = {
+    new_snow: nonEmpty(d.new_snow, `${path}.display.new_snow`),
+    p_ge_5cm: pctString(d.p_ge_5cm, `${path}.display.p_ge_5cm`),
+    p_ge_15cm: pctString(d.p_ge_15cm, `${path}.display.p_ge_15cm`),
+    p_ge_30cm: pctString(d.p_ge_30cm, `${path}.display.p_ge_30cm`),
+    p_rain: pctString(d.p_rain, `${path}.display.p_rain`),
+    p_powder_day: pctString(d.p_powder_day, `${path}.display.p_powder_day`),
+    powder_day_words: nonEmpty(d.powder_day_words, `${path}.display.powder_day_words`),
+  };
+  return { band: oneOf(o.band, BAND_KEYS, `${path}.band`), n_members: n, new_snow_cm, p_ge_5cm, p_ge_15cm, p_ge_30cm, p_rain, p_powder_day, display };
+}
+
+export function validateProbabilityFile(input: unknown): ProbabilityFile {
+  const o = obj(input, '');
+  if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
+  const m = obj(o.model, 'model');
+  const members = num(m.members, 'model.members');
+  if (!Number.isInteger(members) || members < 1) fail('model.members', `expected a positive whole number, got ${members}`);
+  const notes = strList(o.notes, 'notes');
+  if (notes.length === 0 || notes[0]?.trim() === '') fail('notes', 'the first note (the "not calibrated" caveat) must be there and not empty');
+  const bands = arr(o.bands, 'bands').map((b, i) => {
+    const bo = obj(b, `bands[${i}]`);
+    return { key: oneOf(bo.key, BAND_KEYS, `bands[${i}].key`), elevation_m: ranged(bo.elevation_m, `bands[${i}].elevation_m`, -500, 9000) };
+  });
+  if (bands.map((b) => b.key).join() !== BAND_KEYS.join()) fail('bands', 'expected the bands base, mid, top in that order');
+  if (bands[0] && bands[1] && bands[2] && (bands[0].elevation_m > bands[1].elevation_m || bands[1].elevation_m > bands[2].elevation_m)) fail('bands', 'expected base <= mid <= top elevation');
+  const days: ProbabilityDay[] = arr(o.days, 'days').map((x, i) => {
+    const p = `days[${i}]`;
+    const d = obj(x, p);
+    const per_band = arr(d.per_band, `${p}.per_band`).map((b, j) => probBand(b, `${p}.per_band[${j}]`));
+    if (per_band.map((b) => b.band).join() !== BAND_KEYS.join()) fail(`${p}.per_band`, 'expected the bands base, mid, top in that order');
+    per_band.forEach((b, j) => {
+      if (b.n_members > members) fail(`${p}.per_band[${j}].n_members`, `${b.n_members} is more than the ${members} members of the model`);
+    });
+    return { date: dateStr(d.date, `${p}.date`), kind: oneOf(d.kind, PROB_DAY_KINDS, `${p}.kind`), per_band };
+  });
+  if (days.length === 0) fail('days', 'expected at least one day');
+  days.forEach((d, i) => {
+    if (d.kind !== (i === 0 ? 'today' : 'forecast')) fail(`days[${i}].kind`, `expected "${i === 0 ? 'today' : 'forecast'}" here (today first, then forecast days), got "${d.kind}"`);
+    const prev = days[i - 1];
+    if (prev && nextDate(prev.date) !== d.date) fail(`days[${i}].date`, `expected ${nextDate(prev.date)} (one day after ${prev.date}), got ${d.date}`);
+  });
+  return {
+    schema_version: 1,
+    resort_id: idStr(o.resort_id, 'resort_id'),
+    generated_at: instant(o.generated_at, 'generated_at'),
+    fetched_at: o.fetched_at === undefined || o.fetched_at === null ? null : instant(o.fetched_at, 'fetched_at'),
+    model: { id: nonEmpty(m.id, 'model.id'), members, resolution_km: ranged(m.resolution_km, 'model.resolution_km', 0.1, 1000), provider: str(m.provider ?? '', 'model.provider') },
+    attribution: strList(o.attribution ?? [], 'attribution'),
+    notes,
+    bands,
+    days,
+  };
+}
+
+export function validateProbabilityIndex(input: unknown): ProbabilityIndex {
+  const o = obj(input, '');
+  if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
+  if (o.band !== 'mid') fail('band', `expected "mid", got ${JSON.stringify(o.band)}`);
+  const resorts: Record<string, ProbabilityIndexDay[]> = {};
+  for (const [id, v] of Object.entries(obj(o.resorts, 'resorts'))) {
+    const path = `resorts.${id}`;
+    idStr(id, path);
+    const days: ProbabilityIndexDay[] = arr(obj(v, path).days, `${path}.days`).map((x, i) => {
+      const d = obj(x, `${path}.days[${i}]`);
+      const n = num(d.n_members, `${path}.days[${i}].n_members`);
+      if (!Number.isInteger(n) || n < 1) fail(`${path}.days[${i}].n_members`, `expected a positive whole number, got ${n}`);
+      return {
+        date: dateStr(d.date, `${path}.days[${i}].date`),
+        p_powder_day: fraction(d.p_powder_day, `${path}.days[${i}].p_powder_day`),
+        p_ge_15cm: fraction(d.p_ge_15cm, `${path}.days[${i}].p_ge_15cm`),
+        n_members: n,
+      };
+    });
+    days.forEach((d, i) => {
+      const prev = days[i - 1];
+      if (prev && nextDate(prev.date) !== d.date) fail(`${path}.days[${i}].date`, `expected ${nextDate(prev.date)} (one day after ${prev.date}), got ${d.date}`);
+    });
+    resorts[id] = days;
+  }
+  return {
+    schema_version: 1,
+    generated_at: instant(o.generated_at, 'generated_at'),
+    model: str(o.model ?? '', 'model'),
+    band: 'mid',
+    note: str(o.note ?? '', 'note'),
+    resorts,
   };
 }

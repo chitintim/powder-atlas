@@ -3,8 +3,8 @@
  * development server falls back to the bundled sample data and says so (sample flag). A production
  * build never does: it throws NoDataPublishedError.
  */
-import type { AvalancheFile, IndexFile, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './types';
-import { validateAvalancheFile, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
+import type { AvalancheFile, IndexFile, ProbabilityFile, ProbabilityIndex, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './types';
+import { validateAvalancheFile, validateProbabilityFile, validateProbabilityIndex, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -115,4 +115,23 @@ export async function loadAvalanche(id: string, sample: boolean, fetchFn?: Fetch
   const file = validateAvalancheFile(raw);
   if (file.resort_id !== id) throw new DataLoadError(`The avalanche file for "${id}" says it is "${file.resort_id}".`);
   return file;
+}
+
+/**
+ * Ensemble file for one resort: null when there is none (a missing file is normal, not an error).
+ * Same real-or-sample switch as the forecast data, so a production build never reads sample data.
+ */
+export async function loadProbability(id: string, sample: boolean, fetchFn?: FetchLike): Promise<ProbabilityFile | null> {
+  if (!/^[a-z0-9-]+$/.test(id)) return null;
+  const raw = await fetchJsonOrNull(sample ? `sample-data/probability/${id}.json` : `data/probability/${id}.json`, fetchFn, FRESH);
+  if (raw === null) return null;
+  const file = validateProbabilityFile(raw);
+  if (file.resort_id !== id) throw new DataLoadError(`The ensemble file for "${id}" says it is "${file.resort_id}".`);
+  return file;
+}
+
+/** probability/index.json (mid band, for the home list): null when missing. */
+export async function loadProbabilityIndex(sample: boolean, fetchFn?: FetchLike): Promise<ProbabilityIndex | null> {
+  const raw = await fetchJsonOrNull(sample ? 'sample-data/probability/index.json' : 'data/probability/index.json', fetchFn, FRESH);
+  return raw === null ? null : validateProbabilityIndex(raw);
 }

@@ -10,6 +10,7 @@ import { clear, h, setChildren } from '../ui/dom';
 import { createDayStrip, type DayStrip } from '../ui/dayStrip';
 import { scoreChip } from '../ui/scoreChip';
 import { jumpLink } from '../ui/jump';
+import { createEnsembleSection } from './ensembleSection';
 import { createAvalancheSection, NOTICE_TEXT } from './avalancheSection';
 import { renderDataAge } from './dataAge';
 import { renderBandSummary } from './bandSummary';
@@ -114,13 +115,13 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     .then((file) => {
       // The visitor may have left while the file was loading: do not build (or fetch more) for a page nobody sees.
       if (destroyed) return;
-      build(file);
+      return build(file);
     })
     .catch((e: unknown) => {
       setChildren(body, h('p', { class: 'error', role: 'alert' }, `Could not load this resort. ${e instanceof Error ? e.message : ''}`));
     });
 
-  function build(file: ResortFile): void {
+  function build(file: ResortFile): Promise<void> {
     const dayByDate = new Map(file.days.map((d) => [d.date, d]));
     const todayIdx = Math.max(0, file.days.findIndex((d) => d.kind === 'today'));
     let date = pickDate(file.days, session.day);
@@ -170,6 +171,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       date,
       cells: currentDay().cells,
     });
+    const ensemble = createEnsembleSection({ probability: store.getProbability(id) });
     const timeline = createTimeline(file.hourly);
     const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, modelRun: file.generated_at });
 
@@ -194,6 +196,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       renderWhy(whyPanel, cellAt(selected), elevations[selected.band]);
       paintTable();
       setChildren(summaryHost, renderBandSummary(d, elevations));
+      ensemble.setDay(d);
       terrain.setDay(d.cells, d.date);
       avalanche.setDay(d);
     }
@@ -233,6 +236,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
         tableHost,
       ),
       h('section', { class: 'card', 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), summaryHost),
+      ensemble.el,
       h('section', { class: 'card', 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), timeline.el),
       terrain.el,
       avalanche.el,
@@ -242,6 +246,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     avalancheDestroy = () => avalanche.destroy();
     paintDay();
     timeline.reveal();
+    return ensemble.ready;
   }
 
   view.destroy = () => {

@@ -1,7 +1,8 @@
-import type { IndexResort, OutlookDay } from '../data/types';
+import type { IndexResort, OutlookDay, ProbabilityIndex } from '../data/types';
 import { SCORE_CAPTION, confidenceText, readScore, regionLabel } from '../lib/classes';
 import { dataInstant } from '../lib/dataAge';
 import { capitalise, formatOffset, OFFSETS, offsetPhrase, offsetWord, outlookAt, parseOffset } from '../lib/days';
+import { homeTagText, indexDay } from '../lib/ensemble';
 import { dayParts, fmtNum } from '../lib/format';
 import { SCORE_STEPS, scoreStep, stepRange } from '../lib/scoreScale';
 import { buildHash } from '../lib/router';
@@ -83,12 +84,14 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   for (const type of ['focusin', 'mouseover']) list.addEventListener(type, (ev) => map?.highlight(linkedId(ev)));
   for (const type of ['focusout', 'mouseout']) list.addEventListener(type, () => map?.highlight(null));
 
-  function renderList(): void {
+  let probIndex: ProbabilityIndex | null = null;
+
+  function renderList(quiet = false): void {
     const offset = session.day;
     const ranked = rankResorts(store.index.resorts, offset, session.region);
     setChildren(listHeading, `Resorts ranked for ${offsetPhrase(offset)}`);
     // Announce a change the visitor made (day or region), not the first paint.
-    setChildren(status, firstPaint ? null : `${listHeading.textContent ?? ''}${session.region ? `, ${regionLabel(session.region)}` : ''}.`);
+    setChildren(status, firstPaint || quiet ? null : `${listHeading.textContent ?? ''}${session.region ? `, ${regionLabel(session.region)}` : ''}.`);
     firstPaint = false;
     if (ranked.length === 0) {
       setChildren(list, h('li', { class: 'empty' }, 'No resorts in this region.'));
@@ -109,6 +112,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
         }
         const step = scoreStep(outlook.best_score);
         const reading = readScore(outlook.class, step.label, outlook.new_snow_24h_cm);
+        const tagText = probIndex ? homeTagText(indexDay(probIndex, resort.id, outlook.date)) : null;
         const snow = outlook.new_snow_24h_cm === null ? 'new snow unknown' : `${fmtNum(outlook.new_snow_24h_cm)} cm new snow in 24 h`;
         return h(
           'li',
@@ -125,6 +129,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
               h('span', { class: 'rank-class' }, reading.text),
               h('span', { class: 'rank-meta' }, `${snow}. Best: ${outlook.best_cell.band} ${outlook.best_cell.aspect}.`),
               h('span', { class: 'rank-headline' }, outlook.headline),
+              tagText ? h('span', { class: 'rank-ensemble' }, tagText) : null,
               outlook.confidence || stale
                 ? h('span', { class: 'tags' }, outlook.confidence ? h('span', { class: 'tag' }, confidenceText(outlook.confidence)) : null, stale)
                 : null,
@@ -170,6 +175,8 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     }),
   );
 
+  const tagLegend = h('p', { class: 'ensemble-legend small', hidden: true });
+
   const age = renderDataAge(dataInstant(store.index), (ctx.now ?? Date.now)());
   const el = h(
     'div',
@@ -197,6 +204,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
         mapNote,
         legend,
         h('p', { class: 'score-caption' }, SCORE_CAPTION),
+        tagLegend,
       ),
       h(
         'section',
@@ -210,6 +218,15 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   );
 
   renderList();
+
+  // The ensemble tags arrive later and are optional: with no file, nothing changes.
+  void store.getProbabilityIndex().then((p) => {
+    if (destroyed || !p) return;
+    probIndex = p;
+    tagLegend.hidden = false;
+    setChildren(tagLegend, 'Powder-day chance: the share of ensemble weather outcomes with 15 cm or more of light new snow and no rain, at mid elevation. Shown only when it is 5 % or more. It is not part of the score and the list is not sorted by it.');
+    renderList(true);
+  });
 
   // Lazy map: the list is already on screen.
   void import('../map/homeMap')

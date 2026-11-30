@@ -1,7 +1,7 @@
 /** Test-only: the committed sample data, loaded through Vite so no Node typings are needed. */
-import { createStore, type Store } from '../state';
-import type { AvalancheFile, IndexFile, ResortFile, TerrainFile, TerrainIndex } from '../data/types';
-import { validateAvalancheFile, validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from '../data/validate';
+import { createStore, type Store, type StoreLoaders } from '../state';
+import type { AvalancheFile, IndexFile, ProbabilityFile, ProbabilityIndex, ResortFile, TerrainFile, TerrainIndex } from '../data/types';
+import { validateAvalancheFile, validateIndex, validateProbabilityFile, validateProbabilityIndex, validateResortFile, validateTerrain, validateTerrainIndex } from '../data/validate';
 
 const files = import.meta.glob('../../dev-data/sample-data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
@@ -19,7 +19,8 @@ export function sampleResort(id: string): ResortFile {
   return validateResortFile(rawSample(`resorts/${id}.json`));
 }
 
-export function sampleStore(): Store {
+/** The sample store; `override` replaces single loaders (a missing ensemble file, say). */
+export function sampleStore(override: StoreLoaders = {}): Store {
   const index = sampleIndex();
   const cache = new Map<string, ResortFile>();
   return createStore(index, true, {
@@ -34,6 +35,9 @@ export function sampleStore(): Store {
     terrain: async () => null,
     avalanche: async (id) => sampleAvalanche(id),
     terrainIndex: async () => null,
+    probability: async (id) => sampleProbability(id),
+    probabilityIndex: async () => sampleProbabilityIndex(),
+    ...override,
   });
 }
 
@@ -61,4 +65,17 @@ export function rawAvalanche(id: string): unknown {
 
 export function sampleAvalanche(id: string): AvalancheFile {
   return validateAvalancheFile(rawAvalanche(id));
+}
+
+/** Synthetic ensemble file (from scripts/make-sample-data.mjs) for kiroro, hakuba, val-disere or chamonix. */
+export function rawProbability(id: string): unknown {
+  return rawSample(`probability/${id}.json`);
+}
+
+export function sampleProbability(id: string): ProbabilityFile {
+  return validateProbabilityFile(rawProbability(id));
+}
+
+export function sampleProbabilityIndex(): ProbabilityIndex {
+  return validateProbabilityIndex(rawSample('probability/index.json'));
 }

@@ -11,3 +11,12 @@
 .score-caption, .limits-line { margin: var(--space-2) 0; font-size: var(--text-sm); color: var(--color-muted); }
 .home-notice { margin: var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-control-border); border-radius: var(--radius); background: var(--color-surface); }
 .skipped-note { font-size: var(--text-sm); color: var(--color-muted); }
+
+/* ---- ensemble block and home tag: plain text, no score colours ---- */
+.ensemble-diff, .ensemble-model, .ensemble-attr { color: var(--color-muted); }
+.ensemble-cue { margin: var(--space-2) 0; padding: var(--space-1) var(--space-2); border-left: 3px solid var(--color-control-border); font-weight: 600; }
+.ensemble-rows { margin: var(--space-2) 0; padding-left: var(--space-4); }
+.ensemble-caveat { margin: var(--space-2) 0; padding-left: var(--space-2); border-left: 3px solid var(--color-control-border); }
+.ensemble-table td { white-space: nowrap; }
+.rank-ensemble, .ensemble-legend { font-size: var(--text-sm); color: var(--color-muted); }
+.rank-ensemble { display: block; }

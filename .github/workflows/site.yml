@@ -64,6 +64,13 @@ jobs:
       - name: Build avalanche context files
         run: uv run python -m powder_atlas.avalanche.run
 
+      # The ensemble stage costs about 370 more weighted Open-Meteo calls.
+      # It is optional for the site: if it fails, the pages simply have no
+      # ensemble block, so this step does not stop the build.
+      - name: Build ensemble outlook files
+        continue-on-error: true
+        run: uv run python -m powder_atlas.probability.run
+
       - name: Check the data before building the site
         run: |
           uv run python -c "

@@ -425,9 +425,11 @@ function buildResort(id) {
 
 mkdirSync(join(outDir, 'resorts'), { recursive: true });
 const indexResorts = [];
+const builtFiles = {};
 const coverage = new Map();
 for (const id of IDS) {
   const { file, classSeen } = buildResort(id);
+  builtFiles[id] = file;
   for (const [k, v] of classSeen) coverage.set(k, (coverage.get(k) ?? 0) + v);
   const text = JSON.stringify(file);
   writeFileSync(join(outDir, 'resorts', `${id}.json`), `${text}\n`);
@@ -480,3 +482,63 @@ const avalanche = {
 mkdirSync(join(outDir, 'avalanche'), { recursive: true });
 for (const [id, file] of Object.entries(avalanche)) writeFileSync(join(outDir, 'avalanche', `${id}.json`), `${JSON.stringify(file)}\n`);
 console.log('avalanche:', Object.keys(avalanche).join(', '));
+
+// ---- synthetic ensemble files (SAMPLE DATA: derived from the sample resort files, not from any ensemble) ----
+const N_MEMBERS = 51;
+const dispPct = (p) => (p < 0.025 ? '< 5 %' : p >= 0.975 ? '> 95 %' : `${Math.round((p * 100) / 5) * 5} %`);
+const share = (x) => r3(Math.round(clamp(x, 0, 1) * N_MEMBERS) / N_MEMBERS);
+const sigmoid = (x) => 1 / (1 + Math.exp(-x));
+const PROB_NOTES = [
+  'These are shares of the 51 members of one coarse (about 25 km) global ensemble, not calibrated probabilities for a mountain point. The members are usually too alike (under-dispersed) and the model smooths mountains, so big totals are more likely to be under- than over-called. Nothing was done to correct this.',
+  'A powder day here means 15 cm or more of new snow in the 24 hours to 09:00 local, with a mean new-snow density of 110 kg/m3 or less and under 1 mm of rain at that height. It is a simple rule, not the powder score, which needs the full snow model.',
+  'Probabilities are shown to the nearest 5 % and never as 0 % or 100 %.',
+  'SAMPLE DATA: invented for development from the sample resort files. Not an ensemble result and not a forecast.',
+];
+const BAND_SCALE = { base: 0.8, mid: 1, top: 1.15 };
+mkdirSync(join(outDir, 'probability'), { recursive: true });
+const probIndex = {};
+IDS.forEach((id, ri) => {
+  const rf = builtFiles[id];
+  const t = rf.days.findIndex((d) => d.kind === 'today');
+  const rand = mulberry32(9000 + ri);
+  const days = rf.days.slice(t).map((day, di) => {
+    const mid = day.bands_summary.find((b) => b.band === 'mid').new_snow_24h_cm ?? 0;
+    // One deliberately odd day per resort: the detailed run is far from the ensemble (exercises the "uncertain" cue).
+    const median0 = di === 1 ? mid * 0.3 : mid * (0.8 + 0.3 * rand());
+    return {
+      date: day.date,
+      kind: di === 0 ? 'today' : 'forecast',
+      per_band: BANDS.map((band) => {
+        const p50 = Math.max(0, median0 * BAND_SCALE[band]);
+        const p10 = p50 * 0.45;
+        const p90 = p50 * 1.7 + 1;
+        const ge = (k) => share(sigmoid((p50 - k) / (0.25 * k + 2)) * (p50 < 1 ? 0 : 1));
+        const g5 = ge(5), g15 = Math.min(ge(15), g5), g30 = Math.min(ge(30), g15);
+        const rain = band === 'top' ? 0 : share(id === 'val-disere' ? 0 : band === 'base' ? 0.12 : 0.02);
+        const powder = Math.min(share(g15 * 0.85 * (1 - rain)), g15);
+        const words = powder < 0.05 ? 'very unlikely' : powder < 0.2 ? 'unlikely' : powder < 0.4 ? 'possible' : powder < 0.6 ? 'about even' : powder < 0.85 ? 'likely' : 'very likely';
+        return {
+          band, n_members: N_MEMBERS, new_snow_cm: { p10: r1(p10), p50: r1(p50), p90: r1(p90) },
+          p_ge_5cm: g5, p_ge_15cm: g15, p_ge_30cm: g30, p_rain: rain, p_powder_day: powder,
+          display: {
+            new_snow: `typical ${Math.round(p50)} cm, plausible range ${Math.round(p10)}-${Math.round(p90)} cm`,
+            p_ge_5cm: dispPct(g5), p_ge_15cm: dispPct(g15), p_ge_30cm: dispPct(g30), p_rain: dispPct(rain), p_powder_day: dispPct(powder), powder_day_words: words,
+          },
+        };
+      }),
+    };
+  });
+  const file = {
+    schema_version: 1, resort_id: id, generated_at: GENERATED_AT, fetched_at: GENERATED_AT,
+    model: { id: 'ecmwf_ifs025_ensemble', members: N_MEMBERS, resolution_km: 25.0, provider: 'SAMPLE DATA (synthetic), not ECMWF', grid_cell_elevation_m: rf.bands[1].elevation_m },
+    attribution: ['SAMPLE DATA: invented for development, not a forecast'],
+    notes: PROB_NOTES, bands: rf.bands, days,
+  };
+  writeFileSync(join(outDir, 'probability', `${id}.json`), `${JSON.stringify(file)}\n`);
+  probIndex[id] = { days: days.map((d) => { const m = d.per_band[1]; return { date: d.date, p_powder_day: m.p_powder_day, p_ge_15cm: m.p_ge_15cm, n_members: N_MEMBERS }; }) };
+});
+writeFileSync(
+  join(outDir, 'probability', 'index.json'),
+  `${JSON.stringify({ schema_version: 1, generated_at: GENERATED_AT, fetched_at: GENERATED_AT, model: 'ecmwf_ifs025_ensemble', band: 'mid', note: 'SAMPLE DATA (synthetic). Mid band.', resorts: probIndex })}\n`,
+);
+console.log('probability:', IDS.join(', '));
