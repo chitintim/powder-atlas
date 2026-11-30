@@ -22,8 +22,10 @@ keys, no accounts, no paid services.
   the score.
 - **Weather context.** A few plain sentences per day on the weather pattern behind
   the numbers. They describe; they never change a score.
-- **3D terrain** with runs coloured by score, sun-position lighting for the
-  chosen hour, and a slope-angle overlay (30 to 35, 35 to 40, 40 to 45, over 45 degrees).
+- **3D resort map**: a "powder map" that colours the terrain itself by the day's score
+  for each patch's elevation band and facing direction, with runs (coloured by score
+  or difficulty) and lifts on top, sun-position lighting for the chosen hour, a
+  toolbar, full screen, and a slope-angle overlay (30 to 35, 35 to 40, 40 to 45, over 45 degrees).
 - **Avalanche context.** For the French Alps the official Météo-France bulletin
   (BRA) is shown as published, with strict expiry handling: an expired rating is
   never shown as current (the build and the browser both check), and a bulletin
@@ -99,13 +101,14 @@ Rebuild it only when you add a resort: `uv run python -m powder_atlas.logistics.
 (about 220 routing requests at most, to the public FOSSGIS router; `--plan` counts
 what is missing and `--offline` uses the cache only).
 
-### (c) Rebuild terrain and slope files (optional, slow)
+### (c) Rebuild terrain, slope and zone files (optional, slow)
 
 Both outputs are committed, so you only need this when you add a resort or change the method.
 
 ```bash
 uv run python -m powder_atlas.terrain.build --fetch                 # runs and lifts, one big download
 uv run --group terrain python -m powder_atlas.terrain.slope         # slope PNGs, needs Pillow
+uv run --group terrain python -m powder_atlas.terrain.zones         # zone rasters for the powder map
 ```
 
 To check the generated files against the contract: `npm --prefix web run validate-data`.
@@ -162,7 +165,7 @@ items we have not confirmed are in [DATA_LICENSES.md](DATA_LICENSES.md).
   See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - `tests/` Python tests, one folder per package.
 - `web/` the static front end (TypeScript, Vite, MapLibre). Tests: Vitest. Committed
-  data: `web/public/terrain/` (runs, lifts, slope PNGs) and `web/public/logistics/`.
+  data: `web/public/terrain/` (runs, lifts, slope and zone PNGs) and `web/public/logistics/`.
 - `registry/` the resort list: `seed.json` by hand, `resorts.json` built from it.
 - `docs/` research notes, design documents, evaluations. Start at [docs/README.md](docs/README.md).
 - `data/cache/` downloaded data. Git-ignored, never committed.

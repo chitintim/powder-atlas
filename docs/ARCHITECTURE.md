@@ -33,10 +33,12 @@ flowchart LR
   DEM["Mapterhorn DEM tiles"] --> SLP["terrain.slope"]
   TER --> TJ["web/public/terrain/id.json<br/>committed"]
   SLP --> SJ["web/public/terrain/slope/id.png<br/>committed"]
+  DEM --> ZON["terrain.zones"]
+  ZON --> ZJ["web/public/terrain/zones/id.png<br/>committed"]
   OURA["OurAirports, Wikidata,<br/>FOSSGIS OSRM routes"] --> LOG["logistics.build<br/>(by hand, once)"]
   GW["registry/gateways.json"] --> LOG
   LOG --> LJ["web/public/logistics/transfers.json<br/>committed"]
-  DATA --> WEB["web/: static site<br/>MapLibre, 3D, why panel,<br/>ensemble block, trip planner"]
+  DATA --> WEB["web/: static site<br/>MapLibre, 3D powder map, why panel,<br/>ensemble block, trip planner"]
   PJ --> WEB
   AVJ --> WEB
   TJ --> WEB
@@ -67,7 +69,7 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 | `pipeline.py` | Registry to forecast to model to score to JSON, one resort at a time; one failure does not stop the rest. | `python -m powder_atlas.pipeline` | `tests/test_pipeline.py` |
 | `probability` | The "chance of fresh snow": per ensemble member and band, rain/snow split, density and fresh depth, then shares of members per day. Raw shares, not calibrated; never part of the score. | `python -m powder_atlas.probability.run` | `tests/probability/` |
 | `avalanche` | Finds Météo-France BRA bulletins, parses them, maps resorts to massifs, decides current or expired, writes one file per resort. A bulletin that cannot be parsed completely becomes a link. Links only for Japan and Utah; elsewhere the "no bulletin source" wording. | `python -m powder_atlas.avalanche.run` | `tests/avalanche/` |
-| `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles (`slope.py`, checked by `slope_check.py`). | `terrain.build`, `terrain.slope` | `tests/terrain/` |
+| `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles (`slope.py`, checked by `slope_check.py`), and zone rasters (`zones.py`, checked by `zones_check.py`) that give each patch of ground its elevation band and facing direction. | `terrain.build`, `terrain.slope`, `terrain.zones` | `tests/terrain/` |
 | `logistics` | Gateway airports (OurAirports), road transfers routed once on the FOSSGIS OSRM server, winter-pass flags. Writes the committed `transfers.json` for the trip planner. Rail times are not in it. | `python -m powder_atlas.logistics.build` | `tests/logistics/` |
 | `evaluation` | The first observation check: SNOTEL, BRA and AMeDAS compared with cached model output. Reads caches only; never calls Open-Meteo. | `python -m powder_atlas.evaluation.first_check` | `tests/evaluation/` |
 | `ml` | The density dataset (SLF Switzerland, SNOTEL, Open-Meteo features) and the density model evaluation (ridge, additive and boosted models against the rules). Offline only. No model passed the acceptance rule, so nothing is exported or used. | `build_dataset`, `stage2`, `stage2_report` | `tests/ml/` |
@@ -95,6 +97,7 @@ to the code as `*.test.ts`. The trip planner runs entirely in the browser and lo
 | `web/public/logistics/transfers.json` | `logistics.build` (committed) | web trip planner |
 | `web/public/terrain/{id}.json`, `index.json` | `terrain.build` (committed) | web 3D view |
 | `web/public/terrain/slope/{id}.png`, `index.json` | `terrain.slope` (committed) | web slope overlay |
+| `web/public/terrain/zones/{id}.png`, `index.json` | `terrain.zones` (committed) | web powder map (terrain coloured by cell score) |
 
 Resort files also hold each day's `context` lines. Every resort file carries `fetched_at` and `status`
 (`ok` or `stale`); the probability files carry `fetched_at` too.

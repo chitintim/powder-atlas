@@ -38,9 +38,10 @@ avalanche notice linking to the full panel, kept high so it is never buried
 (research 07 §7 item 10); day strip; headline and confidence; the weather
 context block "The weather behind it" (up to 3 plain sentences, "Background
 only. These lines do not change the score."); aspect–elevation rose with the
-why panel beside it (below on mobile); band table; the ensemble block "Chance
-of fresh snow (ensemble)"; hourly timeline; terrain and runs; full avalanche
-panel; provenance.
+why panel beside it (below on mobile); the 3D resort map (right after the rose, so
+the rose says which cells are good and the map shows where they are); the rose as a
+table; band summary; the ensemble block "Chance of fresh snow (ensemble)"; hourly
+timeline; full avalanche panel; provenance.
 
 ## 2. Score scale and labels
 
@@ -187,6 +188,12 @@ v0 (decision D11; research 06 §A, §B):
 - MapLibre terrain from Mapterhorn (fallback AWS tiles), basemap OpenFreeMap
   (fallback VersaTiles). Runs are lines on the terrain, coloured by the score
   of their cell on the chosen day, with a white casing; lifts thin dashed grey.
+- Powder map: the terrain itself is coloured by the day's score for each patch's
+  elevation band and facing direction, using the zone raster (contract 00, "Zone
+  raster"). A toolbar sets the layers (powder map, slope angle, runs, lifts), whether
+  runs are coloured by score or by difficulty, the sun time, the powder opacity, a few
+  viewpoints and full screen. On a wide screen the map loads by itself when it scrolls
+  into view; on a narrow screen, or with data saver on, it waits for "Show 3D map".
 - Ranked run list beside the view, sorted by cell score: name (or "Unnamed
   run"), score and label, difficulty, length, mean and maximum slope. Selecting
   a row moves the camera. By default the list shows

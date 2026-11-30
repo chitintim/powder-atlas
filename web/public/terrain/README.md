@@ -6,6 +6,10 @@ The shape is defined in `docs/design/00_contract_v0.md`. The files are committed
     uv run python -m powder_atlas.terrain.build --fetch   # first time: download once, filter, build
     uv run python -m powder_atlas.terrain.build           # later: rebuild from the cache, no network
 
+Subfolders: `slope/` holds the slope-angle overlay PNGs (30 degrees and steeper, four classes);
+`zones/` holds the zone rasters (one PNG per resort assigning each patch of ground to one of the
+24 band-and-aspect cells, used to colour the terrain by score).
+
 ## Attribution
 
 Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org,
@@ -56,4 +60,5 @@ suggested 3D camera, file size and a `coverage` note. `"sparse OSM data"` means 
 are mapped, so the front end should say so. The camera uses OpenSkiMap's `viewportHint` where the
 resort has one ski area; otherwise it looks uphill along the runs' mean fall line.
 
-Not in these files: tree cover, terrain slope or aspect from a DEM (a later step), off-piste zones.
+Not in these files: tree cover, off-piste zones. Slope and aspect from the elevation model are in
+`slope/` and `zones/`.

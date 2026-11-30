@@ -20,7 +20,8 @@ good the numbers are, and making them better where they are not.
 - Review fixes: mean of the density rules, temperature-dependent settling, crust cause attribution, missing-data
   fallbacks and data-gap confidence, a fixed standard lapse below the model grid cell, days the data do not reach
   omitted, past days never "high" confidence.
-- Web app: map, list, day strip, resort page, 3D terrain with runs coloured by score, slope-angle overlay, avalanche
+- Web app: map, list, day strip, resort page, 3D resort map with a powder map (terrain coloured by the day's score per elevation band and
+  facing direction, from zone rasters), runs coloured by score or difficulty, toolbar, slope-angle overlay, avalanche
   section, ensemble block, weather-context block.
 - Avalanche stage with strict expiry rules (server and browser) and the "no bulletin source" wording.
 - Ensemble stage: chance of fresh snow from the 51-member ECMWF ensemble (raw member shares).
@@ -30,6 +31,9 @@ good the numbers are, and making them better where they are not.
   the manual `Site` workflow.
 
 ## Now (this month, the season is starting)
+
+- **Look at the 3D map and tune it by eye.** Whether the coloured patches line up with the terrain, the opacity,
+  the toolbar on a phone, dark mode and full screen have never been seen, only checked by reading the page.
 
 - **Decide what the pipeline uses for density.** The rule blend is worse than a constant 10:1 on the Swiss measured
   labels (error about 30 against 26 kg/m³; a training-set median gives 25). Compare a constant, a climatological median
@@ -95,7 +99,7 @@ good the numbers are, and making them better where they are not.
 - **Track-out and crowding.** A powder day is a first-tracks day. Time since snowfall, lift access and terrain
   would shape how fast a cell is skied out. Needs ideas and some diary data before any model.
 - **Cast shadows and off-piste zones in 3D.** Today a slope in shade still receives "direct" sun in the model, and the
-  3D view lights terrain by sun position only. Terrain-aware shading would fix both. Off-piste and ski-touring
+  3D map lights terrain by sun position only. Terrain-aware shading would fix both. Off-piste and ski-touring
   zones are tagged in OpenSkiMap but are behind a switch in the default list.
 - **A second reference slope** (35 degrees) and slope-normal depth. Today depth is vertical on a 30 degree slope.
 - **Trip planner, owner decisions.** Any bring-your-own-key mode (which provider), departure-hint data (an OpenSky
