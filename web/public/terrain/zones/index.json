@@ -1,0 +1,2083 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-11-30T17:45:07Z",
+ "attribution": {
+  "mapterhorn z12": "Elevation: © Mapterhorn (https://mapterhorn.com/attribution), a mosaic of national elevation models; the credit each national source requires is to be confirmed",
+  "aws-terrarium z13": "Elevation: Mapzen / AWS Terrain Tiles (https://registry.opendata.aws/terrain-tiles/), SRTM, GMTED, ETOPO1 and other sources credited at https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+  "zones": "Zone raster computed by powder-atlas from that elevation data (smoothed Horn gradients; aspect = downhill compass direction, band by elevation)."
+ },
+ "encoding": {
+  "r": "1 + band*8 + aspect",
+  "bands": [
+   "base",
+   "mid",
+   "top"
+  ],
+  "aspects": [
+   "N",
+   "NE",
+   "E",
+   "SE",
+   "S",
+   "SW",
+   "W",
+   "NW"
+  ],
+  "unclassified": "alpha 0"
+ },
+ "min_slope_deg": 8.0,
+ "resorts": {
+  "alpe-d-huez": {
+   "png": "zones/alpe-d-huez.png",
+   "width": 377,
+   "height": 581,
+   "bytes": 35836,
+   "corners": [
+    [
+     6.021538,
+     45.179254
+    ],
+    [
+     6.15097,
+     45.179254
+    ],
+    [
+     6.15097,
+     45.038475
+    ],
+    [
+     6.021538,
+     45.038475
+    ]
+   ],
+   "ground_resolution_m": 27.0,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1672.0,
+    "mid_top": 2767.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0297,
+    "base/NE": 0.0181,
+    "base/E": 0.0485,
+    "base/SE": 0.0638,
+    "base/S": 0.0626,
+    "base/SW": 0.0578,
+    "base/W": 0.0812,
+    "base/NW": 0.0585,
+    "mid/N": 0.0284,
+    "mid/NE": 0.0203,
+    "mid/E": 0.0413,
+    "mid/SE": 0.0646,
+    "mid/S": 0.06,
+    "mid/SW": 0.0693,
+    "mid/W": 0.1099,
+    "mid/NW": 0.0867,
+    "top/N": 0.0039,
+    "top/NE": 0.0071,
+    "top/E": 0.0171,
+    "top/SE": 0.0146,
+    "top/S": 0.0105,
+    "top/SW": 0.0064,
+    "top/W": 0.0227,
+    "top/NW": 0.0169
+   },
+   "classified_share": 0.8919
+  },
+  "alta": {
+   "png": "zones/alta.png",
+   "width": 442,
+   "height": 406,
+   "bytes": 31833,
+   "corners": [
+    [
+     -111.662464,
+     40.609652
+    ],
+    [
+     -111.58659,
+     40.609652
+    ],
+    [
+     -111.58659,
+     40.556722
+    ],
+    [
+     -111.662464,
+     40.556722
+    ]
+   ],
+   "ground_resolution_m": 14.5,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 2694.0,
+    "mid_top": 3116.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0155,
+    "base/NE": 0.0037,
+    "base/E": 0.0037,
+    "base/SE": 0.0112,
+    "base/S": 0.0188,
+    "base/SW": 0.0048,
+    "base/W": 0.01,
+    "base/NW": 0.0212,
+    "mid/N": 0.0932,
+    "mid/NE": 0.1208,
+    "mid/E": 0.108,
+    "mid/SE": 0.0791,
+    "mid/S": 0.0827,
+    "mid/SW": 0.0629,
+    "mid/W": 0.0969,
+    "mid/NW": 0.1073,
+    "top/N": 0.0222,
+    "top/NE": 0.0195,
+    "top/E": 0.0204,
+    "top/SE": 0.0203,
+    "top/S": 0.0208,
+    "top/SW": 0.0175,
+    "top/W": 0.023,
+    "top/NW": 0.0164
+   },
+   "classified_share": 0.9376
+  },
+  "appi-kogen": {
+   "png": "zones/appi-kogen.png",
+   "width": 430,
+   "height": 337,
+   "bytes": 18675,
+   "corners": [
+    [
+     140.930386,
+     40.009341
+    ],
+    [
+     141.0042,
+     40.009341
+    ],
+    [
+     141.0042,
+     39.965017
+    ],
+    [
+     140.930386,
+     39.965017
+    ]
+   ],
+   "ground_resolution_m": 14.6,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 791.5,
+    "mid_top": 1119.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0487,
+    "base/NE": 0.147,
+    "base/E": 0.1284,
+    "base/SE": 0.0519,
+    "base/S": 0.0227,
+    "base/SW": 0.0107,
+    "base/W": 0.0126,
+    "base/NW": 0.0177,
+    "mid/N": 0.1259,
+    "mid/NE": 0.0828,
+    "mid/E": 0.0592,
+    "mid/SE": 0.044,
+    "mid/S": 0.0312,
+    "mid/SW": 0.0127,
+    "mid/W": 0.0017,
+    "mid/NW": 0.0338,
+    "top/N": 0.0176,
+    "top/NE": 0.0173,
+    "top/E": 0.0293,
+    "top/SE": 0.0281,
+    "top/S": 0.0124,
+    "top/SW": 0.0167,
+    "top/W": 0.0124,
+    "top/NW": 0.0353
+   },
+   "classified_share": 0.5766
+  },
+  "asahidake": {
+   "png": "zones/asahidake.png",
+   "width": 280,
+   "height": 238,
+   "bytes": 13248,
+   "corners": [
+    [
+     142.78862,
+     43.671224
+    ],
+    [
+     142.836685,
+     43.671224
+    ],
+    [
+     142.836685,
+     43.641666
+    ],
+    [
+     142.78862,
+     43.641666
+    ]
+   ],
+   "ground_resolution_m": 13.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1228.5,
+    "mid_top": 1482.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0211,
+    "base/NE": 0.0034,
+    "base/E": 0.0041,
+    "base/SE": 0.0232,
+    "base/S": 0.0699,
+    "base/SW": 0.0614,
+    "base/W": 0.0637,
+    "base/NW": 0.057,
+    "mid/N": 0.0087,
+    "mid/NE": 0.0005,
+    "mid/E": 0.0003,
+    "mid/SE": 0.0118,
+    "mid/S": 0.0775,
+    "mid/SW": 0.1418,
+    "mid/W": 0.1249,
+    "mid/NW": 0.0559,
+    "top/N": 0.0082,
+    "top/NE": 0.0002,
+    "top/E": 0.0006,
+    "top/SE": 0.0056,
+    "top/S": 0.0316,
+    "top/SW": 0.0715,
+    "top/W": 0.1002,
+    "top/NW": 0.0567
+   },
+   "classified_share": 0.6296
+  },
+  "avoriaz": {
+   "png": "zones/avoriaz.png",
+   "width": 401,
+   "height": 280,
+   "bytes": 20506,
+   "corners": [
+    [
+     6.690159,
+     46.222959
+    ],
+    [
+     6.827831,
+     46.222959
+    ],
+    [
+     6.827831,
+     46.15641
+    ],
+    [
+     6.690159,
+     46.15641
+    ]
+   ],
+   "ground_resolution_m": 26.5,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1430.5,
+    "mid_top": 1977.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0342,
+    "base/NE": 0.044,
+    "base/E": 0.0164,
+    "base/SE": 0.0165,
+    "base/S": 0.0613,
+    "base/SW": 0.0495,
+    "base/W": 0.024,
+    "base/NW": 0.0465,
+    "mid/N": 0.0806,
+    "mid/NE": 0.0693,
+    "mid/E": 0.0305,
+    "mid/SE": 0.0584,
+    "mid/S": 0.0918,
+    "mid/SW": 0.0948,
+    "mid/W": 0.0715,
+    "mid/NW": 0.0577,
+    "top/N": 0.0251,
+    "top/NE": 0.0199,
+    "top/E": 0.0143,
+    "top/SE": 0.0134,
+    "top/S": 0.0177,
+    "top/SW": 0.02,
+    "top/W": 0.0204,
+    "top/NW": 0.0223
+   },
+   "classified_share": 0.9799
+  },
+  "chamonix": {
+   "png": "zones/chamonix.png",
+   "width": 390,
+   "height": 423,
+   "bytes": 23193,
+   "corners": [
+    [
+     6.911087,
+     45.989567
+    ],
+    [
+     6.978035,
+     45.989567
+    ],
+    [
+     6.978035,
+     45.939094
+    ],
+    [
+     6.911087,
+     45.939094
+    ]
+   ],
+   "ground_resolution_m": 13.3,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1731.0,
+    "mid_top": 2731.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0238,
+    "base/NE": 0.0056,
+    "base/E": 0.0175,
+    "base/SE": 0.0417,
+    "base/S": 0.0068,
+    "base/SW": 0.0451,
+    "base/W": 0.0552,
+    "base/NW": 0.0795,
+    "mid/N": 0.1115,
+    "mid/NE": 0.0388,
+    "mid/E": 0.01,
+    "mid/SE": 0.0096,
+    "mid/S": 0.0305,
+    "mid/SW": 0.0966,
+    "mid/W": 0.1018,
+    "mid/NW": 0.1702,
+    "top/N": 0.0289,
+    "top/NE": 0.0442,
+    "top/E": 0.0087,
+    "top/SE": 0.001,
+    "top/S": 0.0071,
+    "top/SW": 0.0156,
+    "top/W": 0.0224,
+    "top/NW": 0.028
+   },
+   "classified_share": 0.9315
+  },
+  "courchevel": {
+   "png": "zones/courchevel.png",
+   "width": 748,
+   "height": 691,
+   "bytes": 79709,
+   "corners": [
+    [
+     6.557121,
+     45.443633
+    ],
+    [
+     6.685524,
+     45.443633
+    ],
+    [
+     6.685524,
+     45.360348
+    ],
+    [
+     6.557121,
+     45.360348
+    ]
+   ],
+   "ground_resolution_m": 13.4,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1507.5,
+    "mid_top": 2303.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0937,
+    "base/NE": 0.05,
+    "base/E": 0.0142,
+    "base/SE": 0.0007,
+    "base/S": 0.001,
+    "base/SW": 0.0051,
+    "base/W": 0.0335,
+    "base/NW": 0.0471,
+    "mid/N": 0.0931,
+    "mid/NE": 0.1168,
+    "mid/E": 0.094,
+    "mid/SE": 0.0183,
+    "mid/S": 0.0072,
+    "mid/SW": 0.0518,
+    "mid/W": 0.1298,
+    "mid/NW": 0.0966,
+    "top/N": 0.0151,
+    "top/NE": 0.0225,
+    "top/E": 0.0214,
+    "top/SE": 0.0136,
+    "top/S": 0.0092,
+    "top/SW": 0.0172,
+    "top/W": 0.0294,
+    "top/NW": 0.0187
+   },
+   "classified_share": 0.93
+  },
+  "flaine": {
+   "png": "zones/flaine.png",
+   "width": 521,
+   "height": 580,
+   "bytes": 51597,
+   "corners": [
+    [
+     6.628017,
+     46.098948
+    ],
+    [
+     6.806889,
+     46.098948
+    ],
+    [
+     6.806889,
+     45.960697
+    ],
+    [
+     6.628017,
+     45.960697
+    ]
+   ],
+   "ground_resolution_m": 26.5,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1133.5,
+    "mid_top": 2035.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0473,
+    "base/NE": 0.0358,
+    "base/E": 0.0127,
+    "base/SE": 0.013,
+    "base/S": 0.0269,
+    "base/SW": 0.0406,
+    "base/W": 0.0414,
+    "base/NW": 0.0318,
+    "mid/N": 0.0809,
+    "mid/NE": 0.0517,
+    "mid/E": 0.0431,
+    "mid/SE": 0.0445,
+    "mid/S": 0.0539,
+    "mid/SW": 0.0657,
+    "mid/W": 0.0852,
+    "mid/NW": 0.1113,
+    "top/N": 0.0228,
+    "top/NE": 0.0154,
+    "top/E": 0.0283,
+    "top/SE": 0.0274,
+    "top/S": 0.0216,
+    "top/SW": 0.0252,
+    "top/W": 0.0357,
+    "top/NW": 0.0378
+   },
+   "classified_share": 0.9293
+  },
+  "furano": {
+   "png": "zones/furano.png",
+   "width": 362,
+   "height": 316,
+   "bytes": 18484,
+   "corners": [
+    [
+     142.308311,
+     43.352395
+    ],
+    [
+     142.370453,
+     43.352395
+    ],
+    [
+     142.370453,
+     43.312938
+    ],
+    [
+     142.308311,
+     43.312938
+    ]
+   ],
+   "ground_resolution_m": 13.9,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 442.5,
+    "mid_top": 857.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0441,
+    "base/NE": 0.0522,
+    "base/E": 0.0825,
+    "base/SE": 0.052,
+    "base/S": 0.0096,
+    "base/SW": 0.0042,
+    "base/W": 0.0096,
+    "base/NW": 0.011,
+    "mid/N": 0.091,
+    "mid/NE": 0.1065,
+    "mid/E": 0.1149,
+    "mid/SE": 0.09,
+    "mid/S": 0.0454,
+    "mid/SW": 0.0343,
+    "mid/W": 0.0433,
+    "mid/NW": 0.0445,
+    "top/N": 0.0233,
+    "top/NE": 0.021,
+    "top/E": 0.0333,
+    "top/SE": 0.0247,
+    "top/S": 0.0094,
+    "top/SW": 0.0076,
+    "top/W": 0.0167,
+    "top/NW": 0.0289
+   },
+   "classified_share": 0.7644
+  },
+  "geto-kogen": {
+   "png": "zones/geto-kogen.png",
+   "width": 223,
+   "height": 222,
+   "bytes": 10206,
+   "corners": [
+    [
+     140.877514,
+     39.253126
+    ],
+    [
+     140.915794,
+     39.253126
+    ],
+    [
+     140.915794,
+     39.22361
+    ],
+    [
+     140.877514,
+     39.22361
+    ]
+   ],
+   "ground_resolution_m": 14.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 743.0,
+    "mid_top": 959.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0493,
+    "base/NE": 0.0589,
+    "base/E": 0.0799,
+    "base/SE": 0.0828,
+    "base/S": 0.0475,
+    "base/SW": 0.0298,
+    "base/W": 0.0128,
+    "base/NW": 0.0329,
+    "mid/N": 0.068,
+    "mid/NE": 0.0652,
+    "mid/E": 0.0826,
+    "mid/SE": 0.0725,
+    "mid/S": 0.0527,
+    "mid/SW": 0.0474,
+    "mid/W": 0.0451,
+    "mid/NW": 0.0457,
+    "top/N": 0.0134,
+    "top/NE": 0.0104,
+    "top/E": 0.0212,
+    "top/SE": 0.0182,
+    "top/S": 0.0169,
+    "top/SW": 0.0094,
+    "top/W": 0.0161,
+    "top/NW": 0.0215
+   },
+   "classified_share": 0.9397
+  },
+  "hakkoda": {
+   "png": "zones/hakkoda.png",
+   "width": 288,
+   "height": 202,
+   "bytes": 9457,
+   "corners": [
+    [
+     140.821381,
+     40.694696
+    ],
+    [
+     140.870819,
+     40.694696
+    ],
+    [
+     140.870819,
+     40.6684
+    ],
+    [
+     140.821381,
+     40.6684
+    ]
+   ],
+   "ground_resolution_m": 14.5,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 835.5,
+    "mid_top": 1153.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0607,
+    "base/NE": 0.0124,
+    "base/E": 0.0015,
+    "base/SE": 0.0057,
+    "base/S": 0.0278,
+    "base/SW": 0.05,
+    "base/W": 0.0938,
+    "base/NW": 0.1274,
+    "mid/N": 0.0801,
+    "mid/NE": 0.0315,
+    "mid/E": 0.0017,
+    "mid/SE": 0.0,
+    "mid/S": 0.0135,
+    "mid/SW": 0.0469,
+    "mid/W": 0.1272,
+    "mid/NW": 0.1509,
+    "top/N": 0.0308,
+    "top/NE": 0.011,
+    "top/E": 0.0065,
+    "top/SE": 0.0112,
+    "top/S": 0.0181,
+    "top/SW": 0.0307,
+    "top/W": 0.0318,
+    "top/NW": 0.0286
+   },
+   "classified_share": 0.8393
+  },
+  "hakuba": {
+   "png": "zones/hakuba.png",
+   "width": 345,
+   "height": 252,
+   "bytes": 14467,
+   "corners": [
+    [
+     137.789326,
+     36.720999
+    ],
+    [
+     137.848549,
+     36.720999
+    ],
+    [
+     137.848549,
+     36.686317
+    ],
+    [
+     137.789326,
+     36.686317
+    ]
+   ],
+   "ground_resolution_m": 15.3,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1020.5,
+    "mid_top": 1559.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0281,
+    "base/NE": 0.0432,
+    "base/E": 0.0739,
+    "base/SE": 0.0729,
+    "base/S": 0.0454,
+    "base/SW": 0.0372,
+    "base/W": 0.0088,
+    "base/NW": 0.0086,
+    "mid/N": 0.0815,
+    "mid/NE": 0.0948,
+    "mid/E": 0.116,
+    "mid/SE": 0.0793,
+    "mid/S": 0.0758,
+    "mid/SW": 0.0336,
+    "mid/W": 0.0082,
+    "mid/NW": 0.0448,
+    "top/N": 0.0211,
+    "top/NE": 0.026,
+    "top/E": 0.0259,
+    "top/SE": 0.0357,
+    "top/S": 0.0209,
+    "top/SW": 0.0046,
+    "top/W": 0.0003,
+    "top/NW": 0.0134
+   },
+   "classified_share": 0.7827
+  },
+  "kagura": {
+   "png": "zones/kagura.png",
+   "width": 459,
+   "height": 531,
+   "bytes": 48610,
+   "corners": [
+    [
+     138.703251,
+     36.90598
+    ],
+    [
+     138.782043,
+     36.90598
+    ],
+    [
+     138.782043,
+     36.833058
+    ],
+    [
+     138.703251,
+     36.833058
+    ]
+   ],
+   "ground_resolution_m": 15.3,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 920.0,
+    "mid_top": 1531.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0166,
+    "base/NE": 0.031,
+    "base/E": 0.0535,
+    "base/SE": 0.0186,
+    "base/S": 0.0111,
+    "base/SW": 0.0157,
+    "base/W": 0.0303,
+    "base/NW": 0.0175,
+    "mid/N": 0.0808,
+    "mid/NE": 0.1039,
+    "mid/E": 0.1329,
+    "mid/SE": 0.1095,
+    "mid/S": 0.0521,
+    "mid/SW": 0.0416,
+    "mid/W": 0.0489,
+    "mid/NW": 0.0456,
+    "top/N": 0.0283,
+    "top/NE": 0.0364,
+    "top/E": 0.0438,
+    "top/SE": 0.0359,
+    "top/S": 0.018,
+    "top/SW": 0.0062,
+    "top/W": 0.0076,
+    "top/NW": 0.0141
+   },
+   "classified_share": 0.9005
+  },
+  "kamui-ski-links": {
+   "png": "zones/kamui-ski-links.png",
+   "width": 285,
+   "height": 258,
+   "bytes": 12982,
+   "corners": [
+    [
+     142.174587,
+     43.7169
+    ],
+    [
+     142.223511,
+     43.7169
+    ],
+    [
+     142.223511,
+     43.684881
+    ],
+    [
+     142.174587,
+     43.684881
+    ]
+   ],
+   "ground_resolution_m": 13.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 293.0,
+    "mid_top": 588.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0236,
+    "base/NE": 0.0095,
+    "base/E": 0.0112,
+    "base/SE": 0.0096,
+    "base/S": 0.007,
+    "base/SW": 0.0317,
+    "base/W": 0.1755,
+    "base/NW": 0.0867,
+    "mid/N": 0.0719,
+    "mid/NE": 0.0653,
+    "mid/E": 0.0301,
+    "mid/SE": 0.005,
+    "mid/S": 0.0044,
+    "mid/SW": 0.0495,
+    "mid/W": 0.1477,
+    "mid/NW": 0.0917,
+    "top/N": 0.0162,
+    "top/NE": 0.0347,
+    "top/E": 0.0094,
+    "top/SE": 0.0059,
+    "top/S": 0.0105,
+    "top/SW": 0.049,
+    "top/W": 0.0433,
+    "top/NW": 0.0105
+   },
+   "classified_share": 0.739
+  },
+  "kiroro": {
+   "png": "zones/kiroro.png",
+   "width": 347,
+   "height": 311,
+   "bytes": 20181,
+   "corners": [
+    [
+     140.978107,
+     43.082555
+    ],
+    [
+     141.037674,
+     43.082555
+    ],
+    [
+     141.037674,
+     43.043551
+    ],
+    [
+     140.978107,
+     43.043551
+    ]
+   ],
+   "ground_resolution_m": 14.0,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 686.5,
+    "mid_top": 1015.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0203,
+    "base/NE": 0.0284,
+    "base/E": 0.0129,
+    "base/SE": 0.003,
+    "base/S": 0.0119,
+    "base/SW": 0.0305,
+    "base/W": 0.0353,
+    "base/NW": 0.0272,
+    "mid/N": 0.1036,
+    "mid/NE": 0.0717,
+    "mid/E": 0.0614,
+    "mid/SE": 0.0184,
+    "mid/S": 0.0289,
+    "mid/SW": 0.0809,
+    "mid/W": 0.1292,
+    "mid/NW": 0.1293,
+    "top/N": 0.0366,
+    "top/NE": 0.0131,
+    "top/E": 0.0091,
+    "top/SE": 0.0041,
+    "top/S": 0.0114,
+    "top/SW": 0.0435,
+    "top/W": 0.0451,
+    "top/NW": 0.0443
+   },
+   "classified_share": 0.8255
+  },
+  "la-grave": {
+   "png": "zones/la-grave.png",
+   "width": 493,
+   "height": 533,
+   "bytes": 39191,
+   "corners": [
+    [
+     6.237144,
+     45.051817
+    ],
+    [
+     6.321774,
+     45.051817
+    ],
+    [
+     6.321774,
+     44.987142
+    ],
+    [
+     6.237144,
+     44.987142
+    ]
+   ],
+   "ground_resolution_m": 13.5,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1978.5,
+    "mid_top": 3021.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0809,
+    "base/NE": 0.025,
+    "base/E": 0.0149,
+    "base/SE": 0.0256,
+    "base/S": 0.0518,
+    "base/SW": 0.0148,
+    "base/W": 0.0136,
+    "base/NW": 0.0473,
+    "mid/N": 0.1138,
+    "mid/NE": 0.0646,
+    "mid/E": 0.0497,
+    "mid/SE": 0.0456,
+    "mid/S": 0.0336,
+    "mid/SW": 0.0218,
+    "mid/W": 0.0285,
+    "mid/NW": 0.0779,
+    "top/N": 0.0717,
+    "top/NE": 0.0309,
+    "top/E": 0.0146,
+    "top/SE": 0.0345,
+    "top/S": 0.0378,
+    "top/SW": 0.034,
+    "top/W": 0.0222,
+    "top/NW": 0.0449
+   },
+   "classified_share": 0.9643
+  },
+  "la-plagne": {
+   "png": "zones/la-plagne.png",
+   "width": 491,
+   "height": 531,
+   "bytes": 41182,
+   "corners": [
+    [
+     6.617889,
+     45.571755
+    ],
+    [
+     6.786461,
+     45.571755
+    ],
+    [
+     6.786461,
+     45.443994
+    ],
+    [
+     6.617889,
+     45.443994
+    ]
+   ],
+   "ground_resolution_m": 26.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1678.5,
+    "mid_top": 2599.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0727,
+    "base/NE": 0.0323,
+    "base/E": 0.0114,
+    "base/SE": 0.0326,
+    "base/S": 0.0478,
+    "base/SW": 0.0402,
+    "base/W": 0.0429,
+    "base/NW": 0.0654,
+    "mid/N": 0.0894,
+    "mid/NE": 0.0667,
+    "mid/E": 0.0624,
+    "mid/SE": 0.0564,
+    "mid/S": 0.0598,
+    "mid/SW": 0.0784,
+    "mid/W": 0.094,
+    "mid/NW": 0.0926,
+    "top/N": 0.0054,
+    "top/NE": 0.0051,
+    "top/E": 0.0024,
+    "top/SE": 0.0053,
+    "top/S": 0.0067,
+    "top/SW": 0.0092,
+    "top/W": 0.013,
+    "top/NW": 0.0077
+   },
+   "classified_share": 0.8898
+  },
+  "la-rosiere": {
+   "png": "zones/la-rosiere.png",
+   "width": 243,
+   "height": 498,
+   "bytes": 20123,
+   "corners": [
+    [
+     6.80912,
+     45.709416
+    ],
+    [
+     6.892548,
+     45.709416
+    ],
+    [
+     6.892548,
+     45.589897
+    ],
+    [
+     6.80912,
+     45.589897
+    ]
+   ],
+   "ground_resolution_m": 26.7,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1366.5,
+    "mid_top": 2325.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0268,
+    "base/NE": 0.0314,
+    "base/E": 0.0006,
+    "base/SE": 0.0041,
+    "base/S": 0.0398,
+    "base/SW": 0.048,
+    "base/W": 0.0181,
+    "base/NW": 0.0059,
+    "mid/N": 0.0368,
+    "mid/NE": 0.0406,
+    "mid/E": 0.0364,
+    "mid/SE": 0.103,
+    "mid/S": 0.1214,
+    "mid/SW": 0.0979,
+    "mid/W": 0.0818,
+    "mid/NW": 0.076,
+    "top/N": 0.0137,
+    "top/NE": 0.023,
+    "top/E": 0.0335,
+    "top/SE": 0.0427,
+    "top/S": 0.0405,
+    "top/SW": 0.031,
+    "top/W": 0.0314,
+    "top/NW": 0.0155
+   },
+   "classified_share": 0.9798
+  },
+  "les-arcs": {
+   "png": "zones/les-arcs.png",
+   "width": 477,
+   "height": 423,
+   "bytes": 29139,
+   "corners": [
+    [
+     6.724663,
+     45.626524
+    ],
+    [
+     6.888428,
+     45.626524
+    ],
+    [
+     6.888428,
+     45.524871
+    ],
+    [
+     6.724663,
+     45.524871
+    ]
+   ],
+   "ground_resolution_m": 26.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1702.0,
+    "mid_top": 2709.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0642,
+    "base/NE": 0.0806,
+    "base/E": 0.039,
+    "base/SE": 0.0427,
+    "base/S": 0.0436,
+    "base/SW": 0.0612,
+    "base/W": 0.0739,
+    "base/NW": 0.065,
+    "mid/N": 0.0499,
+    "mid/NE": 0.0794,
+    "mid/E": 0.0501,
+    "mid/SE": 0.0269,
+    "mid/S": 0.0278,
+    "mid/SW": 0.0394,
+    "mid/W": 0.0843,
+    "mid/NW": 0.0979,
+    "top/N": 0.0117,
+    "top/NE": 0.0149,
+    "top/E": 0.0089,
+    "top/SE": 0.0048,
+    "top/S": 0.0037,
+    "top/SW": 0.006,
+    "top/W": 0.0109,
+    "top/NW": 0.0133
+   },
+   "classified_share": 0.8681
+  },
+  "les-deux-alpes": {
+   "png": "zones/les-deux-alpes.png",
+   "width": 453,
+   "height": 269,
+   "bytes": 20916,
+   "corners": [
+    [
+     6.092949,
+     45.041508
+    ],
+    [
+     6.248474,
+     45.041508
+    ],
+    [
+     6.248474,
+     44.976214
+    ],
+    [
+     6.092949,
+     44.976214
+    ]
+   ],
+   "ground_resolution_m": 27.0,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1842.0,
+    "mid_top": 2955.5
+   },
+   "share_by_cell": {
+    "base/N": 0.1031,
+    "base/NE": 0.0539,
+    "base/E": 0.0248,
+    "base/SE": 0.0176,
+    "base/S": 0.0396,
+    "base/SW": 0.0425,
+    "base/W": 0.052,
+    "base/NW": 0.0587,
+    "mid/N": 0.078,
+    "mid/NE": 0.056,
+    "mid/E": 0.0383,
+    "mid/SE": 0.0302,
+    "mid/S": 0.0488,
+    "mid/SW": 0.0683,
+    "mid/W": 0.084,
+    "mid/NW": 0.0914,
+    "top/N": 0.0217,
+    "top/NE": 0.0117,
+    "top/E": 0.0049,
+    "top/SE": 0.0098,
+    "top/S": 0.0119,
+    "top/SW": 0.0134,
+    "top/W": 0.0136,
+    "top/NW": 0.0259
+   },
+   "classified_share": 0.9532
+  },
+  "lotte-arai": {
+   "png": "zones/lotte-arai.png",
+   "width": 396,
+   "height": 219,
+   "bytes": 16649,
+   "corners": [
+    [
+     138.123035,
+     37.004472
+    ],
+    [
+     138.191013,
+     37.004472
+    ],
+    [
+     138.191013,
+     36.974444
+    ],
+    [
+     138.123035,
+     36.974444
+    ]
+   ],
+   "ground_resolution_m": 15.3,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 599.5,
+    "mid_top": 1060.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0415,
+    "base/NE": 0.0709,
+    "base/E": 0.0738,
+    "base/SE": 0.0614,
+    "base/S": 0.0355,
+    "base/SW": 0.0094,
+    "base/W": 0.0029,
+    "base/NW": 0.0194,
+    "mid/N": 0.0507,
+    "mid/NE": 0.0883,
+    "mid/E": 0.1235,
+    "mid/SE": 0.0623,
+    "mid/S": 0.0554,
+    "mid/SW": 0.0197,
+    "mid/W": 0.0087,
+    "mid/NW": 0.0127,
+    "top/N": 0.0239,
+    "top/NE": 0.0395,
+    "top/E": 0.0588,
+    "top/SE": 0.0441,
+    "top/S": 0.0261,
+    "top/SW": 0.0244,
+    "top/W": 0.0255,
+    "top/NW": 0.0215
+   },
+   "classified_share": 0.8455
+  },
+  "madarao": {
+   "png": "zones/madarao.png",
+   "width": 313,
+   "height": 225,
+   "bytes": 17822,
+   "corners": [
+    [
+     138.245773,
+     36.86479
+    ],
+    [
+     138.299503,
+     36.86479
+    ],
+    [
+     138.299503,
+     36.833882
+    ],
+    [
+     138.245773,
+     36.833882
+    ]
+   ],
+   "ground_resolution_m": 15.3,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 934.5,
+    "mid_top": 1205.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0614,
+    "base/NE": 0.0567,
+    "base/E": 0.0464,
+    "base/SE": 0.0647,
+    "base/S": 0.0651,
+    "base/SW": 0.0641,
+    "base/W": 0.0872,
+    "base/NW": 0.0726,
+    "mid/N": 0.0597,
+    "mid/NE": 0.0705,
+    "mid/E": 0.0669,
+    "mid/SE": 0.0471,
+    "mid/S": 0.0295,
+    "mid/SW": 0.0423,
+    "mid/W": 0.0494,
+    "mid/NW": 0.0556,
+    "top/N": 0.0057,
+    "top/NE": 0.0106,
+    "top/E": 0.0079,
+    "top/SE": 0.0059,
+    "top/S": 0.0062,
+    "top/SW": 0.0081,
+    "top/W": 0.0061,
+    "top/NW": 0.0103
+   },
+   "classified_share": 0.879
+  },
+  "meribel": {
+   "png": "zones/meribel.png",
+   "width": 364,
+   "height": 660,
+   "bytes": 39298,
+   "corners": [
+    [
+     6.522102,
+     45.460973
+    ],
+    [
+     6.647072,
+     45.460973
+    ],
+    [
+     6.647072,
+     45.301818
+    ],
+    [
+     6.522102,
+     45.301818
+    ]
+   ],
+   "ground_resolution_m": 26.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1578.5,
+    "mid_top": 2472.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0501,
+    "base/NE": 0.0463,
+    "base/E": 0.035,
+    "base/SE": 0.0108,
+    "base/S": 0.0224,
+    "base/SW": 0.0176,
+    "base/W": 0.0225,
+    "base/NW": 0.024,
+    "mid/N": 0.0616,
+    "mid/NE": 0.1136,
+    "mid/E": 0.087,
+    "mid/SE": 0.0154,
+    "mid/S": 0.0122,
+    "mid/SW": 0.0755,
+    "mid/W": 0.1688,
+    "mid/NW": 0.0678,
+    "top/N": 0.0204,
+    "top/NE": 0.0256,
+    "top/E": 0.0215,
+    "top/SE": 0.0083,
+    "top/S": 0.0098,
+    "top/SW": 0.0251,
+    "top/W": 0.0354,
+    "top/NW": 0.0232
+   },
+   "classified_share": 0.9398
+  },
+  "myoko": {
+   "png": "zones/myoko.png",
+   "width": 359,
+   "height": 242,
+   "bytes": 15459,
+   "corners": [
+    [
+     138.130932,
+     36.910509
+    ],
+    [
+     138.192558,
+     36.910509
+    ],
+    [
+     138.192558,
+     36.877286
+    ],
+    [
+     138.130932,
+     36.877286
+    ]
+   ],
+   "ground_resolution_m": 15.3,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 887.5,
+    "mid_top": 1290.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0373,
+    "base/NE": 0.0702,
+    "base/E": 0.0916,
+    "base/SE": 0.0762,
+    "base/S": 0.0211,
+    "base/SW": 0.0005,
+    "base/W": 0.0001,
+    "base/NW": 0.0068,
+    "mid/N": 0.0481,
+    "mid/NE": 0.0966,
+    "mid/E": 0.1051,
+    "mid/SE": 0.0999,
+    "mid/S": 0.0519,
+    "mid/SW": 0.006,
+    "mid/W": 0.0004,
+    "mid/NW": 0.0087,
+    "top/N": 0.0206,
+    "top/NE": 0.0597,
+    "top/E": 0.0703,
+    "top/SE": 0.078,
+    "top/S": 0.0382,
+    "top/SW": 0.0068,
+    "top/W": 0.0005,
+    "top/NW": 0.0052
+   },
+   "classified_share": 0.7408
+  },
+  "niseko-united": {
+   "png": "zones/niseko-united.png",
+   "width": 461,
+   "height": 561,
+   "bytes": 35981,
+   "corners": [
+    [
+     140.634785,
+     42.900867
+    ],
+    [
+     140.713921,
+     42.900867
+    ],
+    [
+     140.713921,
+     42.830282
+    ],
+    [
+     140.634785,
+     42.830282
+    ]
+   ],
+   "ground_resolution_m": 14.0,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 488.5,
+    "mid_top": 951.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0225,
+    "base/NE": 0.0599,
+    "base/E": 0.0693,
+    "base/SE": 0.0624,
+    "base/S": 0.068,
+    "base/SW": 0.0358,
+    "base/W": 0.0061,
+    "base/NW": 0.0098,
+    "mid/N": 0.0666,
+    "mid/NE": 0.0895,
+    "mid/E": 0.0972,
+    "mid/SE": 0.0838,
+    "mid/S": 0.0864,
+    "mid/SW": 0.0592,
+    "mid/W": 0.0447,
+    "mid/NW": 0.0426,
+    "top/N": 0.0112,
+    "top/NE": 0.0102,
+    "top/E": 0.0177,
+    "top/SE": 0.0113,
+    "top/S": 0.0139,
+    "top/SW": 0.0098,
+    "top/W": 0.0107,
+    "top/NW": 0.0115
+   },
+   "classified_share": 0.6105
+  },
+  "nozawa-onsen": {
+   "png": "zones/nozawa-onsen.png",
+   "width": 405,
+   "height": 387,
+   "bytes": 30408,
+   "corners": [
+    [
+     138.434258,
+     36.943581
+    ],
+    [
+     138.50378,
+     36.943581
+    ],
+    [
+     138.50378,
+     36.890467
+    ],
+    [
+     138.434258,
+     36.890467
+    ]
+   ],
+   "ground_resolution_m": 15.3,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 835.0,
+    "mid_top": 1375.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0527,
+    "base/NE": 0.0276,
+    "base/E": 0.0123,
+    "base/SE": 0.0156,
+    "base/S": 0.0212,
+    "base/SW": 0.0445,
+    "base/W": 0.0604,
+    "base/NW": 0.0644,
+    "mid/N": 0.1036,
+    "mid/NE": 0.0766,
+    "mid/E": 0.0484,
+    "mid/SE": 0.0408,
+    "mid/S": 0.0455,
+    "mid/SW": 0.0829,
+    "mid/W": 0.0839,
+    "mid/NW": 0.1114,
+    "top/N": 0.0231,
+    "top/NE": 0.0136,
+    "top/E": 0.0114,
+    "top/SE": 0.0177,
+    "top/S": 0.0096,
+    "top/SW": 0.0089,
+    "top/W": 0.0087,
+    "top/NW": 0.0152
+   },
+   "classified_share": 0.91
+  },
+  "rusutsu": {
+   "png": "zones/rusutsu.png",
+   "width": 461,
+   "height": 562,
+   "bytes": 44234,
+   "corners": [
+    [
+     140.875626,
+     42.766549
+    ],
+    [
+     140.954762,
+     42.766549
+    ],
+    [
+     140.954762,
+     42.695684
+    ],
+    [
+     140.875626,
+     42.695684
+    ]
+   ],
+   "ground_resolution_m": 14.0,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 563.5,
+    "mid_top": 846.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0694,
+    "base/NE": 0.0691,
+    "base/E": 0.0585,
+    "base/SE": 0.0574,
+    "base/S": 0.046,
+    "base/SW": 0.0741,
+    "base/W": 0.0943,
+    "base/NW": 0.0883,
+    "mid/N": 0.0624,
+    "mid/NE": 0.0416,
+    "mid/E": 0.0502,
+    "mid/SE": 0.0472,
+    "mid/S": 0.0424,
+    "mid/SW": 0.0476,
+    "mid/W": 0.0469,
+    "mid/NW": 0.0714,
+    "top/N": 0.0028,
+    "top/NE": 0.0066,
+    "top/E": 0.0057,
+    "top/SE": 0.0038,
+    "top/S": 0.0027,
+    "top/SW": 0.0038,
+    "top/W": 0.0044,
+    "top/NW": 0.0033
+   },
+   "classified_share": 0.7021
+  },
+  "sainte-foy-tarentaise": {
+   "png": "zones/sainte-foy-tarentaise.png",
+   "width": 372,
+   "height": 391,
+   "bytes": 18612,
+   "corners": [
+    [
+     6.880188,
+     45.605632
+    ],
+    [
+     6.944046,
+     45.605632
+    ],
+    [
+     6.944046,
+     45.558655
+    ],
+    [
+     6.880188,
+     45.558655
+    ]
+   ],
+   "ground_resolution_m": 13.4,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1786.0,
+    "mid_top": 2342.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0351,
+    "base/NE": 0.0207,
+    "base/E": 0.0078,
+    "base/SE": 0.002,
+    "base/S": 0.0235,
+    "base/SW": 0.0575,
+    "base/W": 0.1278,
+    "base/NW": 0.0771,
+    "mid/N": 0.0659,
+    "mid/NE": 0.0307,
+    "mid/E": 0.0035,
+    "mid/SE": 0.005,
+    "mid/S": 0.0341,
+    "mid/SW": 0.0893,
+    "mid/W": 0.09,
+    "mid/NW": 0.0971,
+    "top/N": 0.0213,
+    "top/NE": 0.021,
+    "top/E": 0.0125,
+    "top/SE": 0.0177,
+    "top/S": 0.0398,
+    "top/SW": 0.0484,
+    "top/W": 0.0374,
+    "top/NW": 0.0347
+   },
+   "classified_share": 0.8697
+  },
+  "serre-chevalier": {
+   "png": "zones/serre-chevalier.png",
+   "width": 463,
+   "height": 462,
+   "bytes": 37915,
+   "corners": [
+    [
+     6.479874,
+     44.987263
+    ],
+    [
+     6.638832,
+     44.987263
+    ],
+    [
+     6.638832,
+     44.874971
+    ],
+    [
+     6.479874,
+     44.874971
+    ]
+   ],
+   "ground_resolution_m": 27.1,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1604.5,
+    "mid_top": 2377.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0123,
+    "base/NE": 0.047,
+    "base/E": 0.0182,
+    "base/SE": 0.0213,
+    "base/S": 0.0287,
+    "base/SW": 0.0562,
+    "base/W": 0.0107,
+    "base/NW": 0.0053,
+    "mid/N": 0.0535,
+    "mid/NE": 0.1033,
+    "mid/E": 0.0809,
+    "mid/SE": 0.0631,
+    "mid/S": 0.084,
+    "mid/SW": 0.1294,
+    "mid/W": 0.0587,
+    "mid/NW": 0.0301,
+    "top/N": 0.0257,
+    "top/NE": 0.0243,
+    "top/E": 0.0309,
+    "top/SE": 0.0259,
+    "top/S": 0.0241,
+    "top/SW": 0.0287,
+    "top/W": 0.021,
+    "top/NW": 0.0167
+   },
+   "classified_share": 0.9644
+  },
+  "shiga-kogen": {
+   "png": "zones/shiga-kogen.png",
+   "width": 207,
+   "height": 469,
+   "bytes": 24636,
+   "corners": [
+    [
+     138.473396,
+     36.788254
+    ],
+    [
+     138.544464,
+     36.788254
+    ],
+    [
+     138.544464,
+     36.659193
+    ],
+    [
+     138.473396,
+     36.659193
+    ]
+   ],
+   "ground_resolution_m": 30.6,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1572.0,
+    "mid_top": 2059.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0303,
+    "base/NE": 0.0327,
+    "base/E": 0.0262,
+    "base/SE": 0.0238,
+    "base/S": 0.0221,
+    "base/SW": 0.0431,
+    "base/W": 0.061,
+    "base/NW": 0.0397,
+    "mid/N": 0.101,
+    "mid/NE": 0.0814,
+    "mid/E": 0.0698,
+    "mid/SE": 0.0662,
+    "mid/S": 0.0606,
+    "mid/SW": 0.0888,
+    "mid/W": 0.1019,
+    "mid/NW": 0.1169,
+    "top/N": 0.005,
+    "top/NE": 0.0072,
+    "top/E": 0.0049,
+    "top/SE": 0.0052,
+    "top/S": 0.0029,
+    "top/SW": 0.0035,
+    "top/W": 0.0029,
+    "top/NW": 0.0029
+   },
+   "classified_share": 0.9726
+  },
+  "snowbird": {
+   "png": "zones/snowbird.png",
+   "width": 467,
+   "height": 418,
+   "bytes": 32134,
+   "corners": [
+    [
+     -111.68993,
+     40.595185
+    ],
+    [
+     -111.609764,
+     40.595185
+    ],
+    [
+     -111.609764,
+     40.540678
+    ],
+    [
+     -111.68993,
+     40.540678
+    ]
+   ],
+   "ground_resolution_m": 14.5,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 2604.0,
+    "mid_top": 3095.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0225,
+    "base/NE": 0.0041,
+    "base/E": 0.0003,
+    "base/SE": 0.0106,
+    "base/S": 0.0319,
+    "base/SW": 0.006,
+    "base/W": 0.0118,
+    "base/NW": 0.0282,
+    "mid/N": 0.0998,
+    "mid/NE": 0.1019,
+    "mid/E": 0.053,
+    "mid/SE": 0.069,
+    "mid/S": 0.0827,
+    "mid/SW": 0.0691,
+    "mid/W": 0.0884,
+    "mid/NW": 0.0812,
+    "top/N": 0.0367,
+    "top/NE": 0.0312,
+    "top/E": 0.0235,
+    "top/SE": 0.0333,
+    "top/S": 0.0318,
+    "top/SW": 0.0223,
+    "top/W": 0.0355,
+    "top/NW": 0.0252
+   },
+   "classified_share": 0.9474
+  },
+  "tignes": {
+   "png": "zones/tignes.png",
+   "width": 675,
+   "height": 476,
+   "bytes": 60724,
+   "corners": [
+    [
+     6.850147,
+     45.514527
+    ],
+    [
+     7.08189,
+     45.514527
+    ],
+    [
+     7.08189,
+     45.399896
+    ],
+    [
+     6.850147,
+     45.399896
+    ]
+   ],
+   "ground_resolution_m": 26.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 2034.5,
+    "mid_top": 2983.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0092,
+    "base/NE": 0.0137,
+    "base/E": 0.0118,
+    "base/SE": 0.0028,
+    "base/S": 0.0056,
+    "base/SW": 0.015,
+    "base/W": 0.0105,
+    "base/NW": 0.0051,
+    "mid/N": 0.106,
+    "mid/NE": 0.0897,
+    "mid/E": 0.0937,
+    "mid/SE": 0.0875,
+    "mid/S": 0.0942,
+    "mid/SW": 0.0806,
+    "mid/W": 0.1038,
+    "mid/NW": 0.1219,
+    "top/N": 0.023,
+    "top/NE": 0.0173,
+    "top/E": 0.016,
+    "top/SE": 0.0141,
+    "top/S": 0.0197,
+    "top/SW": 0.0158,
+    "top/W": 0.0215,
+    "top/NW": 0.0213
+   },
+   "classified_share": 0.9655
+  },
+  "tomamu": {
+   "png": "zones/tomamu.png",
+   "width": 372,
+   "height": 268,
+   "bytes": 13356,
+   "corners": [
+    [
+     142.586403,
+     43.086943
+    ],
+    [
+     142.650261,
+     43.086943
+    ],
+    [
+     142.650261,
+     43.053336
+    ],
+    [
+     142.586403,
+     43.053336
+    ]
+   ],
+   "ground_resolution_m": 14.0,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 733.5,
+    "mid_top": 1027.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0578,
+    "base/NE": 0.0544,
+    "base/E": 0.0625,
+    "base/SE": 0.0858,
+    "base/S": 0.1096,
+    "base/SW": 0.0815,
+    "base/W": 0.0368,
+    "base/NW": 0.0327,
+    "mid/N": 0.0445,
+    "mid/NE": 0.0822,
+    "mid/E": 0.0476,
+    "mid/SE": 0.07,
+    "mid/S": 0.0565,
+    "mid/SW": 0.0523,
+    "mid/W": 0.0384,
+    "mid/NW": 0.0188,
+    "top/N": 0.0051,
+    "top/NE": 0.0127,
+    "top/E": 0.0062,
+    "top/SE": 0.0113,
+    "top/S": 0.0095,
+    "top/SW": 0.0027,
+    "top/W": 0.0144,
+    "top/NW": 0.0069
+   },
+   "classified_share": 0.7944
+  },
+  "val-disere": {
+   "png": "zones/val-disere.png",
+   "width": 675,
+   "height": 476,
+   "bytes": 60724,
+   "corners": [
+    [
+     6.850147,
+     45.514527
+    ],
+    [
+     7.08189,
+     45.514527
+    ],
+    [
+     7.08189,
+     45.399896
+    ],
+    [
+     6.850147,
+     45.399896
+    ]
+   ],
+   "ground_resolution_m": 26.8,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 2034.5,
+    "mid_top": 2983.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0092,
+    "base/NE": 0.0137,
+    "base/E": 0.0118,
+    "base/SE": 0.0028,
+    "base/S": 0.0056,
+    "base/SW": 0.015,
+    "base/W": 0.0105,
+    "base/NW": 0.0051,
+    "mid/N": 0.106,
+    "mid/NE": 0.0897,
+    "mid/E": 0.0937,
+    "mid/SE": 0.0875,
+    "mid/S": 0.0942,
+    "mid/SW": 0.0806,
+    "mid/W": 0.1038,
+    "mid/NW": 0.1219,
+    "top/N": 0.023,
+    "top/NE": 0.0173,
+    "top/E": 0.016,
+    "top/SE": 0.0141,
+    "top/S": 0.0197,
+    "top/SW": 0.0158,
+    "top/W": 0.0215,
+    "top/NW": 0.0213
+   },
+   "classified_share": 0.9655
+  },
+  "val-thorens": {
+   "png": "zones/val-thorens.png",
+   "width": 541,
+   "height": 751,
+   "bytes": 70454,
+   "corners": [
+    [
+     6.528969,
+     45.336219
+    ],
+    [
+     6.621838,
+     45.336219
+    ],
+    [
+     6.621838,
+     45.245525
+    ],
+    [
+     6.528969,
+     45.245525
+    ]
+   ],
+   "ground_resolution_m": 13.4,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 2090.5,
+    "mid_top": 2818.0
+   },
+   "share_by_cell": {
+    "base/N": 0.0121,
+    "base/NE": 0.0147,
+    "base/E": 0.0132,
+    "base/SE": 0.0026,
+    "base/S": 0.0015,
+    "base/SW": 0.0172,
+    "base/W": 0.0435,
+    "base/NW": 0.0105,
+    "mid/N": 0.0909,
+    "mid/NE": 0.0637,
+    "mid/E": 0.0471,
+    "mid/SE": 0.0289,
+    "mid/S": 0.0453,
+    "mid/SW": 0.0923,
+    "mid/W": 0.1428,
+    "mid/NW": 0.1042,
+    "top/N": 0.0401,
+    "top/NE": 0.0278,
+    "top/E": 0.0214,
+    "top/SE": 0.0197,
+    "top/S": 0.0326,
+    "top/SW": 0.0392,
+    "top/W": 0.0434,
+    "top/NW": 0.0454
+   },
+   "classified_share": 0.9421
+  },
+  "zao-onsen": {
+   "png": "zones/zao-onsen.png",
+   "width": 405,
+   "height": 356,
+   "bytes": 31267,
+   "corners": [
+    [
+     140.371456,
+     38.185307
+    ],
+    [
+     140.440979,
+     38.185307
+    ],
+    [
+     140.440979,
+     38.137257
+    ],
+    [
+     140.371456,
+     38.137257
+    ]
+   ],
+   "ground_resolution_m": 15.0,
+   "dem_source": "mapterhorn z12",
+   "band_thresholds_m": {
+    "base_mid": 1010.5,
+    "mid_top": 1447.5
+   },
+   "share_by_cell": {
+    "base/N": 0.0493,
+    "base/NE": 0.0141,
+    "base/E": 0.0116,
+    "base/SE": 0.0302,
+    "base/S": 0.0557,
+    "base/SW": 0.055,
+    "base/W": 0.0733,
+    "base/NW": 0.081,
+    "mid/N": 0.0737,
+    "mid/NE": 0.0444,
+    "mid/E": 0.033,
+    "mid/SE": 0.0338,
+    "mid/S": 0.0491,
+    "mid/SW": 0.0617,
+    "mid/W": 0.0913,
+    "mid/NW": 0.1152,
+    "top/N": 0.0204,
+    "top/NE": 0.009,
+    "top/E": 0.0047,
+    "top/SE": 0.0057,
+    "top/S": 0.0108,
+    "top/SW": 0.0204,
+    "top/W": 0.0291,
+    "top/NW": 0.0275
+   },
+   "classified_share": 0.9018
+  }
+ }
+}

@@ -174,6 +174,20 @@ top-right, bottom-right, bottom-left) lines up exactly. `index.json` holds, per 
 loads the PNG only when the visitor switches the layer on, and always prints the resolution
 caveat: it is terrain information, not an avalanche forecast.
 
+### Zone raster — `web/public/terrain/zones/{id}.png` + `index.json` (committed)
+
+An 8-bit RGBA PNG per resort (not a palette: a client reads the raw channel values from a
+canvas with nearest-neighbour sampling) that assigns every classified pixel to one of the 24
+cells: `R` = `1 + band*8 + aspect` (band 0/1/2 = base/mid/top, aspect 0..7 = N, NE, E, SE, S,
+SW, W, NW, the direction the slope faces), `G = B = 0`, `A = 255`; unclassified pixels are
+`(0, 0, 0, 0)`. A pixel is classified when its slope is at least 8 degrees and its elevation is
+within 250 m below `base_m` and 250 m above `top_m`; bands split at the midpoints of the band
+elevations. Same Web-Mercator grid as the slope overlay, at most 768 px on the long side. The
+DEM is smoothed (3 x 3 mean) and the codes get one 3 x 3 majority pass. `index.json` holds per
+resort `png`, `width`, `height`, `corners`, `ground_resolution_m`, `band_thresholds_m`,
+`share_by_cell` and `classified_share`, plus top-level `encoding`, `min_slope_deg` and
+`attribution`. Built by `python -m powder_atlas.terrain.zones`.
+
 - `days` (and the matching `outlook`) may hold fewer than 10 entries: a day
   whose 09:00 local snapshot the weather data do not reach is left out, never
   mislabelled. Daily fields that need a full local day are `null` when fewer
