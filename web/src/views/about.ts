@@ -22,7 +22,7 @@ export function createAboutView(): View {
       h('ul', null, COMPONENT_KEYS.map((k) => h('li', null, h('strong', null, COMPONENT_INFO[k].label), `: ${COMPONENT_INFO[k].help}`))),
       h('p', null, 'The colour scale has five steps. The number is always shown, so colour is never the only signal.'),
       h('ul', null, SCORE_STEPS.map((st) => h('li', null, `${stepRange(st)}: ${st.label}`))),
-      h('p', null, 'Every score comes with a short plain-English reason, most limiting factor first. The formulas and the numbers that are rules of thumb are written in the project documentation.'),
+      h('p', null, 'Every score comes with a short plain-English reason, most limiting factor first. The formulas and the numbers that are rules of thumb are drawn from data on the page ', h('a', { href: '#/model' }, 'How it works'), '.'),
     ),
     h('section', { 'aria-labelledby': 'about-days' },
       h('h2', { id: 'about-days' }, 'Days, dates and confidence'),

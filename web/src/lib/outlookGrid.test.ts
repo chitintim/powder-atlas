@@ -50,19 +50,19 @@ describe('outlook grid model', () => {
 
 describe('outlook summary sentence', () => {
   it('names the best day and counts resorts at 60 or more', () => {
-    expect(summarise(rowsOf())).toBe('Best day ahead: Asahidake on Sun 6 Dec local date (score 95). 3 resorts reach 60 or more in the next 6 days.');
+    expect(summarise(rowsOf())).toBe('Best day ahead: Asahidake on Sun 6 Dec local date (score 95). 3 resorts reach 60 or more from today through the next 6 days.');
   });
   it('says one resort in the singular', () => {
     const rows = rowsOf().filter((r) => r.resort.id !== 'kiroro' && r.resort.id !== 'chamonix');
-    expect(summarise(rows)).toContain('1 resort reaches 60 or more in the next 6 days.');
+    expect(summarise(rows)).toContain('1 resort reaches 60 or more from today through the next 6 days.');
   });
   it('says so when the best is between 40 and 59', () => {
     const r = buildRow(makeResort('a', 'Alpha', 'x', '2026-11-30', [{ score: 10 }, { score: 10 }, { score: 10 }, { score: 10 }, { score: 52 }]));
-    expect(summarise([r])).toBe('Best day ahead: Alpha on Tue 1 Dec local date (score 52). No resort reaches 60 in the next 6 days.');
+    expect(summarise([r])).toBe('Best day ahead: Alpha on Tue 1 Dec local date (score 52). No resort reaches 60 from today through the next 6 days.');
   });
   it('says plainly when nothing reaches 40', () => {
     const r = buildRow(makeResort('a', 'Alpha', 'x', '2026-11-30', [{ score: 10 }, { score: 10 }, { score: 10 }, { score: 39 }]));
-    expect(summarise([r])).toBe('No resort reaches 40 in the next 6 days in this model.');
+    expect(summarise([r])).toBe('No resort reaches 40 from today through the next 6 days in this model.');
   });
   it('handles no rows', () => {
     expect(summarise([])).toBe('No forecast days to summarise.');

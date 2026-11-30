@@ -1,5 +1,5 @@
 /**
- * Hash router: #/ , #/resort/{id} , #/about , #/trip , #/outlook , with an optional ?day=+1&region=... query.
+ * Hash router: #/ , #/resort/{id} , #/about , #/trip , #/outlook , #/model , with an optional ?day=+1&region=... query.
  * `day` is an offset from each resort's own local today (-3 to +6); old ?day=YYYY-MM-DD links read as none (today).
  */
 import { formatOffset, parseOffset } from './days';
@@ -13,6 +13,7 @@ export type Route =
   | { name: 'resort'; id: string; day: number | null }
   | { name: 'about' }
   | { name: 'trip' }
+  | { name: 'model' }
   | { name: 'anchor'; id: string }
   | { name: 'notfound'; path: string };
 
@@ -28,6 +29,7 @@ export function parseHash(hash: string): Route {
   if (path === '/' || path === '') return { name: 'home', region: params.get('region') || null, day };
   if (path === '/about') return { name: 'about' };
   if (path === '/trip') return { name: 'trip' };
+  if (path === '/model') return { name: 'model' };
   if (path === '/outlook') {
     const sort = params.get('sort');
     const past = params.get('past');
@@ -61,6 +63,8 @@ export function buildHash(route: Route): string {
       return '#/about';
     case 'trip':
       return '#/trip';
+    case 'model':
+      return '#/model';
     case 'anchor':
     case 'notfound':
       return '#/';

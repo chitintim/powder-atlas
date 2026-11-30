@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { displayPct } from '../lib/ensemble';
+import { validateModel } from './modelFile';
 import { checkDayRun, validateAvalancheFile, validateIndex, validateProbabilityFile, validateProbabilityIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex, validateZoneIndex } from './validate';
 
 const files = import.meta.glob('../../public/data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
@@ -108,5 +109,16 @@ describe('terrain files in public/terrain', () => {
       const idx = validateZoneIndex(raw);
       expect(Object.keys(idx.resorts).sort()).toEqual(Object.keys(raw.resorts ?? raw).sort());
     });
+  });
+});
+
+describe.skipIf(named.get('model.json') === undefined)('model.json in public/data', () => {
+  it('validates and describes six parts', () => {
+    let m!: ReturnType<typeof validateModel>;
+    check('model.json', () => {
+      m = validateModel(named.get('model.json'));
+    });
+    expect(m.components).toHaveLength(6);
+    expect(m.densityRules.every((r) => r.lines.length > 0)).toBe(true);
   });
 });

@@ -161,7 +161,7 @@ describe('outlook routing', () => {
     const app = createApp(root, fixtureStore(), null, { now: () => NOW });
     app.render();
     await flush();
-    expect([...root.querySelectorAll('.site-nav a')].map((a) => a.textContent)).toEqual(['Resorts', 'Outlook', 'Trip planner (beta)', 'About']);
+    expect([...root.querySelectorAll('.site-nav a')].map((a) => a.textContent)).toEqual(['Resorts', 'Outlook', 'Trip planner (beta)', 'How it works', 'About']);
     expect(root.querySelector('.site-nav a[aria-current="page"]')?.textContent).toBe('Outlook');
     expect(rowNames(root)).toEqual(['Asahidake', 'Kiroro', 'Chamonix', 'Shorty']);
     expect((root.querySelector('#og-sort') as HTMLSelectElement).value).toBe('snow');

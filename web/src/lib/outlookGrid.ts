@@ -76,7 +76,7 @@ export function buildGrid(resorts: readonly IndexResort[], regions: readonly str
   return groups;
 }
 
-const AHEAD = `in the next ${MAX_OFFSET} days`;
+const AHEAD = `from today through the next ${MAX_OFFSET} days`;
 
 /** One line for the whole table, from the data. Best day over all rows, then how many reach 60. */
 export function summarise(rows: readonly GridRow[]): string {

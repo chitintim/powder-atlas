@@ -84,6 +84,10 @@ def rule_ensemble_density(
     and `high` (max) are taken over the members that are not NaN, so a missing wind drops
     Crocus, a missing profile drops Kuchera. Result is NaN where no member is available.
     Returns a dict of arrays with the broadcast shape of the inputs.
+
+    Note: the snow model (`snow/bandmet.py`) uses the MEAN of the members it gets from
+    this function, not the `median` returned here, so that wind (through Crocus) and the
+    profile (through Kuchera) both move the estimate. The median is kept for comparison.
     """
     t = _f(temp_c)
     w = _f(wind_ms)

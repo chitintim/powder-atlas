@@ -43,3 +43,11 @@ describe('router', () => {
     }
   });
 });
+
+describe('model route', () => {
+  it('parses and builds #/model', async () => {
+    const { parseHash, buildHash } = await import('./router');
+    expect(parseHash('#/model')).toEqual({ name: 'model' });
+    expect(buildHash({ name: 'model' })).toBe('#/model');
+  });
+});

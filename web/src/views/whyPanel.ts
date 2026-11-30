@@ -68,5 +68,6 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
         );
       }),
     ),
+    h('p', { class: 'small' }, h('a', { href: '#/model' }, 'How is this score built?')),
   );
 }

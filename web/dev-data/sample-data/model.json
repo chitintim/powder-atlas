@@ -1,0 +1,446 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-11-30T06:00:00Z",
+ "score": {
+  "formula": "score = round(100 × depth × density × wind × surface × layering × underneath)",
+  "components": [
+   {
+    "key": "depth",
+    "label": "Depth",
+    "one_line": "More fresh snow gives deeper, softer turns, with diminishing returns.",
+    "input": {
+     "name": "skiable powder depth",
+     "unit": "cm"
+    },
+    "curve": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      0.2
+     ],
+     [
+      15,
+      0.6
+     ],
+     [
+      30,
+      0.9
+     ],
+     [
+      50,
+      1
+     ]
+    ],
+    "anchors": [
+     [
+      5,
+      0.2
+     ],
+     [
+      15,
+      0.6
+     ],
+     [
+      30,
+      0.9
+     ]
+    ],
+    "basis": "HEURISTIC",
+    "source": null,
+    "kind": "curve",
+    "cases": null
+   },
+   {
+    "key": "density",
+    "label": "Density",
+    "one_line": "Light, dry snow scores higher than heavy, wet snow.",
+    "input": {
+     "name": "new-snow density",
+     "unit": "kg/m³"
+    },
+    "curve": [
+     [
+      40,
+      1
+     ],
+     [
+      80,
+      1
+     ],
+     [
+      150,
+      0.7
+     ],
+     [
+      250,
+      0.3
+     ],
+     [
+      400,
+      0.1
+     ]
+    ],
+    "anchors": [
+     [
+      80,
+      1
+     ],
+     [
+      150,
+      0.7
+     ],
+     [
+      250,
+      0.3
+     ]
+    ],
+    "basis": "literature",
+    "source": "Example et al. 2000",
+    "kind": "curve",
+    "cases": null
+   },
+   {
+    "key": "wind",
+    "label": "Wind",
+    "one_line": "Strong wind packs and scours the surface.",
+    "input": {
+     "name": "wind speed",
+     "unit": "km/h"
+    },
+    "curve": [
+     [
+      0,
+      1
+     ],
+     [
+      20,
+      0.9
+     ],
+     [
+      40,
+      0.5
+     ],
+     [
+      70,
+      0.15
+     ]
+    ],
+    "anchors": [
+     [
+      20,
+      0.9
+     ],
+     [
+      40,
+      0.5
+     ]
+    ],
+    "basis": "HEURISTIC",
+    "source": null,
+    "kind": "curve",
+    "cases": null
+   },
+   {
+    "key": "surface",
+    "label": "Surface",
+    "one_line": "Rain or melting at the surface spoils the top layer.",
+    "input": null,
+    "cases": [
+     {
+      "when": "No rain, below freezing",
+      "value": 1
+     },
+     {
+      "when": "Light rain on snow",
+      "value": 0.575
+     },
+     {
+      "when": "Rain crust",
+      "value": 0.1
+     }
+    ],
+    "basis": "HEURISTIC",
+    "source": null,
+    "kind": "cases",
+    "curve": null,
+    "anchors": null
+   },
+   {
+    "key": "layering",
+    "label": "Layering",
+    "one_line": "A hard layer inside the new snow lowers the score.",
+    "input": null,
+    "cases": [
+     {
+      "when": "One continuous storm",
+      "value": 1
+     },
+     {
+      "when": "Warm spell in the middle",
+      "value": 0.6
+     }
+    ],
+    "basis": "HEURISTIC",
+    "source": null,
+    "kind": "cases",
+    "curve": null,
+    "anchors": null
+   },
+   {
+    "key": "underneath",
+    "label": "Underneath",
+    "one_line": "A firm, smooth base under the new snow helps.",
+    "input": {
+     "name": "days since last thaw",
+     "unit": "days"
+    },
+    "curve": [
+     [
+      0,
+      0.4
+     ],
+     [
+      3,
+      0.7
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "anchors": [
+     [
+      0,
+      0.4
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "basis": "literature",
+    "source": "Example guide 2015",
+    "kind": "curve",
+    "cases": null
+   }
+  ],
+  "example": {
+   "description": "Deep cold powder: about 30 cm of light snow, calm and dry.",
+   "components": {
+    "depth": 0.9,
+    "density": 1.0,
+    "wind": 1.0,
+    "surface": 1.0,
+    "layering": 1.0,
+    "underneath": 0.7
+   },
+   "score": 63
+  }
+ },
+ "density_rules": [
+  {
+   "key": "kuchera",
+   "formula_text": "density = 1000 / ratio, where the snow-to-water ratio depends on temperature",
+   "inputs": [
+    "air temperature"
+   ],
+   "source": "Example 2008",
+   "label": "Kuchera",
+   "x_axis": {
+    "name": "air temperature",
+    "unit": "°C"
+   },
+   "y_axis": {
+    "name": "new-snow density",
+    "unit": "kg/m3"
+   },
+   "curves": [
+    {
+     "label": "Kuchera",
+     "wind_ms": null,
+     "curve": [
+      [
+       -20,
+       50
+      ],
+      [
+       -10,
+       80
+      ],
+      [
+       -5,
+       110
+      ],
+      [
+       0,
+       160
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "hedstrom_pomeroy",
+   "formula_text": "density = 67.9 + 51.3 × exp(T / 2.6)",
+   "inputs": [
+    "air temperature"
+   ],
+   "source": "Example 1998",
+   "label": "Hedstrom Pomeroy",
+   "x_axis": {
+    "name": "air temperature",
+    "unit": "°C"
+   },
+   "y_axis": {
+    "name": "new-snow density",
+    "unit": "kg/m3"
+   },
+   "curves": [
+    {
+     "label": "Calm",
+     "wind_ms": null,
+     "curve": [
+      [
+       -20,
+       70
+      ],
+      [
+       -10,
+       80
+      ],
+      [
+       -5,
+       95
+      ],
+      [
+       0,
+       119
+      ]
+     ]
+    },
+    {
+     "label": "Windy",
+     "wind_ms": null,
+     "curve": [
+      [
+       -20,
+       100
+      ],
+      [
+       -10,
+       115
+      ],
+      [
+       -5,
+       130
+      ],
+      [
+       0,
+       150
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "crocus",
+   "formula_text": "density = 109 + 6 × T + 26 × sqrt(wind)",
+   "inputs": [
+    "air temperature",
+    "wind speed"
+   ],
+   "source": "Example 2012",
+   "label": "Crocus",
+   "x_axis": {
+    "name": "air temperature",
+    "unit": "°C"
+   },
+   "y_axis": {
+    "name": "new-snow density",
+    "unit": "kg/m3"
+   },
+   "curves": [
+    {
+     "label": "Crocus",
+     "wind_ms": null,
+     "curve": [
+      [
+       -20,
+       60
+      ],
+      [
+       -10,
+       85
+      ],
+      [
+       0,
+       125
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "combination": "The three rules are averaged, and the result is clipped to 30 to 400 kg/m³.",
+ "known_weakness": "On measured data this blend did worse than a constant density.",
+ "parameters": [
+  {
+   "name": "depth_half",
+   "value": 15,
+   "unit": "cm",
+   "basis": "HEURISTIC",
+   "source": null,
+   "what_it_does": "Depth at which the depth part reaches 0.6."
+  },
+  {
+   "name": "wind_cut",
+   "value": 40,
+   "unit": "km/h",
+   "basis": "HEURISTIC",
+   "source": null,
+   "what_it_does": "Wind speed at which the wind part falls to 0.5."
+  },
+  {
+   "name": "min_density",
+   "value": 30,
+   "unit": "kg/m³",
+   "basis": "definition",
+   "source": null,
+   "what_it_does": "Lowest density the blend can return."
+  },
+  {
+   "name": "ratio_slope",
+   "value": 0.8,
+   "unit": "",
+   "basis": "literature",
+   "source": "Example 2008",
+   "what_it_does": "Slope of the temperature term."
+  }
+ ],
+ "classes": [
+  {
+   "key": "cold_powder",
+   "label": "Cold powder",
+   "meaning": "Light new snow, below freezing."
+  },
+  {
+   "key": "wet_snow",
+   "label": "Wet snow",
+   "meaning": "New snow near or above freezing."
+  }
+ ],
+ "flags": [
+  {
+   "key": "wind_affected",
+   "label": "Wind affected",
+   "meaning": "Wind is likely to have moved the new snow."
+  }
+ ],
+ "limits": [
+  "The model uses weather-model data, not observations.",
+  "It does not know about grooming or skier traffic."
+ ]
+}
