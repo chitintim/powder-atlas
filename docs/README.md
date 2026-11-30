@@ -8,7 +8,7 @@ picture. New here? Read the root [README](../README.md), then
 
 - [STATUS.md](STATUS.md): the handover. What works, what was verified, what was decided.
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with the reason for each item.
-- [FIRST_TASKS.md](FIRST_TASKS.md): thirteen starter tasks, from an afternoon to a couple of weekends.
+- [FIRST_TASKS.md](FIRST_TASKS.md): fifteen starter tasks, from an afternoon to a couple of weekends.
 - [ARCHITECTURE.md](ARCHITECTURE.md): data flow, packages, files, time zones, caches.
 - [../DATA_LICENSES.md](../DATA_LICENSES.md): every data source, its licence, the credit we show, and what is unconfirmed.
 - [../CONTRIBUTING.md](../CONTRIBUTING.md): set-up, the checks CI runs, branch and test rules.
@@ -28,7 +28,7 @@ Decisions and designs. Where a design and the code disagree, the code is the fac
 - [08_powder_day_probability.md](design/08_powder_day_probability.md): the ensemble "chance of fresh snow": method, limits, how to check it later.
 - [09_regional_context.md](design/09_regional_context.md): the weather-context sentences per day: what is shown and what never is.
 - [10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive: what each run stores, lead times, parameter hash, how skill is checked later.
-- `design/11_lift_day_notes.md`: the lift-day notes and their rules of thumb.
+- [11_lift_day_notes.md](design/11_lift_day_notes.md): the lift-day notes and their rules of thumb.
 - [review_2026-11-30.md](design/review_2026-11-30.md): a review of the designs, 40 findings and how each was resolved.
 
 ## research/
@@ -50,10 +50,10 @@ Sourced notes (dated 2026-11-30). Every claim is marked verified or unverified.
 Backtests and checks against observations. Failures are reported alongside successes.
 
 - [01_density_dataset.md](evaluation/01_density_dataset.md): the data card for the new-snow density training set (Swiss and US labels).
-- [02_first_observation_check.md](evaluation/02_first_observation_check.md): the model's past 10 days against SNOTEL, BRA and AMeDAS. A sanity check, not a validation.
+- [02_first_observation_check.md](evaluation/02_first_observation_check.md): the model's past 10 days against SNOTEL, BRA and AMeDAS, with an addendum after the lapse and freezing-level fixes. A sanity check, not a validation.
 - [03_density_model.md](evaluation/03_density_model.md): do statistical models beat the density rules? No model passed the acceptance rule; the rule blend is worse than a constant 10:1 on the Swiss data.
-- `evaluation/04_model_handover.md`: the temperature step where the forecast switches weather model, measured, with two corrections tried and not adopted.
-- `evaluation/05_band_temperature_below_cell.md`: why one resort seemed to lose snow after the lapse fix, and the experiment to run next.
+- [04_model_handover.md](evaluation/04_model_handover.md): the temperature step where the forecast switches weather model, measured, with two corrections tried and not adopted.
+- [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md): why one resort seemed to lose snow after the lapse fix, and the experiment to run next.
 - `figures/`: the plots used by the notes above.
 
 Anything unverified is marked as such. Keep files short and plain.

@@ -1,8 +1,8 @@
 # First tasks
 
-Thirteen starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
+Fifteen starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
@@ -123,8 +123,8 @@ not change the contract in this task; list the extra fields you would want.
 **Why.** The observation check found the model colder than SNOTEL by 2 to 6 K at four Utah sites, and a plain 6.5 K/km lapse
 from the cell beat our band interpolation. Temperature drives the rain-snow split, the density and the crust logic.
 
-**Read first.** [02_first_observation_check.md](evaluation/02_first_observation_check.md) §3 and §6,
-`src/powder_atlas/evaluation/first_check.py`, `modelside.py`, `stats.py`, `snow/bandmet.py`.
+**Read first.** [02_first_observation_check.md](evaluation/02_first_observation_check.md) §3 and §6 and its addendum (the re-run after the lapse and freezing-level fixes: bias fell at three of four Utah sites, Mill-D North is still about -3 K),
+[05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md), `src/powder_atlas/evaluation/first_check.py`, `modelside.py`, `stats.py`, `snow/bandmet.py`.
 
 **Do.** Reproduce the Utah table: `uv run --group ml python -m powder_atlas.evaluation.first_check` (caches only). Decompose the bias
 into "raw 2 m from the cell", "lapse to station height" and "our band code". Add more SNOTEL sites and months if the
@@ -195,14 +195,14 @@ SNOTEL for Utah as checks. Output a table of sectors per resort with intervals.
 
 ## 9. Extend the observation check to a snowy week (a weekend, after storms)
 
-**Why.** The first check found almost nothing to compare: one storm per region, mostly zero against zero.
+**Why.** The first check found almost nothing to compare: one storm per region, mostly zero against zero. The re-run after the fixes (addendum) had the same few events, so the lapse and freezing-level rules were chosen and checked on the same 9 days and are still unvalidated.
 
 **Read first.** The whole of [02_first_observation_check.md](evaluation/02_first_observation_check.md), including §7 and §8.
 
 **Do.** After a real snow cycle (more than 5 snow days per region), rerun `first_check` with `--fetch` (it has a budget of 60 requests; read the
 code first). Save AMeDAS maps while they exist (about 9 days). Report ratios with ranges, and the rain-snow split near 0 C.
 
-**Done when.** `docs/evaluation/NN_observation_check_<month>.md`, same format, with failures. Compare with the first note.
+**Done when.** `docs/evaluation/NN_observation_check_<month>.md`, same format, with failures. Compare with the first note and its addendum, and say whether the freezing level error (164 m mean) and the below-cell lapse hold on the new period.
 
 **Pitfalls.** Open-Meteo is never called by this code, and should not be. Use cached forecasts.
 
@@ -272,3 +272,31 @@ tyres or chains). Check the three link formats in a real browser.
 confirm as unverified.
 
 **Pitfalls.** Do not copy fares or timetables into the repo. Time zones: Geneva is one hour ahead of London all year, and both change clocks on the same weekend.
+
+---
+
+## 14. Band temperature below the grid cell: run the evaluation-05 experiment on a snowy fortnight (a weekend, after storms)
+
+**Why.** For bands far below the weather model's cell, the band temperature comes from the cell's 2 m value plus 6.5 K/km. It helped at Les Deux Alpes and three Utah sites, but La Grave got worse and the rule was picked on 9 days. A hypothesis (use the free-air profile in precipitation hours) was tried on paper, gave no net gain, and was not applied. It needs a different period.
+
+**Read first.** [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md) (all, §7 especially), the addendum of [02_first_observation_check.md](evaluation/02_first_observation_check.md), `snow/bandmet.py`, `src/powder_atlas/evaluation/band_temp_study.py`.
+
+**Do.** After at least 5 snow days per region, run `uv run --group ml python -m powder_atlas.evaluation.band_temp_study` (offline, cached) to reproduce the note, then extend it as in §7: three rules (fixed 6.5 K/km, free-air in precipitation hours, moist-adiabatic) at station or bulletin height, on at least 8 SNOTEL sites plus Météo-France station data near a few resorts. Score France at 1800 m, not the nearest band.
+
+**Done when.** A note with temperature bias and MAE in precipitation hours per rule and site, new-snow ratios per resort, and a clear adopt or keep line. Adopt only if the free-air rule has lower MAE at 6 of 8 sites, snow ratios move nearer 1 with no resort worse by 0.15, and Utah is no worse. A change to the model goes in a separate pull request.
+
+**Pitfalls.** The free-air numbers below the cell are the model's own extrapolation, not observations. The bulletin is a massif figure at about 1800 m, not a point. One storm can dominate. The production code discards pressure levels near the ground by design; using them is a design change.
+
+---
+
+## 15. Lift-day notes: check the gust thresholds against a resort's lift closures (an afternoon, by hand, no scraping)
+
+**Why.** The lift-day notes say a wind "hold" at 70 km/h and "slow or stop" from 50 km/h. These are rules of thumb and have never been compared with real closures.
+
+**Read first.** [11_lift_day_notes.md](design/11_lift_day_notes.md), `LiftNoteRules` in the code it names, one resort page on a windy day.
+
+**Do.** For one or two resorts and a few windy days, read the resort's own published lift status or closure notices by eye (no scraping, no keys). Write down the gust the app showed for the top band that day and which lifts were closed. Note where the app was silent but lifts shut, and where it warned and lifts ran.
+
+**Done when.** A short note in `docs/evaluation/` with a table (resort, date, gust shown, lifts closed) and which thresholds you would change. Mark anything you could not confirm as unverified.
+
+**Pitfalls.** The gust is for the model cell, not the lift tower. Closures also depend on the operator, the lift type, and snow or avalanche work. Do not copy notices into the repo.

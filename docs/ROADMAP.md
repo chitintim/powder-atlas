@@ -9,7 +9,7 @@ a fit for, only where that is obvious. Starter versions of several items are in
 [FIRST_TASKS.md](FIRST_TASKS.md).
 
 The honest picture: the pipeline and the site work, locally. The scores are a physics-based first version that has been
-checked once, on a quiet stretch, with almost no snow to check. The first real test of a part of the model, the density
+checked once (and re-run after fixes), on a quiet stretch, with almost no snow to check. The first real test of a part of the model, the density
 rule, failed: a constant 10:1 beats it on the Swiss measured data. Most of the work below is about finding out how
 good the numbers are, and making them better where they are not.
 
@@ -29,6 +29,14 @@ good the numbers are, and making them better where they are not.
 - Outlook grid page (`#/outlook`): all resorts by day on one table, sortable, filter by region.
 - Model card (`model.json`) and the "How it works" page (`#/model`): the score curves, density rules and every parameter with its source or HEURISTIC label.
 - Forecast archive (`archive/`, [design 10](design/10_forecast_archive.md)): each online run kept with lead times and a parameter hash.
+- Lift-day notes ([design 11](design/11_lift_day_notes.md)): up to three plain sentences per day (wind, rain, snow, deep cold)
+  from rules of thumb; they say nothing about whether a lift is open.
+- Freezing level rule: below the model cell the level is extrapolated from the free air (lowest pressure level at least
+  50 m above ground), not from the 2 m temperature. Mean error against the bulletin 317, then 368, now 164 m on 9 days
+  ([addendum](evaluation/02_first_observation_check.md)).
+- Two diagnostic notes: [model hand-over](evaluation/04_model_handover.md) (temperature steps measured; two corrections
+  tried, neither adopted) and [band temperature below the cell](evaluation/05_band_temperature_below_cell.md) (the La Grave
+  question; a hypothesis tested on paper and not applied).
 - First observation check, the density dataset, and the density model evaluation (a clean negative result).
 - CI with all dependency groups, a skip allow-list and a duplicate test-name guard; `check-dist`, `validate-data`;
   the manual `Site` workflow.
@@ -46,9 +54,18 @@ good the numbers are, and making them better where they are not.
   under-forecast. The check found no consistent factor yet (one missed event dominates). Study it against SNOTEL
   gauges and BRA daily snow, then fit `precip_scale_by_band` (currently 1, 1, 1) per elevation class, or add a
   downscaling or bias-correction step. Needs more storms. Evaluation plan §3.
-- **The model hand-over step.** Where the surface model changes mid-forecast (AROME or MSM to IFS, HRRR to GFS), band
-  temperatures step by a median 1 to 1.5 K and up to 11 K at single resorts. An offset correction exists but is
-  OFF because it made things worse. Find a better rule. Spec §11.
+- **The model hand-over step.** Where the forecast switches weather model, band temperatures step by a median 1.4 to
+  2.2 K and up to 8.5 K. Bands above both grid cells are the main source of the largest steps; bands below both are only
+  33 of 108 cases. Two corrections were tried and are OFF (a whole-column offset, and a 24 h band offset that failed its
+  rule). Next idea: an offset matched to the clock hour, or keeping both models' profiles and blending them. Precipitation
+  jumps at the hand-over are untouched. [Evaluation 04](evaluation/04_model_handover.md) §8; spec §11.
+- **Band temperature below the cell, second test.** Run the evaluation-05 experiment on a new snowy period: fixed
+  6.5 K/km against the free-air profile in precipitation hours against moist-adiabatic, scored at station or bulletin
+  height. Adopt only if temperature error in precipitation hours is lower at 6 of 8 SNOTEL and French stations, snow
+  ratios move nearer 1 with no resort worse by 0.15, and Utah is no worse. [Evaluation 05](evaluation/05_band_temperature_below_cell.md) §7;
+  FIRST_TASKS task 14.
+- **Validate the freezing level rule on a new period.** It was chosen on 9 days and 16 French resorts, so it is not yet
+  validated. [Check addendum](evaluation/02_first_observation_check.md).
 - **Calibrate the ensemble from the archive.** The "chance of fresh snow" is a raw share of 51 members, probably
   too sure (under-dispersed) and without mountain detail. Runs are now archived; match them to observations, and report
   reliability before any wording says "probability". FIRST_TASKS task 12.
@@ -63,8 +80,8 @@ good the numbers are, and making them better where they are not.
   needed before touching score curves. Evaluation plan §5a. Suits: both of us, on the snow.
 - **Temperature bias at stations.** Utah showed -2 to -6 K at all four SNOTEL sites, and a fixed 6.5 K/km lapse
   from the cell beat our band interpolation. Find out whether it is the HRRR cell, sensor heating, or our
-  extrapolation. A fixed standard lapse below the grid cell is now used; check whether it fixed the Les Deux Alpes
-  case (check §6, §8 item 3).
+  extrapolation. A fixed standard lapse below the grid cell is now used. It improved Les Deux Alpes (new snow 0 to 4 cm, bulletin 34 to 74 cm,
+  still far too low) and three Utah sites; La Grave got worse, mostly a height effect. See the check addendum and evaluation 05.
 - **Repeat the observation check after the first real storm cycle.** The first check had one snowy event per
   region and mostly zero against zero. Repeat once there are more than 5 snow days per region and report ratios
   with ranges ([check, §8 item 5](evaluation/02_first_observation_check.md)).
@@ -75,8 +92,9 @@ good the numbers are, and making them better where they are not.
 
 ## Next (a few weeks)
 
-- **Lift-day notes, tuned:** the first version (gusts, snow or rain during lift hours, deep cold) uses rules of thumb; check the thresholds against real lift closures.
-- **Use the archive:** first lift-time skill report after two snowy weeks.
+- **Lift-day notes, tuned:** the thresholds (gust 50 and 70 km/h, rain 1 mm, snow 5 cm, -20 C) are rules of thumb; check them by hand
+  against a resort's published lift closures on windy days. [Design 11](design/11_lift_day_notes.md); FIRST_TASKS task 15.
+- **Use the archive:** first lead-time skill report from the archive after two snowy weeks. [Design 10](design/10_forecast_archive.md); FIRST_TASKS task 12.
 - **Tune the HEURISTIC parameter families against observations.** Crust trigger, refreeze, wind erosion, settling,
   albedo (spec §10 lists them; "Tuned by" gives the evaluation section). Use a documented method, hold out data,
   and log every change. Do the stability check first (evaluation plan §5c: which parameters flip the best cell).
