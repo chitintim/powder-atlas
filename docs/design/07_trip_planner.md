@@ -1,11 +1,53 @@
 # Trip planner: "can I get there?"
 
-Status: design only, 2026-11-30 (decision D12: built later). Facts come from
+Status: first version built as a beta page (`#/trip`), 2026-11-30 (decision D12). The
+design below is the plan; section 0 says which parts exist. Facts come from
 research 09. Nothing here needs a key, an account or a payment.
+
+## 0. Built, assumed, and still to decide
+
+**Built** (code in `web/src/lib/trip/` and `web/src/views/trip*.ts`; data from
+`src/powder_atlas/logistics/`):
+
+- The rules engine: pure functions for the outbound and return flight windows, lift
+  hours left, slack in minutes, and the reasons a plan fails. Time-zone aware.
+- A `#/trip` page that runs in the browser. Rules and your own numbers are kept in
+  `localStorage` only; nothing is sent.
+- `web/public/logistics/transfers.json` (committed): 26 airports (OurAirports),
+  4 Honshu rail hubs, 6 London origin airports, and for every one of the 36 resorts
+  the gateways with car minutes and km from the FOSSGIS OSRM router, free-flow. 57 rows carry
+  a `check` note (a winter-closed pass, a re-timed last mile, a long snap to the road).
+  Routes marked as closed in winter are left out by default.
+- Ranking of the resorts that fit by the mean powder score over the ski days (with the
+  ensemble powder-day chance beside it), and a list of those that do not fit with the
+  minutes they fail by. A day outside the forecast has no score.
+- Flight-search hand-offs as plain home-page links (Google Flights, Skyscanner, Kayak): no
+  airports, dates or parameters in them.
+
+**Assumed, and not verified** (every one is shown on the page as an assumption and can be
+edited): elapsed flight times from London (about 100 min to Geneva, 105 Chambéry, 100 Lyon,
+110 Grenoble, 630 Salt Lake City, 840 Tokyo, 150 more for a domestic Japan leg; other
+airports are estimated from distance); all the buffers (60 to the airport, 90 before take-off,
+75 after landing, 120 before the return flight, 45 after landing at home, 60 off the slope,
+45 morning, **4 hours of sleep** by default); a 1.25 winter factor on drive time; lifts 09:00
+to 16:30; a 240 minute drive cap; two ski days at least. The winter notes on routes and the
+tyre, chains and driving-permit remarks are unverified.
+
+**Not built**: cost lines (flights, car hire, fuel, tolls); `week` mode for Japan; rail
+times (a person must type them; missing means the rail hub is not counted); deep links
+with airports and dates; UK CAA frequency hints; any key-based or scraped flight data
+(excluded); a maximum door-to-resort time.
+
+**Differences between the plan and the code.** The page uses 100 minutes for London to Geneva (section 7 uses 115, and its test keeps 115), a 4 hour sleep default (section 3 has 6), and a 240 minute drive cap (section 3 has 180). Section 7 stays as the worked example.
+
+**Needs the owners' decision** (section 11): defaults for sleep and the drive cap; who checks
+the flight times and link formats against real timetables (FIRST_TASKS task 13); whether
+to add a bring-your-own-key mode or departure hints; licences (the FOSSGIS usage policy,
+OurAirports wording, any affiliate link); which home airports and gateways belong in v1.
 
 ## 1. User story
 
-Tim's example: leave London after work on Friday on the last flight to Geneva,
+The example: leave London after work on Friday on the last flight to Geneva,
 ski Saturday and Sunday, be back in London by 08:00 on Monday. How much would
 flights plus a rental car cost?
 
@@ -54,11 +96,15 @@ rules = {
 
 Buffer, sleep and lift-hour defaults are from research 09 §E.1; the rest are
 our assumptions, all user-editable. Conflict: research 09 §E.1 lists a "max
-door to slope" default of 6 hours, but Tim's example takes 8 to 10 hours, so
+door to slope" default of 6 hours, but the example takes 8 to 10 hours, so
 that cap would call it infeasible. We use `maxTravelMin: 600` as a placeholder
 for the owners to set.
 
 ## 4. Static tables (committed, built by script)
+
+Built as one file, `transfers.json`, from the hand-kept `registry/gateways.json`. The table below is the
+earlier plan, kept for the files not built (`deeplinks.json`, `notes.json`; notes are in each resort
+row instead).
 
 | File | Content and source |
 |---|---|
@@ -122,6 +168,10 @@ function evaluate(rules, resort, home, gateway, days):
 
 ## 6. Combining with the powder outlook
 
+Built version: the mean of the day scores over the ski days (not weighted by lift hours),
+with the lowest day and the number of low-confidence days shown, and ties marked. The formula
+below is the plan.
+
 ```
 trip_powder = sum(lift_hours[d] * best_score[d]) / sum(lift_hours[d])
               over the dates d with lift hours, using index.json outlook
@@ -161,7 +211,7 @@ At the resort by 09:00 − 6 h − 45 min = 02:15 Saturday. Land by 02:15 − 17
 **Infeasible by 53 minutes.** Fix: sleep 5 h 7 min or less, or a drive 53
 minutes shorter.
 
-**Outbound, 4 hours of sleep (Tim's story).** At the resort by
+**Outbound, 4 hours of sleep (the example story).** At the resort by
 09:00 − 4 h − 45 min = 04:15. Land by 04:15 − 253 min = 00:02 Saturday CET =
 23:02 UK Friday. Latest departure 23:02 − 115 min = 21:07 UK. Window 20:00 to
 21:07 UK, slack +67 min. Door to resort on the latest plan: 17:30 to 03:15 UK =
@@ -186,6 +236,9 @@ The app prints "Outbound LHR to GVA: depart 20:00 to 21:07 UK (needs 4 h sleep).
 Return GVA to LHR: depart 22:28 Sunday to 05:20 Monday CET. Up to 15.0 lift hours."
 
 ## 8. Cost, deep links, privacy
+
+Built: none of the cost lines; the links are plain home-page links with no parameters; privacy
+as described (localStorage in try and catch, no analytics, no identifier).
 
 Never show a number that looks like a live fare (research 09 §D). Flights:
 "You enter", empty by default. Car or transfer: a typical range set by hand,
@@ -223,6 +276,9 @@ an identifier (research 09 §F).
 
 ## 10. Phased build plan
 
+Status: phase 1 is done except the cost data (the engine and the logistics file exist, with tests, and the
+section 7 example is a test case); phase 2 is done with plain links instead of deep links; phase 3 is not started.
+
 1. **Data and engine, no UI.** Script the two tables (research 09 §C.2). Pure
    functions with unit tests; §7 is the first fixture. Done when tests
    reproduce §7.
@@ -235,7 +291,7 @@ an identifier (research 09 §F).
 ## 11. Open questions for the two owners
 
 1. Are 6 h sleep, a 60 min slope-exit buffer, a 180 min drive cap and a 10 h
-   door-to-resort cap the right defaults, or should Tim's 4 h "last flight"
+   door-to-resort cap the right defaults, or should the 4 h "last flight"
    story be the default?
 2. Who checks deep-link formats and terms in a real browser, and when?
 3. Do you want a bring-your-own-key mode (which provider?) or an OpenSky
@@ -244,4 +300,6 @@ an identifier (research 09 §F).
    05:30 CET, exist? Read a real timetable (research 09, question 4).
 5. Which home airports and gateways belong in v1 (the §4 list is a guess), and
    do we accept hand-typed Honshu train times?
-6. Confirm licences: OurAirports, UK CAA CSVs, Geofabrik (research 09, question 3).
+6. Confirm licences: OurAirports, the FOSSGIS routing policy, UK CAA CSVs if used (research 09, question 3).
+7. The page defaults to 4 hours of sleep and a 240 minute drive cap. Keep them, or move to 6 hours and 180 minutes as in section 3?
+8. Is the page ready to be called more than a beta? Not until questions 2, 4 and 5 are answered with real timetables.

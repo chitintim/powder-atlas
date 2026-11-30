@@ -8,10 +8,11 @@ legal advice. Items we could not confirm are listed at the end; they are not set
 
 - **Code:** MIT (see `LICENSE`). It covers the Python pipeline, the web app and the docs.
 - **Data:** not covered by the MIT licence. Every source below keeps its own licence.
-  The generated files in `web/public/data/` (forecasts, scores, avalanche context) are built
-  from Open-Meteo, Météo-France and our own model; they carry the attribution strings shown in
-  the table. `registry/resorts.json` and `web/public/terrain/*.json` are derived from
-  OpenStreetMap data and are offered under the ODbL (see the next section).
+  The generated files in `web/public/data/` (forecasts, scores, avalanche context, ensemble
+  outlook) are built from Open-Meteo, Météo-France and our own model; they carry the attribution
+  strings shown in the tables. `registry/resorts.json`, `web/public/terrain/*.json` and
+  `web/public/logistics/transfers.json` are derived from OpenStreetMap data and are offered under
+  the ODbL (see the next section).
 
 ### What ODbL share-alike means for our files
 
@@ -21,14 +22,20 @@ We do this for the files that contain OpenSkiMap/OSM content:
 
 - `registry/resorts.json` (ski-area names, outlines, lift and run counts, elevations)
 - `web/public/terrain/*.json` (runs and lifts for the 3D view)
+- `web/public/logistics/transfers.json` (road routes over OpenStreetMap data; it carries "© OpenStreetMap contributors (ODbL)" in its `attribution`)
+- the resort forecast files `web/public/data/resorts/*.json`, because each embeds the registry
+  record (name, position, elevations, outline box, ids). They carry the credit "Resort data ©
+  OpenStreetMap contributors (ODbL), via OpenSkiMap" in their `attribution` (checked in
+  `web/public/data/resorts/kiroro.json` and set in `src/powder_atlas/export/build.py`). The
+  forecast values in them are our own model output on Open-Meteo data (CC BY 4.0).
 
-**We offer these files under ODbL 1.0.** If you copy or extend them, keep the notice
+**We offer the registry, terrain and logistics files under ODbL 1.0.** If you copy or extend them, keep the notice
 ("Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org,
 Who's On First, © Mapterhorn") and share your version under the ODbL. The app code and the
-rendered map are not covered by share-alike; they only need the credit. Forecast files embed
-the resort record taken from OpenSkiMap, so they carry the ODbL credit in their `attribution`.
-Slope PNGs and avalanche files are built from other sources and are kept in separate files so
-that the ODbL scope stays clear. This is the standard reading (research 06 §C6) and has not had a legal review.
+rendered map are not covered by share-alike; they only need the credit. If you reuse a forecast
+file's resort record, the same rule applies to that record. Slope PNGs, avalanche files and
+ensemble outlook files hold no OpenSkiMap content (the ensemble files carry only a resort id and
+band heights) and are kept in separate files so that the ODbL scope stays clear. This is the standard reading (research 06 §C6) and has not had a legal review.
 
 ## Sources used today
 
@@ -42,6 +49,7 @@ field in the JSON files.
 | Source | What we use it for | Where in the repo | Licence | Attribution we show (exact string) | Shown where | Notes and terms |
 |---|---|---|---|---|---|---|
 | Open-Meteo forecast API (`api.open-meteo.com/v1/forecast`) and the national model data it serves: JMA (`jma_msm`), Météo-France (`meteofrance_arome_france`), ECMWF (`ecmwf_ifs025`), NOAA (`gfs_global`, `gfs_hrrr`) | Hourly forecasts for every resort, blended into our own snow model | `src/powder_atlas/fetch/` (`openmeteo.py`, `plan.py`, `blend.py`), `src/powder_atlas/export/build.py` | CC BY 4.0. The underlying services have their own licences listed at open-meteo.com/en/licence: ECMWF and NOAA are listed as CC BY / open; JMA and Météo-France have their own licence pages (not read) | "Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com" and "Forecast values are modified and combined by powder-atlas; scores and indices derived from model data of {the providers actually used} via Open-Meteo." Footer label: "Weather data by Open-Meteo.com" (link to open-meteo.com) followed by "(CC BY 4.0)" | Footer, About, Data files (`attribution` in each resort file and `index.json`) | **Free tier is non-commercial only** (no ads, subscriptions or paid tier). Limits 600/min, 5,000/h, 10,000/day, 300,000/month, by IP; shared CI hosts may be limited earlier; no uptime guarantee; no key. Cost per call is variables x models x locations / 10. Checked 2026-11-30. Research 01 §1.1 to §1.4 |
+| ECMWF IFS ensemble (51 members) through the Open-Meteo Ensemble API (`ensemble-api.open-meteo.com/v1/ensemble`, model `ecmwf_ifs025`) | "Chance of fresh snow": the share of members that give a powder day, per resort, band and day. Raw member shares, not calibrated | `src/powder_atlas/fetch/ensemble.py`, `src/powder_atlas/probability/`; output `web/public/data/probability/` | Open-Meteo: CC BY 4.0, non-commercial free tier. ECMWF open data: CC BY 4.0 (Open-Meteo's licence page; ECMWF's own terms not read) | "Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com" and "Ensemble forecast: ECMWF open data (CC BY 4.0), via Open-Meteo. Probabilities are derived from it by powder-atlas (modified data)." | Ensemble block on the resort page, Data files (`attribution` in each probability file) | Same pool and limits as the forecast API. About 370 weighted calls per full run (2 variables x 51 members / 10 per location), cached 3 h, shared budget guard. Method: `docs/design/08_powder_day_probability.md` |
 | Open-Meteo Historical / Historical Forecast APIs | Offline only: ML training and evaluation, not used by the site build | `src/powder_atlas/ml/fetch_openmeteo.py` | CC BY 4.0, same pool and limits | none shown (no output of these calls is published) | none | Spread long pulls over several days. Research 01 §6 |
 | Open-Meteo Elevation API (Copernicus DEM GLO-90) | Sanity check of resort point elevation when building the registry | `src/powder_atlas/registry/` (see `registry/README.md`, step 3) | CC BY 4.0 (Open-Meteo); the DEM is Copernicus | Covered by the Open-Meteo line above and the Copernicus line in the unconfirmed list | About (Open-Meteo credit) | 1 call per coordinate. Research 01 §7 |
 
@@ -56,6 +64,14 @@ field in the JSON files.
 | AWS Terrain Tiles (`elevation-tiles-prod`, Mapzen / Tilezen), automatic fallback | 3D terrain if Mapterhorn fails; fallback for slope PNGs (none used it) | `web/src/config/sources.ts`, `web/src/lib/demFailover.ts`, `src/powder_atlas/terrain/slope.py` | Per-source licences, no single licence text. Per the Tilezen attribution page: SRTM, EU-DEM (Copernicus), Austria DGM, GMTED2010, ETOPO1 and others. Japan is SRTM 30 m | "Terrain: Mapzen / AWS Terrain Tiles (SRTM, GMTED, ETOPO1 and others)" (link to registry.opendata.aws/terrain-tiles/). The upstream credit text is at github.com/tilezen/joerd/blob/master/docs/attribution.md | Map (when active), Footer, About | The EU-DEM credit ("Produced using Copernicus data and information funded by the European Union - EU-DEM layers.") is not in our shown string; see unconfirmed items. Research 06 §A1 |
 | OpenFreeMap basemap (`tiles.openfreemap.org`, styles positron and dark) with OpenMapTiles schema | Background map | `web/src/config/sources.ts`, `web/src/map/` | Map data ODbL (OSM); OpenMapTiles schema and design credit as OpenFreeMap states | "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" (links to openfreemap.org, openmaptiles.org, openstreetmap.org/copyright) | Map (style supplies it), Footer, About | Free, no key, no SLA, may stop at any time. Bulk harvesting is not allowed. We load tiles as an ordinary map only. Research 06 §B |
 
+### Trip logistics
+
+| Source | What we use it for | Where in the repo | Licence | Attribution we show (exact string) | Shown where | Notes and terms |
+|---|---|---|---|---|---|---|
+| OurAirports (`airports.csv`, ourairports.com/data) | Gateway airport names, coordinates and country for the trip planner | `src/powder_atlas/logistics/airports.py`; output `web/public/logistics/transfers.json` | Public domain (the site states it; recalled from the data page, not re-read) | "Airport data: OurAirports (public domain)" | Trip planner page, Data files | Streamed once, only needed rows kept. It has no time zone field; zones are mapped by hand per country |
+| FOSSGIS OSRM routing (`routing.openstreetmap.de`) over OpenStreetMap data | Free-flow car minutes and km from each gateway to each resort | `src/powder_atlas/logistics/routing.py`; `registry/gateways.json` | Map data ODbL 1.0. Server usage policy of the FOSSGIS service (light, non-commercial use; we send about 220 requests in total, one at a time at least 1.5 s apart, cached). The policy text was not re-read for this record | "© OpenStreetMap contributors (ODbL)" and "Routing: Project OSRM via FOSSGIS (routing.openstreetmap.de)", with a "fix the map" link to openstreetmap.org/fixthemap | Trip planner page, Data files | Never called from the browser. Times ignore traffic, winter conditions and passes closed in winter; 57 rows carry a `check` note |
+| Wikidata | Coordinates of the four Honshu rail stations used as road-leg origins | `src/powder_atlas/logistics/` | CC0 1.0 | None required | Data files | One lookup each |
+
 ### Avalanche context
 
 | Source | What we use it for | Where in the repo | Licence | Attribution we show (exact string) | Shown where | Notes and terms |
@@ -65,12 +81,14 @@ field in the JSON files.
 | Japan Avalanche Network (`data.nadare.jp`) | Link to the official area page only. No data fetched or copied | `src/powder_atlas/avalanche/regions.py` (link constants) | All rights reserved | Link text only | Avalanche panel | Deep links only. Research 05 §A.7 |
 | Utah Avalanche Center (`utahavalanchecenter.org`) | Link to the Salt Lake forecast only. No data fetched or copied | `src/powder_atlas/avalanche/regions.py` (link constant) | Not assessed (no data reused) | Link text only | Avalanche panel | Link only |
 
-### Offline training data (ML, not shipped as data)
+### Offline evaluation and training data (not shipped as data)
 
 | Source | What we use it for | Where in the repo | Licence | Attribution we show (exact string) | Shown where | Notes and terms |
 |---|---|---|---|---|---|---|
-| SLF / EnviDat "Dataset on new snow water equivalent", doi 10.16904/envidat.590 | Ground truth for new-snow density in model training and evaluation | `src/powder_atlas/ml/labels_slf.py` | CC BY 4.0 (verified through the EnviDat API) | Citation to give: Magnusson et al. (2025), Cold Regions Science and Technology, doi 10.1016/j.coldregions.2025.104435, with the dataset DOI above. Not shown in the app today | None yet | The dataset is not redistributed. Cite it wherever training results or a trained model are published. Research 02 §B7 |
-| NRCS SNOTEL, AWDB REST API (`wcc.sc.egov.usda.gov/awdbRestApi`) | Secondary snow-density labels for Utah | `src/powder_atlas/ml/labels_snotel.py` | US federal government data, treated as public domain; NRCS terms not read | Credit to give: "USDA NRCS National Water and Climate Center". Not shown in the app today | None yet | Not redistributed. Research 02 §B1 |
+| SLF / EnviDat "Dataset on new snow water equivalent", doi 10.16904/envidat.590 | Ground truth for new-snow density: the density dataset and the density model evaluation (3,883 Swiss events) | `src/powder_atlas/ml/labels_slf.py` | CC BY 4.0 (verified through the EnviDat API) | Citation the dataset asks for: Magnusson J., Cluzet B., Queno L., Mott R., Oberrauch M., Mazzotti G., Marty C., Jonas T. (2025), Evaluating methods to estimate the water equivalent of new snow from daily snow depth recordings, Cold Regions Science and Technology, https://doi.org/10.1016/j.coldregions.2025.104435; data: SLF, EnviDat, CC BY 4.0. Not shown in the app today | None yet | The dataset is not redistributed and no model trained on it is used. Cite it wherever results are published (the evaluation notes do). Research 02 §B7 |
+| NRCS SNOTEL, AWDB REST API (`wcc.sc.egov.usda.gov/awdbRestApi`) | Secondary density labels for Utah (density dataset) and temperature, snow and precipitation checks for Snowbird and Alta (first observation check) | `src/powder_atlas/ml/labels_snotel.py`, `src/powder_atlas/evaluation/snotel.py` | US federal government data, treated as public domain; NRCS terms not read | Credit to give: "Source: USDA NRCS National Water and Climate Center". Not shown in the app today | None yet | Not redistributed. Research 02 §B1 |
+| JMA AMeDAS, bosai JSON (`jma.go.jp/bosai/amedas`) | Station temperature, snow depth and precipitation at three Japanese stations, for the first observation check | `src/powder_atlas/evaluation/japan.py` | Japan Meteorological Agency, Public Data License 1.0 (as stated in the check note; the licence page was not re-read for this record) | Credit to give: "Source: Japan Meteorological Agency" (出典：気象庁ホームページ), with a note that the numbers are processed by us. Not shown in the app today | None yet | Not redistributed. Only about 9 days are kept by JMA, so values are cached on first read |
+| Météo-France BRA bulletins (see Avalanche context) | Snow and freezing-level numbers for seven massifs, in the first observation check | `src/powder_atlas/evaluation/bra_obs.py` | Licence Ouverte 2.0 | "Source: Météo-France, BRA bulletins" | None (evaluation note only) | Same licence as the avalanche rows |
 
 ## If you fork or redeploy this
 
@@ -129,10 +147,23 @@ These are not settled. Do not treat the table as final for them.
 8. **Copernicus DEM** (Open-Meteo Elevation API, GLO-30 fallback in Mapterhorn): the Copernicus
    licence and its credit wording were not recorded.
 9. **NRCS SNOTEL terms** were not read; "public domain, cite NRCS" is an assumption. SLF IMIS
-   terms are unconfirmed (IMIS is not used).
+   terms are unconfirmed (IMIS is not used). The JMA Public Data License 1.0 wording and the
+   credit it asks for were taken from the check note, not read from JMA's page.
 10. **Utah Avalanche Center and Japan Avalanche Network:** we link only. If data is ever reused,
     permission is needed first.
-11. **ML attribution in the app.** SLF and SNOTEL credits are not shown anywhere yet. If a trained
-    model ships behind a flag, add them to the About page.
-12. **The ODbL reading above** (which files are Derivative Databases, and that slope PNGs and
-    forecasts stay outside the share-alike scope) has had no legal review.
+11. **Evaluation credits in the app.** SLF, SNOTEL and JMA credits are not shown anywhere in the
+    app. No trained model ships, so nothing in the app depends on them today. If one ever does,
+    add them to the About page first.
+12. **The ODbL reading above** (which files are Derivative Databases, that forecast files carry
+    the credit and are treated as containing the OpenSkiMap record, and that slope PNGs,
+    avalanche files and ensemble files stay outside the share-alike scope) has had no legal
+    review.
+13. **FOSSGIS OSRM usage policy.** We route about 220 times, once, within what we recall as light
+    non-commercial use. The policy page was not re-read for this record. Re-read it before a
+    public launch; a self-hosted router is the alternative.
+14. **OurAirports "public domain"** is recalled from its data page; confirm the exact wording.
+15. **ECMWF open data terms for the ensemble.** Taken from Open-Meteo's licence page (CC BY 4.0);
+    ECMWF's own terms and credit wording were not read.
+16. **Trip planner links.** The three flight-search hand-offs (Google Flights, Skyscanner, Kayak)
+    are plain home-page links with no parameters. Their linking terms were not read, and no
+    affiliate links are used (see item 3).

@@ -1,13 +1,13 @@
 # First tasks
 
-Ten starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
+Thirteen starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the ensemble and the trip planner. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
 - The Open-Meteo free tier is shared by everything on one IP address. Use the cache and `--offline`. Run
-  `uv run python -m powder_atlas.ml.build_dataset --plan` to see a cost before any bulk download.
+  `uv run --group ml python -m powder_atlas.ml.build_dataset --plan` to see a cost before any bulk download.
 - Report negative results. A note that says "this did not help, here is why" is a good outcome.
 
 ---
@@ -20,9 +20,9 @@ Two warnings that apply to all of them:
 [02_powder_quality_model.md](design/02_powder_quality_model.md).
 
 **Do.**
-1. Follow the quick start: tests, then `uv run python -m powder_atlas.pipeline`, then
-   `uv run python -m powder_atlas.avalanche.run`, then `npm --prefix web run dev`. The first pipeline run uses about 380
-   Open-Meteo calls; do it once.
+1. Follow the quick start: `uv sync --all-groups`, the tests (`uv run --all-groups pytest -q`), then `uv run python -m powder_atlas.pipeline`,
+   `uv run python -m powder_atlas.avalanche.run` and `uv run python -m powder_atlas.probability.run`, then `npm --prefix web run dev`. The pipeline uses about 380
+   Open-Meteo calls and the ensemble about 370; do each once and use `--offline` after that.
 2. Choose a resort and a recent day you actually skied (Les Arcs, Chamonix, Niseko United, Hakuba, anywhere in the 36).
    The data covers about the last 10 days, so do this soon after a trip. Open `web/public/data/resorts/<id>.json`
    and the page for that resort.
@@ -36,41 +36,73 @@ and a guess at which model part is responsible (precipitation, density, crust, w
 
 ---
 
-## 2. Train the first snow-density model (two weekends)
+## 2. Decide what the pipeline uses for density, for now (a weekend, quick and high value)
 
-**Why.** New-snow density decides the `density` component, and the current rule is the mean of three published
-formulas, which disagree by a factor of two at -11 C. A model trained on observed density might do better, and
-this is the transparent-ML question the project was started to answer. Status: **in progress**; the labelled
-dataset code exists, no model is trained. When it lands, see `docs/evaluation/01_density_dataset.md`.
+**Why.** On the only measured labels we have (3,883 Swiss events), the pipeline's rule blend has an error of about 30 kg/m³.
+A fixed 10:1 (100 kg/m³) gives 26 and the training-set median gives 25
+([03_density_model.md](evaluation/03_density_model.md) §0 and §5.1). The density sets one of the six score components, so
+a choice that is simply better would help every score. No statistical model has passed the shipping rule, so this is a
+decision between simple options, and it can be taken now.
 
-**Read first.** Evaluation plan §1 ([05_evaluation_plan.md](design/05_evaluation_plan.md)), research
-[03_powder_science_and_density.md](research/03_powder_science_and_density.md), `src/powder_atlas/ml/__init__.py`
-(module map), `ml/features.py` (the feature list with units), `physics/density.py` (the three rules).
+**Read first.** [03_density_model.md](evaluation/03_density_model.md) §4 and §5, `physics/density.py`,
+`snow/bandmet.py` (where the blend is used), evaluation plan §1.
 
-**Do.**
-1. Install the group: `uv sync --group ml`. Build the dataset: `uv run --group ml python -m powder_atlas.ml.build_dataset --plan`,
-   then without `--plan` (the cache is polite and resumable; the Historical API may need a few days to stay in budget).
-2. Baselines first, in this order: fixed 10:1, station-month climatology, Kuchera, Hedstrom-Pomeroy, Crocus, the
-   current mean, a temperature-and-wind linear fit.
-3. Then a gradient-boosted or random-forest model, and a simple monotone one. Use **grouped** cross-validation:
-   leave-station-out, leave-season-out and leave-region-out (train US, test Alps). Never random splits.
-4. Explain it: partial-dependence plots for temperature, wind, humidity; SHAP-style values if you like. The plan wants
-   density not to fall with wind at fixed temperature.
-5. Apply the shipping rule from evaluation plan §1 exactly: at least 10 percent lower MAE in kg/m³ overall, not worse in the
-   below-70 or above-150 kg/m³ bins, heavy-bin bias within 10 kg/m³, and the other conditions listed there. Decide the thresholds before you look.
+**Do.** With the existing dataset and baselines (`ml/baselines.py`, `ml/evalkit.py`; rebuild offline with
+`uv run --group ml python -m powder_atlas.ml.build_dataset --offline`), compare on the same held-out folds: a constant 100 kg/m³;
+a climatological median per region and month; Hedstrom-Pomeroy alone; the blend with two or three refitted parameters; and the current
+blend. Look at light and heavy bins, not only the overall error, and check the effect on the score for a few real storms in the
+cached forecasts. Japan has no labels: say what you assume there.
 
-**Done when.** `docs/evaluation/NN_density_model.md` with a results table (MAE in kg/m³ and SLR units, with bootstrap
-intervals), the figures, a "what did not work" section and a clear ship / do not ship line. Code under `src/powder_atlas/ml/`, tests in `tests/ml/`.
+**Done when.** A note `docs/evaluation/NN_density_for_now.md` with a table (error in kg/m³ with intervals, by density bin), a
+recommendation, and, if the owners agree, a small separate pull request that changes `params.py` or `physics/density.py`, updates spec §4 and §10, and the
+worked examples (`tests/snow/test_examples.py`).
 
-**Pitfalls.** The SLF labels (2016 to 2022) predate the forecast archives, so they use reanalysis-type features, not
-forecasts. SNOTEL depth is noisy. Japan has no open density labels, so say that Japan is unvalidated. Do not tune on test folds.
+**Pitfalls.** The SLF labels are reanalysis-era and from valley and mid-mountain sites; ridge snow is lighter. A constant is
+easy to defend but removes the temperature signal the score explains to the skier: say what the "why" text should then say.
 
 ---
 
-## 3. Design the "why this density?" panel (a weekend)
+## 3. Beat the first density attempt (two weekends)
+
+**Why.** The first statistical attempt did not ship. Starting point: [03_density_model.md](evaluation/03_density_model.md). It
+lowered the error from 30.4 to 21.6 kg/m³ overall, but nearly all of that is removing the blend's bias and spread. What failed:
+
+- **Heavy snow is under-predicted.** Above 150 kg/m³ (about 7 percent of events) the best model is 60 to 80 kg/m³ too light, and
+  fails the heavy-bin rules (error and bias).
+- **Elevation acts as a station identifier.** It is the most important feature and its shape is not physical. With whole stations
+  held out the gain over a constant falls from 14 to 7 percent.
+- **The gain is weak when new stations are held out** (23.6 against 25.3 for the training median).
+- **The shift between training and prediction features is untested.** Models were trained on reanalysis-type archive features. The
+  pipeline will give them forecast-model band meteorology. Acceptance rule 5 could not be tested.
+
+**Read first.** [03_density_model.md](evaluation/03_density_model.md) §6 to §9, [01_density_dataset.md](evaluation/01_density_dataset.md),
+evaluation plan §1 ([05_evaluation_plan.md](design/05_evaluation_plan.md)), research
+[03_powder_science_and_density.md](research/03_powder_science_and_density.md), `src/powder_atlas/ml/__init__.py` (module map).
+
+**Do.** The concrete next experiments, in the order of the note's section 9:
+1. Drop elevation, re-run the station-held-out split, and add a station-level random offset to see how much is station identity.
+2. Refit the rule blend itself (two or three free parameters, or a temperature-and-wind linear model) with the same splits. It is the cheapest thing to
+   ship and a stricter baseline for any model.
+3. Look for features that help the heavy tail: wet bulb above -1 C, melt layers, riming indicators, a finer model for the Swiss years.
+4. Measure the forecast-versus-archive shift on SNOTEL with Open-Meteo Previous Runs at leads of 1 to 3 days (acceptance rule 5). Run
+   `uv run --group ml python -m powder_atlas.ml.build_dataset --plan` first for the cost.
+5. Add labels beyond Switzerland and the US (the Météo-France proxy for the Alps; settling-corrected SNOTEL).
+Use **grouped** cross-validation (leave-station-out and leave-season-out; never random splits) and explain every model with partial-dependence or
+shape plots. The acceptance rule is unchanged: at least 10 percent lower MAE in kg/m³ overall than the rule blend, not worse in the below-70
+or above-150 bins by more than the fold standard error, heavy-bin bias within 10 kg/m³, and the other conditions in evaluation plan §1. Decide thresholds before you look.
+
+**Done when.** `docs/evaluation/NN_density_model_v2.md` with a results table next to the first attempt, the figures, a "what did not work" section and a
+clear ship or do not ship line. Code under `src/powder_atlas/ml/`, tests in `tests/ml/` (unique test file names). A model that passes is exported with
+`ml/export.py` and wired in only behind a flag.
+
+**Pitfalls.** SNOTEL labels are biased dense by settling. Japan has no open density labels: say it is unvalidated. Do not tune on test folds.
+
+---
+
+## 4. Design the "why this density?" panel (a weekend)
 
 **Why.** The project's promise is explanations. The density estimate has the largest honest uncertainty, and the three
-rule members and the model range are not yet shown to the user.
+rule members and their spread are not yet shown to the user. (The depth range is already in the why panel.)
 
 **Read first.** `docs/design/04_ui_information_architecture.md` §3 (why panel), `web/src/views/whyPanel.ts`,
 `web/src/views/bandSummary.ts`, `src/powder_atlas/score/explain.py`, the contract's `bands_summary` and
@@ -86,7 +118,7 @@ not change the contract in this task; list the extra fields you would want.
 
 ---
 
-## 4. Quantify and correct the temperature bias (a weekend)
+## 5. Quantify and correct the temperature bias (a weekend)
 
 **Why.** The observation check found the model colder than SNOTEL by 2 to 6 K at four Utah sites, and a plain 6.5 K/km lapse
 from the cell beat our band interpolation. Temperature drives the rain-snow split, the density and the crust logic.
@@ -107,7 +139,7 @@ code uses model minus observation. One regime, four sites: do not over-claim.
 
 ---
 
-## 5. Precipitation at altitude (two weekends)
+## 6. Precipitation at altitude (two weekends)
 
 **Why.** All bands share one grid-cell precipitation, so mountain snowfall is probably under-forecast and base
 snowfall over-forecast. `precip_scale_by_band` in `snow/params.py` is a hook set to 1, 1, 1.
@@ -127,13 +159,13 @@ as it did in the first check.
 
 ---
 
-## 6. Tune one HEURISTIC parameter family (two weekends)
+## 7. Tune one HEURISTIC parameter family (two weekends)
 
 **Why.** Many numbers in spec §10 are marked HEURISTIC, to tune. Doing one family properly sets the method for the rest.
 
 **Read first.** Spec §5.3, §10 and §11, `snow/params.py`, evaluation plan §4 and §5c, `tests/snow/test_invariants.py`.
 
-**Do.** Pick one family: settling (`tau0`, cold factor `c4`, against SNOTEL bulk density), or the sun-crust trigger (`sun_lo_mj`, `sun_hi_mj`,
+**Do.** Pick one family: settling (`tau0` and the temperature-dependent factor `c4`, against SNOTEL bulk density), or the sun-crust trigger (`sun_lo_mj`, `sun_hi_mj`,
 `sun_max_cut`). Write the method before the run: data, split, metric, search range (the "plausible range" column of §10). First run the
 stability check from §5c: how often does a ±20 percent change flip the best cell?
 
@@ -144,7 +176,7 @@ worked examples (`tests/snow/test_examples.py`). All tests pass.
 
 ---
 
-## 7. Learn each resort's favourable wind sector (two weekends)
+## 8. Learn each resort's favourable wind sector (two weekends)
 
 **Why.** The model uses one wind direction per resort and a general wind-transport threshold. Which direction loads which aspects
 depends on the local terrain, and a learned sector per resort could replace a guess.
@@ -161,7 +193,7 @@ SNOTEL for Utah as checks. Output a table of sectors per resort with intervals.
 
 ---
 
-## 8. Extend the observation check to a snowy week (a weekend, after storms)
+## 9. Extend the observation check to a snowy week (a weekend, after storms)
 
 **Why.** The first check found almost nothing to compare: one storm per region, mostly zero against zero.
 
@@ -176,7 +208,7 @@ code first). Save AMeDAS maps while they exist (about 9 days). Report ratios wit
 
 ---
 
-## 9. French Alps local-knowledge review (an afternoon, no code)
+## 10. French Alps local-knowledge review (an afternoon, no code)
 
 **Why.** Code cannot tell which statements a local would laugh at. This is the cheapest high-value check we have.
 
@@ -192,7 +224,7 @@ shows the bulletin text unchanged and the expiry makes sense.
 
 ---
 
-## 10. Show the density range in the band table (a weekend, front end)
+## 11. Show the density range in the band table (a weekend, front end)
 
 **Why.** The data already carries the range of snow depth between the density rules. The table shows one density number only.
 
@@ -206,3 +238,43 @@ the validator and the types in one pull request.
 **Done when.** `npm --prefix web test`, `lint`, `typecheck`, `build` and `check-dist` pass, with a new test in `web/src/views/`, and the page works by keyboard.
 
 **Pitfalls.** Missing values are `null`, never `NaN`. Keep wording free of go or no-go language.
+
+---
+
+## 12. Archive the ensemble runs for later reliability checks (an afternoon, then ongoing)
+
+**Why.** The "chance of fresh snow" is a raw share of 51 ensemble members. It is not calibrated, and it cannot be checked until runs
+are kept next to what later happened. An ensemble file is overwritten at each run; a run that is not saved today cannot be recovered.
+
+**Read first.** [08_powder_day_probability.md](design/08_powder_day_probability.md) §5 and §6, the contract's "Probability files",
+`src/powder_atlas/probability/run.py`, evaluation plan §6 (the shadow log).
+
+**Do.** Add a small step that copies each run's probability files (or only the per-day numbers) to a dated, git-ignored folder under `data/cache/`, with the
+run time and the model run it used. Write a loader. Then, after a few storms, build a reliability table against SNOTEL and BRA
+new snow: when the app says "about 30 %", how often did it happen? Do not change the wording in the app until that table exists.
+
+**Done when.** The archive step has tests; a note in `docs/evaluation/` shows the first reliability table, even if it is thin, and says what
+number of events would be enough.
+
+**Pitfalls.** One run a day is about 370 weighted calls (3.7 percent of the free allowance), and the allowance is shared with the pipeline. Match by local date at
+09:00, as the files do. Past days are not in the files.
+
+---
+
+## 13. Check the trip planner's assumptions for London to Geneva (an afternoon, by hand, no scraping)
+
+**Why.** The trip planner (beta) computes flight windows from assumptions: elapsed flight times, airport buffers, a 1.25 winter-drive factor, four hours of sleep. It
+does not know any flight. Whether the windows it prints hold for a real weekend is unverified.
+
+**Read first.** [07_trip_planner.md](design/07_trip_planner.md) (the built and not-built split, §7 for the worked example),
+`web/src/lib/trip/assumptions.ts`, `web/public/logistics/README.md`.
+
+**Do.** Open the planner with the London to Geneva weekend rules. On a real timetable (airline and airport sites, read by eye; no scraping, no keys), check: the elapsed time
+LHR to GVA (and the other London airports); the last Friday departures and the first Monday arrivals; the earliest Monday departure that gets you home by 08:00;
+the Geneva to resort drive for three resorts against a map app, in winter. List which routes carry a winter note and what each really means (passes, snow
+tyres or chains). Check the three link formats in a real browser.
+
+**Done when.** A short note (or a pull request on `assumptions.ts` and the planner text) with what matched, what did not, and which defaults you would change. Mark anything you could not
+confirm as unverified.
+
+**Pitfalls.** Do not copy fares or timetables into the repo. Time zones: Geneva is one hour ahead of London all year, and both change clocks on the same weekend.

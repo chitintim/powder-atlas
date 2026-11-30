@@ -1,6 +1,6 @@
 # UI information architecture
 
-Status: draft, 2026-11-30. Field names come from `00_contract_v0.md`; avalanche
+Status: updated 2026-11-30 to match the built pages. Field names come from `00_contract_v0.md`; avalanche
 wording from `06_safety_and_risk.md`; score and classes from
 `02_powder_quality_model.md`. Vanilla TypeScript, MapLibre GL JS 6, hash routing
 (decision D2).
@@ -11,7 +11,8 @@ wording from `06_safety_and_risk.md`; score and classes from
 |---|---|---|
 | `#/` | Map, ranked list, day strip, region filter | `day=YYYY-MM-DD`, `region=french-alps\|hokkaido\|tohoku\|niigata-nagano` |
 | `#/resort/{id}` | One resort | `day`, `band=base\|mid\|top`, `aspect=N\|NE\|...` |
-| `#/about` | Method in plain words, limits, sources and licences, disclaimer, privacy | none |
+| `#/about` | Method in plain words, limits, sources and licences, disclaimer, privacy; sections for the ensemble block, the weather context and the trip planner | none |
+| `#/trip` | Trip planner (beta), loaded lazily; `07_trip_planner.md` | none (rules kept in `localStorage`) |
 
 An unknown id shows the "not found" state (§9) with a link to `#/`.
 
@@ -24,16 +25,22 @@ One map marker per resort shows `best_score`, with a 1.5 px dark outline
 card with a link. A resort whose best cell has no fresh snow shows "No fresh
 snow in the last days" instead of a score band. The ranked list sorts by
 `best_score` for the day, ties by `new_snow_72h_cm`, then by name, and is the
-main view on small screens. Every day headline and list row ends with "Read the
+main view on small screens. A row may carry a small tag "Powder-day chance: 30 %"
+from the ensemble file (mid band, shown only when it is 5 % or more, a legend
+explains it, and the list is never sorted by it). With no ensemble file nothing
+changes. Every day headline and list row ends with "Read the
 avalanche bulletin first." and the live bulletin link where one exists, or "We
 have no avalanche bulletin source for this area." The line is the same for
 every score. Every page ends with the attribution strings and a link to `#/about`.
 
 Resort, top to bottom: header (name, local name, region, data age); a one-line
 avalanche notice linking to the full panel, kept high so it is never buried
-(research 07 §7 item 10); day strip; headline and confidence; aspect–elevation
-rose with the why panel beside it (below on mobile); band table; hourly
-timeline; terrain and runs; full avalanche panel; provenance.
+(research 07 §7 item 10); day strip; headline and confidence; the weather
+context block "The weather behind it" (up to 3 plain sentences, "Background
+only. These lines do not change the score."); aspect–elevation rose with the
+why panel beside it (below on mobile); band table; the ensemble block "Chance
+of fresh snow (ensemble)"; hourly timeline; terrain and runs; full avalanche
+panel; provenance.
 
 ## 2. Score scale and labels
 
@@ -67,6 +74,8 @@ timeline; terrain and runs; full avalanche panel; provenance.
 | Rose | 24 cells: 3 rings (bands) × 8 sectors (directions) | `days[].cells[]`: `band`, `aspect`, `score`, `class`, `flags` |
 | Why panel | selected cell: score, class, flags, why sentences, six component bars, loose-snow depth, surface density | `score`, `class`, `flags`, `why[]`, `components`, `powder_depth_cm`, `powder_depth_low_cm`, `powder_depth_high_cm`, `surface_density_kg_m3` |
 | Band table | per band: new snow 24 h and 72 h, density, snow during lift hours, temperature, wet-bulb max, wind and direction, rain, freezing level, sunshine | `days[].bands_summary[]` |
+| Weather context | up to 3 sentences for the selected day; a line that quotes a rule of thumb shows its source | `days[].context[]`: `text`, `basis` (`rule` or `description`), `source` |
+| Ensemble block | per band: typical new snow with a plausible range, chance of 5, 15 and 30 cm or more, chance of rain, powder-day chance in words; a note that these are shares of 51 members of a coarse model, not calibrated; a cue when the detailed model lies outside the ensemble range | `probability/{id}.json` `days[].per_band[].display`, `model`, `notes`, `attribution`; `probability/index.json` for the list tag |
 | Hourly timeline | per band temperature, wet-bulb, snowfall, rain, wind, density; freezing level, cloud | `hourly.time`, `hourly.freezing_level_m`, `hourly.cloud_cover_pct`, `hourly.bands.*` |
 | Terrain and runs | runs coloured by cell score; ranked list; lifts | `terrain/{id}.json` run properties (`band`, `aspect`, `difficulty`, `grooming`, `length_m`, `slope_*_deg`) joined to `cells`; `terrain/index.json` for counts, bounding box, camera, coverage note |
 | Avalanche panel | defined in `06_safety_and_risk.md` | `avalanche` |
@@ -212,6 +221,9 @@ drape, self-hosted tiles. Off-piste zones need their own safety review first.
 | Avalanche none, expired, current | `avalanche` file; state decided in the browser at view time | panels in `06_safety_and_risk.md` §3; an expired rating is never printed outside its closed fold |
 | WebGL2 missing, tile host fails | map fails; 3 tile errors in a row | list and tables only, "The map needs WebGL2"; or switch to the fallback style or terrain with a visible note |
 | Storage blocked, offline | try and catch, fetch error | everything works, choices not remembered; v0 does not cache data offline |
+| No ensemble file, no context lines | file missing or day absent | the block is absent, never zero |
+| No data in a production build | `index.json` missing | "nothing has been published" message; sample data is never shown. The development server alone falls back to sample data and says so |
+| Logistics file missing | `transfers.json` not loaded | the trip page says it has not been published yet |
 
 ## 9. Deliberately not shown, and open points
 
@@ -219,7 +231,10 @@ Not shown: base depth and model snow depth (models differ up to 8 times,
 research 01 §9 item 4); lift, run or grooming status; crowds or track-out; any
 avalanche rating, problem icon or EAWS pictogram of ours (licence unconfirmed,
 research 05 §A); route suggestions in avalanche terrain; a single "go skiing"
-verdict; ensemble probabilities; ads, trackers, sign-in, comments, user
-reports; prices, flights or travel times (`07_trip_planner.md`). Open for the
+verdict; ads, trackers, sign-in, comments, user
+reports; flight prices or real flight times (the trip planner shows only
+road times and assumed flight windows, `07_trip_planner.md`). The ensemble
+shares are shown, always labelled as not calibrated, and never merged into the
+score. Open for the
 owners: Utah benchmarks in public, French and Japanese text (research 07 §7
 item 11), the 24 and 72 hour stale thresholds.

@@ -1,6 +1,6 @@
 # Architecture
 
-How the code fits together, written 2026-11-30 from the code as it is. The spec for the model is
+How the code fits together, checked 2026-11-30 against the code as it is. The spec for the model is
 [02_powder_quality_model.md](design/02_powder_quality_model.md); the file formats are in
 [00_contract_v0.md](design/00_contract_v0.md). This page is the map.
 
@@ -13,32 +13,42 @@ flowchart LR
   subgraph build["Python, offline"]
     REG["registry/resorts.json<br/>36 resorts, 3 bands"]
     OM["Open-Meteo<br/>JMA, AROME, HRRR, GFS, IFS"]
-    FETCH["fetch: plan, cache,<br/>blend models per hour"]
+    FETCH["fetch: plan, cache, budget guard,<br/>10 days back, 8 ahead,<br/>blend models per hour"]
     BAND["snow.bandmet<br/>weather at band heights"]
     STATE["snow.model<br/>hourly cohorts per band x aspect"]
     SCORE["score: six components,<br/>class, flags, why text"]
+    CTX["context: weather sentences<br/>per day, description only"]
     EXPORT["export: validate and write"]
     REG --> FETCH
     OM --> FETCH --> BAND --> STATE --> SCORE --> EXPORT
+    BAND --> CTX --> EXPORT
   end
   EXPORT --> DATA["web/public/data/<br/>index.json, resorts/id.json"]
+  OMENS["Open-Meteo ensemble API<br/>ECMWF, 51 members"] --> ENS["fetch.ensemble +<br/>probability: member shares"]
+  FETCH -.cached band weather.-> ENS
+  ENS --> PJ["web/public/data/probability/id.json"]
   BRA["Météo-France BRA XML"] --> AVA["avalanche: ingest,<br/>match massif, expiry"]
   AVA --> AVJ["web/public/data/avalanche/id.json"]
   OSM["OpenSkiMap dumps"] --> TER["terrain.build"]
   DEM["Mapterhorn DEM tiles"] --> SLP["terrain.slope"]
   TER --> TJ["web/public/terrain/id.json<br/>committed"]
   SLP --> SJ["web/public/terrain/slope/id.png<br/>committed"]
-  DATA --> WEB["web/: static site<br/>MapLibre, 3D, why panel"]
+  OURA["OurAirports, Wikidata,<br/>FOSSGIS OSRM routes"] --> LOG["logistics.build<br/>(by hand, once)"]
+  GW["registry/gateways.json"] --> LOG
+  LOG --> LJ["web/public/logistics/transfers.json<br/>committed"]
+  DATA --> WEB["web/: static site<br/>MapLibre, 3D, why panel,<br/>ensemble block, trip planner"]
+  PJ --> WEB
   AVJ --> WEB
   TJ --> WEB
   SJ --> WEB
+  LJ --> WEB
   subgraph offline["Offline research, not in the site build"]
     EVAL["evaluation: SNOTEL, BRA, AMeDAS<br/>vs cached forecasts"]
-    ML["ml: labelled density events<br/>(in progress)"]
+    ML["ml: density dataset and<br/>model evaluation"]
   end
   FETCH -.cached forecasts.-> EVAL
   BAND -.same code.-> EVAL
-  ML -.later: density model behind a flag.-> BAND
+  ML -.no model passed: not wired in.-> BAND
 ```
 
 ## Packages
@@ -48,21 +58,27 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 | Package | What it does | Entry points | Main tests |
 |---|---|---|---|
 | `registry` | Builds and loads the resort list: OpenSkiMap areas, Wikidata names, DEM check. | `python -m powder_atlas.registry.build`; `load_registry()` | `tests/registry/` |
-| `fetch` | Per-region model plan, Open-Meteo client with cache and budget ledger, per-hour blend of models into one `ResortForecast`. | `python -m powder_atlas.fetch.run`; `plan.py`, `blend.py` | `tests/fetch/` |
+| `fetch` | Per-region model plan (10 days back, 8 ahead), Open-Meteo client with cache, a daily and hourly budget guard shared across processes, per-hour blend of models into one `ResortForecast`. `ensemble.py` is the client for the 51-member ensemble. | `python -m powder_atlas.fetch.run`; `plan.py`, `blend.py`, `ensemble.py` | `tests/fetch/` |
 | `physics` | Pure numpy functions: wet-bulb, rain/snow split, new-snow density, wind transport, solar, energy, settling, albedo, vertical profile. Constants with sources. | imported by `snow` | `tests/physics/` |
 | `snow` | Band meteorology (weather at each band height), the hourly cell state machine, snapshot at 09:00. All tunable numbers are in `params.py`. | `bandmet.py`, `model.py`, `params.py` | `tests/snow/` |
 | `score` | Six components and the score, class table and flags, plain-English text and day confidence. | `components.py`, `classify.py`, `explain.py` | `tests/score/` |
+| `context` | A few factual sentences per day on the weather pattern (wind, warming, foehn and similar). Description only: never touches a score, class, flag or confidence. | `day_context()` | `tests/context/` |
 | `export` | Runs the model for one resort, validates against pydantic models of the contract, writes JSON atomically. | `build_resort()` | `tests/export/` |
 | `pipeline.py` | Registry to forecast to model to score to JSON, one resort at a time; one failure does not stop the rest. | `python -m powder_atlas.pipeline` | `tests/test_pipeline.py` |
-| `avalanche` | Finds Météo-France BRA bulletins, parses them, maps resorts to massifs, decides current or expired, writes one file per resort. Links only for Japan and Utah. | `python -m powder_atlas.avalanche.run` | `tests/avalanche/` |
-| `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles. | `terrain.build`, `terrain.slope` | `tests/terrain/` |
+| `probability` | The "chance of fresh snow": per ensemble member and band, rain/snow split, density and fresh depth, then shares of members per day. Raw shares, not calibrated; never part of the score. | `python -m powder_atlas.probability.run` | `tests/probability/` |
+| `avalanche` | Finds Météo-France BRA bulletins, parses them, maps resorts to massifs, decides current or expired, writes one file per resort. A bulletin that cannot be parsed completely becomes a link. Links only for Japan and Utah; elsewhere the "no bulletin source" wording. | `python -m powder_atlas.avalanche.run` | `tests/avalanche/` |
+| `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles (`slope.py`, checked by `slope_check.py`). | `terrain.build`, `terrain.slope` | `tests/terrain/` |
+| `logistics` | Gateway airports (OurAirports), road transfers routed once on the FOSSGIS OSRM server, winter-pass flags. Writes the committed `transfers.json` for the trip planner. Rail times are not in it. | `python -m powder_atlas.logistics.build` | `tests/logistics/` |
 | `evaluation` | The first observation check: SNOTEL, BRA and AMeDAS compared with cached model output. Reads caches only; never calls Open-Meteo. | `python -m powder_atlas.evaluation.first_check` | `tests/evaluation/` |
-| `ml` | Labelled snowfall events (SLF Switzerland, SNOTEL) joined to Open-Meteo features. Dataset only; no model yet. In progress. | `python -m powder_atlas.ml.build_dataset` | `tests/ml/` |
+| `ml` | The density dataset (SLF Switzerland, SNOTEL, Open-Meteo features) and the density model evaluation (ridge, additive and boosted models against the rules). Offline only. No model passed the acceptance rule, so nothing is exported or used. | `build_dataset`, `stage2`, `stage2_report` | `tests/ml/` |
 
-Front end, in `web/src/`: `data/` (load and validate the JSON), `views/` (home, resort, why panel,
-band table, avalanche section, terrain section, about), `map/` (MapLibre, 3D, slope overlay),
-`lib/` (pure helpers: solar position, aspect rose, wording, router), `ui/`, `config/`
-(sources and the disclaimer text), `styles/`. Tests sit next to the code as `*.test.ts`.
+Front end, in `web/src/`: `data/` (load and validate the JSON, including probability and logistics),
+`views/` (home with the ensemble tag, resort, why panel, band table, weather-context block, ensemble
+section, avalanche section, terrain section, about, trip planner), `map/` (MapLibre, 3D, slope
+overlay), `lib/` (pure helpers: solar position, aspect rose, wording, router, ensemble wording,
+`lib/trip/` the trip engine, assumptions and time zones), `ui/`, `config/` (sources and the
+disclaimer text), `styles/`. Routes: `#/`, `#/resort/{id}`, `#/about`, `#/trip`. Tests sit next
+to the code as `*.test.ts`. The trip planner runs entirely in the browser and loads lazily.
 
 ## Files and who reads them
 
@@ -74,8 +90,14 @@ band table, avalanche section, terrain section, about), `map/` (MapLibre, 3D, sl
 | `web/public/data/index.json` | pipeline (git-ignored) | web home page and map |
 | `web/public/data/resorts/{id}.json` | pipeline (git-ignored) | web resort page |
 | `web/public/data/avalanche/{id}.json`, `index.json` | `avalanche.run` (git-ignored) | web avalanche section |
+| `web/public/data/probability/{id}.json`, `index.json` | `probability.run` (git-ignored) | web ensemble section and the home-list tag |
+| `registry/gateways.json` | by hand | `logistics.build` |
+| `web/public/logistics/transfers.json` | `logistics.build` (committed) | web trip planner |
 | `web/public/terrain/{id}.json`, `index.json` | `terrain.build` (committed) | web 3D view |
 | `web/public/terrain/slope/{id}.png`, `index.json` | `terrain.slope` (committed) | web slope overlay |
+
+Resort files also hold each day's `context` lines. Every resort file carries `fetched_at` and `status`
+(`ok` or `stale`); the probability files carry `fetched_at` too.
 
 The web app validates every file as it loads it (`web/src/data/validate*.ts`). The contract for all of
 them is `docs/design/00_contract_v0.md`.
@@ -99,19 +121,24 @@ Everything under `data/cache/` is git-ignored. Delete a folder to force a refres
 |---|---|
 | `forecast/raw/` | raw Open-Meteo responses (the fetch cache) |
 | `forecast/blended/` | one `.npz` per resort, the blended forecast; what `--offline` reads |
-| `forecast/ledger.jsonl`, `budget.jsonl` | cost of each request; the daily budget guard (stops at 6,000 weighted calls) |
+| `forecast/ledger.jsonl`, `budget.jsonl` | cost of each request; the budget guard that all processes share (refuses past 8,000 weighted calls a day or 4,000 an hour; the free limits are 10,000 and 5,000) |
+| `forecast/` (ensemble answers) | raw ensemble responses, kept 3 h |
 | `registry/`, `terrain/`, `dem/` | registry sources, filtered OpenSkiMap features, DEM tiles |
+| `logistics/` | raw routing answers, airport rows |
 | `avalanche/` | BRA XML, listings, URL checks |
 | `evaluation/`, `ml/` | observation downloads and request ledger; labels, features, parquet |
 
-## The three commands that run everything
+## The commands that run everything
 
 ```bash
 uv run python -m powder_atlas.pipeline        # forecasts (online, about 380 weighted calls) -> web/public/data/
 uv run python -m powder_atlas.avalanche.run   # bulletins -> web/public/data/avalanche/
+uv run python -m powder_atlas.probability.run # ensemble (online, about 370 weighted calls) -> web/public/data/probability/
 npm --prefix web run dev                      # the site at http://localhost:5173
 ```
 
-Add `--offline --allow-stale` to the first two to rebuild from the cache without any network.
-`fetch.run` alone only fills the cache. The manual workflow `.github/workflows/site.yml` does the same three
-steps in CI (with `npm run build` instead of `dev`) and uploads the site; publishing to Pages is optional and needs the owner to enable it.
+Add `--offline` to each (and `--allow-stale` to the pipeline) to rebuild from the cache without any network.
+`fetch.run` alone only fills the cache. The logistics file is not part of a refresh: it is committed, and
+`logistics.build` runs only when a resort or gateway changes. The manual workflow `.github/workflows/site.yml`
+does the same steps in CI (the ensemble step may fail without stopping the build, with `npm run build` instead
+of `dev`) and uploads the site; publishing to Pages is an opt-in input and needs the owner to enable Pages.

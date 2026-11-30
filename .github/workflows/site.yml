@@ -53,7 +53,7 @@ jobs:
       - run: uv sync --locked
 
       # Forecast fetch for all resorts. This calls the free, non-commercial
-      # Open-Meteo API: about 360 weighted calls per run (the free tier allows
+      # Open-Meteo API: about 380 weighted calls per run (the free tier allows
       # 600 per minute, 5,000 per hour and 10,000 per day). Open-Meteo limits by
       # IP address, and shared CI addresses can be rate-limited earlier than
       # expected. If that happens the run fails here, which is intended: the

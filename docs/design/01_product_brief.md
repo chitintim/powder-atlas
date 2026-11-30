@@ -1,6 +1,6 @@
 # Product brief
 
-Status: draft, 2026-11-30. Working name: `powder-atlas`.
+Status: updated 2026-11-30 to match what is built. Working name: `powder-atlas`.
 Related: `00_contract_v0.md` and the design notes `02` to `07` in this folder.
 
 ## One sentence
@@ -38,11 +38,13 @@ the answer in plain words.
    best, and when?
 3. Why? Which factors help (new snow, light snow, cold, calm) and which hurt
    (wind, sun, rain, crust, thin cover)?
-4. How sure are we? Lead time and agreement between two models set a low,
-   medium or high confidence (decision D8).
+4. How sure are we? Lead time, agreement between two models and data gaps set a
+   low, medium or high confidence (decision D8). Past days are never "high".
 5. Which marked runs sit in the best cells (the 3D view ranks them)?
 6. What does the official avalanche bulletin say, next to the forecast?
-7. Can I get there in time? (Later, `07_trip_planner.md`.)
+7. How likely is a powder day? (The "chance of fresh snow" block: a share of
+   ensemble members, not calibrated, never part of the score; `08_powder_day_probability.md`.)
+8. Can I get there in time? (The trip planner, beta, `07_trip_planner.md`.)
 
 ## What makes it different
 
@@ -60,7 +62,8 @@ The gaps come from research 07 §5.
   item 4; research 08).
 - Honest uncertainty instead of one precise number (research 07 §7): depths
   and densities are rounded and shown as ranges, and the app says when it does
-  not know what lies under new snow (early season, dry spells).
+  not know what lies under new snow (early season, dry spells). Days the weather
+  data do not reach are left out, not guessed.
 - Official avalanche context next to the score, never mixed with it
   (`06_safety_and_risk.md`).
 - A free 3D view that ranks runs by the snow in their cell. FATMAP closed in
@@ -100,12 +103,18 @@ The gaps come from research 07 §5.
 
 - 36 registry areas: 16 French Alps, 18 Japan (7 Hokkaido, 4 Tohoku, 7
   Niigata–Nagano) and 2 Utah benchmarks used to check the model.
-- 10 days: 3 past, today, 6 forecast, at a 09:00 local snapshot.
+- 10 days: 3 past, today, 6 forecast, at a 09:00 local snapshot. The fetch looks
+  back 10 days and ahead 8; days the data do not reach are omitted.
 - 24 cells per resort (3 bands × 8 directions), each with a 0 to 100 score,
   a class, flags and a "why".
-- Map, ranked list, day strip, resort page (rose, band table, hourly
-  timeline, provenance), 3D view with runs coloured by their cell's score and a
+- Map, ranked list, day strip, resort page (rose, band table, a "weather behind
+  it" block of plain sentences, the ensemble block, hourly timeline,
+  provenance), 3D view with runs coloured by their cell's score and a
   slope-angle overlay (30 degrees and steeper) as a toggle.
+- An ensemble "chance of fresh snow" per resort and day (51 ECMWF members, raw
+  shares), shown as its own block and a tag in the home list.
+- A trip planner page (beta), computed in the browser from committed logistics
+  data and editable assumptions. It never claims to know flights or prices.
 - Avalanche context in its own file per resort: the French BRA excerpt while it
   is current, always with a link to today's bulletin; links for the Japan
   Avalanche Network areas and for Utah; and, where we have no source, the
@@ -117,11 +126,13 @@ The gaps come from research 07 §5.
 
 - Track-out (how fast snow gets skied out), lift status, base depth, grooming
   or closures.
-- Ensemble probabilities (decision D8, later).
-- Machine learning. The v0 density is rules only. An ML model stays behind a
-  flag and is not expected to be decided this season (`05_evaluation_plan.md`).
+- Calibrated probabilities. The ensemble shares are not calibrated, and the
+  confidence mark is a rough guide.
+- Machine learning. The density rules are what the pipeline uses. A first
+  statistical model was evaluated and did not pass the acceptance rule, so none
+  is used (`evaluation/03_density_model.md`).
 - True cast shadows, off-piste zones.
-- The trip planner (designed, built later).
+- Flight search, prices, rail times (the planner has none), booking.
 - Any avalanche rating or route advice of our own.
 - Accounts, reports, alerts, other languages or imperial units.
 
@@ -131,8 +142,8 @@ The gaps come from research 07 §5.
    and our own files, and no request carries a key.
 2. All generated files validate against `00_contract_v0.md`.
 3. One pipeline run costs 400 weighted Open-Meteo calls or fewer
-   (`03_data_architecture.md` §5; measured about 295 to 303 with a 7-day
-   look-back, about 370 with the 10-day look-back now used).
+   (`03_data_architecture.md` §5; about 380 with the 10-day look-back and
+   8-day look-ahead now used). The ensemble stage costs about 370 more.
 4. Every cell has a "why" of 2 to 5 sentences with no unexplained jargon.
 5. Every avalanche panel carries the disclaimer, source, issue time, validity
    and link; a test fails the build if one is missing.

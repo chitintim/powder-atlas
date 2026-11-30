@@ -8,21 +8,25 @@ picture. New here? Read the root [README](../README.md), then
 
 - [STATUS.md](STATUS.md): the handover. What works, what was verified, what was decided.
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with the reason for each item.
-- [FIRST_TASKS.md](FIRST_TASKS.md): ten starter tasks, from an afternoon to a couple of weekends.
+- [FIRST_TASKS.md](FIRST_TASKS.md): thirteen starter tasks, from an afternoon to a couple of weekends.
 - [ARCHITECTURE.md](ARCHITECTURE.md): data flow, packages, files, time zones, caches.
+- [../DATA_LICENSES.md](../DATA_LICENSES.md): every data source, its licence, the credit we show, and what is unconfirmed.
+- [../CONTRIBUTING.md](../CONTRIBUTING.md): set-up, the checks CI runs, branch and test rules.
 
 ## design/
 
 Decisions and designs. Where a design and the code disagree, the code is the fact and the design is a bug to fix.
 
-- [00_contract_v0.md](design/00_contract_v0.md): the JSON files between the pipeline and the site. Edit it in the same pull request as the code.
+- [00_contract_v0.md](design/00_contract_v0.md): the JSON files between the pipeline and the site (forecast, avalanche, probability, terrain, slope and logistics files). Edit it in the same pull request as the code.
 - [01_product_brief.md](design/01_product_brief.md): who it is for, what it answers, what is out of scope.
 - [02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec: inputs, state, the six components, parameters, known limitations.
 - [03_data_architecture.md](design/03_data_architecture.md): pipeline stages, caching, the Open-Meteo budget, deployment design.
 - [04_ui_information_architecture.md](design/04_ui_information_architecture.md): pages, score scale, wording rules, accessibility, the 3D view.
-- [05_evaluation_plan.md](design/05_evaluation_plan.md): how each part is checked, the ski diary and the rule for shipping an ML model.
+- [05_evaluation_plan.md](design/05_evaluation_plan.md): how each part is checked, what has been run so far, the ski diary and the rule for shipping an ML model.
 - [06_safety_and_risk.md](design/06_safety_and_risk.md): the standing disclaimer and how official avalanche bulletins are shown.
-- [07_trip_planner.md](design/07_trip_planner.md): "can I get there?" design only; nothing built.
+- [07_trip_planner.md](design/07_trip_planner.md): "can I get there?": what is built (beta) and what is still assumption or open.
+- [08_powder_day_probability.md](design/08_powder_day_probability.md): the ensemble "chance of fresh snow": method, limits, how to check it later.
+- [09_regional_context.md](design/09_regional_context.md): the weather-context sentences per day: what is shown and what never is.
 - [review_2026-11-30.md](design/review_2026-11-30.md): a review of the designs, 40 findings and how each was resolved.
 
 ## research/
@@ -43,7 +47,9 @@ Sourced notes (dated 2026-11-30). Every claim is marked verified or unverified.
 
 Backtests and checks against observations. Failures are reported alongside successes.
 
+- [01_density_dataset.md](evaluation/01_density_dataset.md): the data card for the new-snow density training set (Swiss and US labels).
 - [02_first_observation_check.md](evaluation/02_first_observation_check.md): the model's past 10 days against SNOTEL, BRA and AMeDAS. A sanity check, not a validation.
-- The density dataset note (`01_density_dataset.md`) is being written with the `ml` package.
+- [03_density_model.md](evaluation/03_density_model.md): do statistical models beat the density rules? No model passed the acceptance rule; the rule blend is worse than a constant 10:1 on the Swiss data.
+- `figures/`: the plots used by the notes above.
 
 Anything unverified is marked as such. Keep files short and plain.

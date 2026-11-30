@@ -62,7 +62,8 @@ listed resorts); `generated_at` is when the files were built.
     {"provider": "Open-Meteo", "model": "jma_msm", "role": "surface+profile",
      "hours": [0, 78], "licence": "CC BY 4.0"}
   ],
-  "attribution": ["Weather data by Open-Meteo.com (CC BY 4.0)"],
+  "attribution": ["Weather data by Open-Meteo.com (CC BY 4.0)",
+                  "Resort data © OpenStreetMap contributors (ODbL), via OpenSkiMap"],
   "bands": [{"key": "base", "elevation_m": 570}, {"key": "mid", "elevation_m": 875}, {"key": "top", "elevation_m": 1180}],
   "aspects": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
   "days": [

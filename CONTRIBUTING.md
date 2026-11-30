@@ -8,7 +8,7 @@ two people from getting in each other's way. They are short on purpose.
 You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for you) and Node.js (current LTS; CI uses 24).
 
 ```bash
-uv sync                  # Python: runtime + the `dev` group (pytest, ruff)
+uv sync --all-groups     # Python: runtime + every dependency group below
 npm --prefix web ci      # front end, exact versions from package-lock.json
 ```
 
@@ -17,11 +17,12 @@ Optional Python dependency groups:
 | Group | Contains | You need it for |
 |---|---|---|
 | `dev` | pytest, ruff | everything (installed by default) |
-| `ml` | pandas, pyarrow, pyproj, scikit-learn, matplotlib | `powder_atlas.ml`, `powder_atlas.evaluation`, the tests under `tests/ml/` |
-| `terrain` | Pillow | rebuilding slope PNGs (`powder_atlas.terrain.slope`) |
+| `ml` | pandas, pyarrow, pyproj, scikit-learn, matplotlib | `powder_atlas.ml`, `powder_atlas.evaluation`, the tests under `tests/ml/` and `tests/evaluation/` |
+| `terrain` | Pillow | rebuilding slope PNGs (`powder_atlas.terrain.slope`) and its tests |
 
-`uv sync --all-groups` installs all of them. Run one command with a group by
-`uv run --group ml python -m ...`. Without the groups some tests are skipped.
+`uv sync --all-groups` installs all of them, and CI does the same. Run one command with a
+group by `uv run --group ml python -m ...`. Without the groups some tests are skipped, and CI
+fails on a skip that is not on its allow-list.
 
 ## The checks CI runs, and how to run them
 
@@ -42,6 +43,13 @@ The last command fails if any test was skipped that is not on the allow-list
 in that file. A silently skipped test must never keep CI green. Add an entry
 there only with a reason.
 
+**Tests.** pytest imports test modules by their base name, so two files called
+`test_x.py` in different folders clash. Give every test file a unique name
+(`tests/test_layout.py` fails the run if two share a name). Run the **full** suite,
+`uv run --all-groups pytest -q`, before you push, not only the folder you changed:
+a change in one package often breaks a test in another (the exporter, the pipeline and
+the contract are tested from several places).
+
 Web:
 
 ```bash
@@ -51,6 +59,14 @@ npm --prefix web test
 npm --prefix web run build
 npm --prefix web run check-dist       # fails if sample data leaked into the build
 ```
+
+Not run by CI, but run it after you generate data: `npm --prefix web run validate-data`
+checks the real files in `web/public/data/` against the validators the site uses.
+
+The manual `Site` workflow (`.github/workflows/site.yml`) is `workflow_dispatch` only.
+It builds the data and the site and uploads them as an artifact. Publishing to GitHub
+Pages is an opt-in input and needs the repository owner to enable Pages first. It has no
+schedule; adding one is the owner's decision.
 
 ## Branches and pull requests
 
@@ -76,8 +92,9 @@ then the **why** in the body: what problem, what you tried, what you decided. Th
 | Sourced research notes | `docs/research/` |
 | Evaluations and checks | `docs/evaluation/NN_topic.md` (failures included) |
 | Downloaded data | `data/cache/` (git-ignored, **never committed**) |
-| Built site data | `web/public/data/` (git-ignored, **never committed**) |
+| Built site data | `web/public/data/` (forecasts, `avalanche/`, `probability/`; git-ignored, **never committed**) |
 | Terrain files | `web/public/terrain/` (**committed** output, so CI and the site need no tile downloads) |
+| Logistics file | `web/public/logistics/transfers.json` (**committed**; built once from `registry/gateways.json`) |
 
 Keep the repo lean. Check file sizes before committing anything under `web/public/`.
 
@@ -85,7 +102,8 @@ Keep the repo lean. Check file sizes before committing anything under `web/publi
 
 - **No API keys, sign-ups or paid services.** Use key-less open data within its published terms.
 - **Be polite to servers.** Cache every response, pace requests, and send exactly this User-Agent: `powder-atlas/0.1 (open-source research)`. No personal details in requests.
-- **Open-Meteo budget.** One full pipeline run is about 380 weighted calls of 10,000 per day. Use `--offline` while you work.
+- **Open-Meteo budget.** One full pipeline run is about 380 weighted calls of 10,000 per day (10 days back, 8 ahead), and the ensemble stage is about 370 more. The client keeps a daily and an hourly budget across processes and refuses to pass it. Use `--offline` while you work.
+- **No sample data in production.** Sample data exists for the development server only. `npm run check-dist` must pass.
 - **Every modelling claim has a source, or is marked HEURISTIC** in `src/powder_atlas/snow/params.py`. Docs that state a model fact cite it. Backtests report failures as well as wins.
 - **Avalanche content, three rules.**
   1. Show official bulletins as published. Never change, average, upgrade, downgrade or summarise a danger level.
@@ -105,9 +123,13 @@ Keep the repo lean. Check file sizes before committing anything under `web/publi
    `uv run --group terrain python -m powder_atlas.terrain.slope --resort <id>`.
 4. French resorts: `uv run python -m powder_atlas.avalanche.run --rebuild-regions` assigns the bulletin massif.
 5. Check the region has a model plan (`src/powder_atlas/fetch/plan.py`), then run the pipeline for it:
-   `uv run python -m powder_atlas.pipeline --resort <id>`.
-6. Update the resort counts in the tests that fail (`tests/registry/`, `tests/terrain/`), run all checks, and
-   commit `registry/` and `web/public/terrain/`.
+   `uv run python -m powder_atlas.pipeline --resort <id>`, and the ensemble stage:
+   `uv run python -m powder_atlas.probability.run --resort <id>`.
+6. Trip planner: check `registry/gateways.json` lists the right gateway airports for the region, then
+   `uv run python -m powder_atlas.logistics.build` (routes the new rows once; it is capped and polite)
+   and commit `web/public/logistics/transfers.json`.
+7. Update the resort counts in the tests that fail (`tests/registry/`, `tests/terrain/`), run all checks, and
+   commit `registry/`, `web/public/terrain/` and `web/public/logistics/`.
 
 ## Change a model parameter
 

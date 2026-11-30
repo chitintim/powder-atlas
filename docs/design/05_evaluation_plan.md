@@ -1,6 +1,6 @@
 # Evaluation plan v0
 
-Status: draft, 2026-11-30 (decision D13). Model under test: `02_powder_quality_model.md`
+Status: plan, with the first results added 2026-11-30 (decision D13). Model under test: `02_powder_quality_model.md`
 (cited as "02§n"). Data sources and access status: research 01, 02, 04, 05.
 
 ## 0. Rules for every evaluation
@@ -17,6 +17,16 @@ Status: draft, 2026-11-30 (decision D13). Model under test: `02_powder_quality_m
   own height, not at band heights: this tests the method, not the registry.
 - **Label what is unvalidated** in the app until its evaluation exists. Japan has no open
   surface-class labels; the "How good is this?" page says so.
+
+## 0a. What has been run so far
+
+| Item | Result in one line | Note |
+|---|---|---|
+| Density dataset (§1 data) | 3,883 Swiss measured events (41 stations, 2016 to 2022) and 1,936 SNOTEL events (18 stations); French proxy not built | [01_density_dataset.md](../evaluation/01_density_dataset.md) |
+| Density model against the rules (§1) | **No model passed the acceptance rule; none is used.** Models cut the error from 30.4 to 21.6 kg/m³ against the rule blend, but the blend is worse than a constant 10:1 (26.0) and a training median (25.3); against the best constant the gain is 14 % with seasons held out and 7 % with stations held out. Heavy snow (above 150 kg/m³) fails the rule (error and bias). Rules 2 and 3 fail; rule 5 untested | [03_density_model.md](../evaluation/03_density_model.md) |
+| First observation check (§2, §3, partly §4) | One quiet 10-day stretch, 4 SNOTEL sites, 7 French massifs, 3 Japanese stations. Utah temperature too cold by 2 to 6 K; no consistent precipitation factor; below-cell extrapolation lost snow at some French resorts (since changed to a fixed standard lapse); rain-snow split right on clear Japanese cases, doubtful near 0 C | [02_first_observation_check.md](../evaluation/02_first_observation_check.md) |
+| Sanity invariants (§5b) | Automated tests in `tests/snow/test_invariants.py` | part of the suite |
+| Not started | shadow log (§6), ski diary (§5a), new-snow amount by lead (§3, beyond the first check), surface class labels (§4b to §4d), stability under parameter changes (§5c), the ensemble reliability check (§3b), the confidence monotony check | |
 
 | Source | What | Access (research 02, 04) |
 |---|---|---|
@@ -134,6 +144,17 @@ class on training winters only, never one universal factor, and only where the g
 **Confidence check.** Does `confidence = high` pick forecasts with smaller errors than `low`?
 Report median absolute error per class. Past days are capped at `medium` until this check is monotone. If it never is, rewrite 02§8.3.
 
+## 3b. Ensemble "chance of fresh snow" (design 08 §6)
+
+**Question.** When the ensemble block says "about 30 %", how often does a powder day or 15 cm happen?
+
+**Data.** Needs saved ensemble files (the files are overwritten at each run) matched to SNOTEL daily new
+snow and BRA `NEIGEFRAICHE`. Archiving has not started (FIRST_TASKS task 12).
+
+**Metrics.** Reliability by probability bin, Brier score against a climatology, and whether the members
+are under-dispersed (the share of observations outside the p10 to p90 range). Until this exists the app
+calls the numbers shares of members, not probabilities.
+
 ## 4. Surface classes and crust flags (02§5.3 d to f, 02§7)
 
 Hypotheses, not validated physics (02§11). Cheapest first.
@@ -226,6 +247,8 @@ first, or a wider uncertainty display.
   history access, and it is the first source of labels on forecast inputs.
 
 ## 7. First five evaluations, in order
+
+Status 2026-11-30: row 1 is done (negative, see §0a); row 2 and part of row 3 have a first pass in the first observation check.
 
 | # | Evaluation | Effort | Why first | Note |
 |---|---|---|---|---|

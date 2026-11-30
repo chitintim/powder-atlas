@@ -1,6 +1,6 @@
 # Data architecture
 
-Status: draft, 2026-11-30. Builds on `00_contract_v0.md` and decisions D2 to
+Status: updated 2026-11-30 to match the code. Builds on `00_contract_v0.md` and decisions D2 to
 D5, D10, D11. Model details: `02_powder_quality_model.md`. Anything marked
 unverified in the research notes is still unverified here.
 
@@ -14,13 +14,16 @@ our own files and map tiles.
 
 | # | Stage | Package | Reads | Writes | Runs |
 |---|---|---|---|---|---|
-| 1 | Fetch and blend | `fetch/` | registry; Open-Meteo forecast API | `data/cache/openmeteo/`, blended hourly table per resort with provenance per hour | each refresh |
-| 2 | Band meteorology | `physics/` | blended table | hourly values for each band: temperature, humidity, wind, wet-bulb, rain or snow split, new-snow density, slope irradiance per aspect | each refresh |
-| 3 | Snow-surface model, score and why | next stage | band meteorology | cell state over time; six components, `score`, `class`, `flags`, `why`, `confidence` | each refresh |
-| 4 | Export | next stage | stages 2 and 3, terrain | `web/public/data/index.json`, `resorts/{id}.json` | each refresh |
-| T | Terrain build | `terrain/` | OpenSkiMap runs and lifts dumps, Mapterhorn tiles | `web/public/terrain/{id}.json` (committed) | by hand, rarely |
+| 1 | Fetch and blend | `fetch/` | registry; Open-Meteo forecast API | `data/cache/forecast/` (raw answers, ledger, budget file), blended hourly table per resort with provenance per hour | each refresh |
+| 2 | Band meteorology | `snow/bandmet.py`, `physics/` | blended table | hourly values for each band: temperature, humidity, wind, wet-bulb, rain or snow split, new-snow density, slope irradiance per aspect | each refresh |
+| 3 | Snow-surface model, score and why | `snow/`, `score/` | band meteorology | cell state over time; six components, `score`, `class`, `flags`, `why`, `confidence` | each refresh |
+| C | Weather context | `context/` | band meteorology and the blended table | up to 3 plain sentences per day, `context` in each day of the resort file; description only | each refresh |
+| 4 | Export | `export/` | stages 2, 3 and C, terrain | `web/public/data/index.json`, `resorts/{id}.json` (with `fetched_at` and `status`) | each refresh |
+| E | Ensemble outlook | `fetch/ensemble.py`, `probability/` | Open-Meteo ensemble API (ECMWF, 51 members); cached band humidity and wind from stage 1 | `web/public/data/probability/{resort_id}.json`, `index.json`; raw member shares, not calibrated | each refresh, optional |
+| T | Terrain build | `terrain/` | OpenSkiMap runs and lifts dumps, Mapterhorn tiles | `web/public/terrain/{id}.json` and `terrain/slope/{id}.png` (committed) | by hand, rarely |
+| L | Logistics build | `logistics/` | `registry/gateways.json`, OurAirports, Wikidata, FOSSGIS OSRM | `web/public/logistics/transfers.json` (committed) | by hand, once per resort or gateway change |
 | A | Avalanche ingest | `avalanche/` | data.gouv BRA files, massif polygons, `registry/avalanche_regions.json` | one file per registry resort, `web/public/data/avalanche/{resort_id}.json` (36 files; `00_contract_v0.md`, "Avalanche files") | each refresh |
-| M | ML training | `ml/` | SLF EnviDat, SNOTEL, Open-Meteo historical APIs | a model file behind a flag (decision D9) | offline, by hand |
+| M | Density dataset and model evaluation | `ml/` | SLF EnviDat, SNOTEL, Open-Meteo historical APIs | tables and notes in `docs/evaluation/`. No model file: none passed the acceptance rule (decision D9) | offline, by hand |
 
 Stage 0, the registry, is done. Stage 1 in detail (decisions D3 and D4):
 
@@ -28,7 +31,7 @@ Stage 0, the registry, is done. Stage 1 in detail (decisions D3 and D4):
   Kiroro it matched ECMWF IFS 72 of 72 hours, not JMA MSM).
 - Fixed parameters: `cell_selection=nearest`, `elevation=nan` (the response
   then reports the model's own cell height), hourly, `past_days=10`,
-  `forecast_days=7`, `timezone=GMT`, wind in m/s; we convert to local time.
+  `forecast_days=8`, `timezone=GMT`, wind in m/s; we convert to local time.
   Total `precipitation` only: not `snowfall` (a fixed 0.7 cm per mm, research
   01 §3.5) and not `elevation=` downscaling (research 01 §4.2). Each model is
   requested on its own, because a multi-model request reports only the first
@@ -48,7 +51,7 @@ Stage 0, the registry, is done. Stage 1 in detail (decisions D3 and D4):
   totals differ by more than a factor of 2) is in `02_powder_quality_model.md`;
   the measured steps are reported.
 - Fail loudly if a model returns all nulls inside its domain (research 01 §9
-  item 11). The fetch agent confirms model ids by test calls (D4).
+  item 11). Model ids are confirmed by test calls (D4).
 - Levels (live test calls; they correct research 01 §3.6): all six pressure
   levels 925, 850, 800, 700, 600 and 500 hPa are present for JMA MSM (it reaches
   500 hPa), AROME France (229 h, five variables each) and both GFS models. IFS
@@ -58,6 +61,8 @@ Stage 0, the registry, is done. Stage 1 in detail (decisions D3 and D4):
   null) and present only for GFS. We derive the freezing level from the
   temperature profile for every resort, so it matches the column used for band
   temperature (`02_powder_quality_model.md`).
+- The client keeps a daily and an hourly budget in a file shared by every process
+  (§5), and stops at once on HTTP 429.
 - `past_days=10` returns archived forecasts, not analyses (research 01 §9 item
   8, untested live). Three past days are shown; the rest is model spin-up and
   the look-back for old snow. Ten days, not seven, so a storm a week ago is
@@ -70,13 +75,18 @@ flowchart TD
   OM[(Open-Meteo forecast API)] --> FETCH
   FETCH --> PHYS[band meteorology] --> SURF[snow-surface model]
   SURF --> SCORE[score, class, flags, why] --> EXPORT[export JSON]
+  PHYS --> CTX[weather context sentences] --> EXPORT
+  OMENS[(Open-Meteo ensemble API)] --> ENS[ensemble shares] --> PROB[web/public/data/probability]
+  FETCH -.cached band weather.-> ENS
+  PROB --> SITE
+  OURA[(OurAirports, FOSSGIS OSRM)] --> LOG[logistics build, by hand] --> LJSON[web/public/logistics - committed] --> SITE
   BRA[(data.gouv BRA files, massif polygons)] --> AVY[avalanche ingest] --> DATA
   REG --> AVY
   EXPORT --> DATA[web/public/data - generated, git-ignored]
   OSK[(OpenSkiMap dumps, Mapterhorn DEM)] --> TERR[terrain build]
   REG --> TERR --> TJSON[web/public/terrain - committed]
-  HIST[(SLF EnviDat, SNOTEL, Open-Meteo history)] --> ML[ML training, offline]
-  ML -. behind a flag .-> PHYS
+  HIST[(SLF EnviDat, SNOTEL, Open-Meteo history)] --> ML[density evaluation, offline]
+  ML -. no model passed: not wired in .-> PHYS
   DATA --> SITE[Vite build, base ./]
   TJSON --> SITE --> PAGES[GitHub Pages - not enabled]
   TILES[(OpenFreeMap, Mapterhorn tiles)] --> BROWSER[browser]
@@ -101,6 +111,7 @@ needs a key.
 | Source | Endpoint family | Licence | Attribution string | Limits and our budget |
 |---|---|---|---|---|
 | Open-Meteo forecast | `api.open-meteo.com/v1/forecast` | CC BY 4.0, non-commercial free tier (research 01 §1.3, §1.4) | Built by the pipeline from `sources[]`. (1) `Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com`. (2) `Forecast values are modified and combined by powder-atlas; scores and indices derived from model data of {JMA / Météo-France / ECMWF / NOAA} via Open-Meteo`, naming the services actually used (research 01 §1.4; exact wording at open-meteo.com/en/licence to confirm). | 600 per minute, 5,000 per hour, 10,000 per day, 300,000 per month, per IP (research 01 §1.1). Our budget in section 5. |
+| Open-Meteo ensemble | `ensemble-api.open-meteo.com/v1/ensemble` | CC BY 4.0, non-commercial free tier; ECMWF open data CC BY 4.0 | `Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com` and `Ensemble forecast: ECMWF open data (CC BY 4.0), via Open-Meteo. Probabilities are derived from it by powder-atlas (modified data).` | Same pool. 12 locations per request, 3 requests, about 367 weighted calls per full run; answers cached 3 h. |
 | Open-Meteo history (offline only) | `archive-api`, `historical-forecast-api`, `previous-runs-api` | same | same | Same pool. ML and evaluation runs are spread over several days (research 01 §6.4). |
 | Météo-France BRA and massif polygons, via data.gouv | `files.data.gouv.fr/meteofrance/data/BULLETIN/BRA/{Y}/{M}/{D}/xml/` | Licence Ouverte 2.0 (research 05 §A.4) | `Source: Météo-France, BRA, Licence Ouverte v2.0, updated {DATEBULLETIN}` (research 05 §D row 1; licence text itself unverified there) | No limit stated. We read about 36 files of about 14 KB per refresh, at most 1 request per second (our rule). Massif file 375 KB (research 05 §A.4; fallback EAWS regions, CC0). Runs about 2 days behind (research 05 §0). |
 | OpenSkiData dumps | `tiles.openskimap.org/geojson/{ski_areas,runs,lifts}.geojson` | ODbL (research 06 §C2) | `Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who's On First, © Mapterhorn` (research 06 §C2, copied as published). (3) This string, verbatim, is written to `terrain/{id}.json` and printed on `#/about`. | At most one download per day. Runs 852 MB, lifts 120 MB, ski areas 21 MB. Stream-filter, never commit (research 06 §C2). |
@@ -108,26 +119,26 @@ needs a key.
 | OpenFreeMap basemap | `tiles.openfreemap.org/styles/liberty` | ODbL data, OpenMapTiles | `OpenFreeMap © OpenMapTiles, data from OpenStreetMap` (research 06 §B) | No key, no general limit, no SLA, may stop at any time. Bulk harvesting forbidden. |
 | JAN area pages (Japan) | `data.nadare.jp/avalanche_areas/{area}/latest` | none ("All Rights Reserved", research 05 §A.7) | link text only | Deep links only. Never fetched or copied. |
 | VersaTiles and AWS Terrain Tiles (fallbacks) | `tiles.versatiles.org`; `s3.amazonaws.com/elevation-tiles-prod` | OSM ODbL; per-source DEM terms | `© OpenStreetMap contributors, VersaTiles` (wording unverified); Tilezen attribution page | VersaTiles policy not read; AWS tiles are 30 m SRTM in Japan, max zoom 15 (research 06 §A1) |
-| SLF EnviDat and SNOTEL (training) | `envidat.ch` dataset 10.16904/envidat.590; NRCS AWDB REST API | CC BY 4.0 (research 02 §B7); NRCS terms in research 02 §B1 | dataset citation; NRCS | One-off pulls, spaced. |
-| OSRM, Geofabrik (trip planner, later) | see `07_trip_planner.md` | ODbL | `© OpenStreetMap contributors` | 1 request per second on the demo server (research 09 §C.1). |
+| SLF EnviDat, SNOTEL, JMA AMeDAS (evaluation and density work) | `envidat.ch` dataset 10.16904/envidat.590; NRCS AWDB REST API; `jma.go.jp/bosai/amedas` | CC BY 4.0 (research 02 §B7); NRCS terms in research 02 §B1; JMA Public Data License 1.0 | dataset citation; NRCS; JMA | One-off pulls, spaced, cached. Not shown in the app. |
+| OurAirports, Wikidata, FOSSGIS OSRM (trip planner) | `ourairports.com` CSV; `wikidata.org`; `routing.openstreetmap.de` | public domain; CC0; ODbL for the map data, server usage policy | `© OpenStreetMap contributors (ODbL)`, `Routing: Project OSRM via FOSSGIS`, `Airport data: OurAirports (public domain)` | At most 220 routing requests in total, one at a time, at least 1.5 s apart, cached; never from the browser. |
 
 ## 5. Open-Meteo budget
 
 One location in one request costs max(1, variables × models ÷ 10); a request
 of 14 days or less has no day multiplier, and a longer one is multiplied by
 days ÷ 14 (research 01 §1.2). With `past_days=7` and `forecast_days=7` a
-request is exactly 14 days. With `past_days=10` it is 17 days, a multiplier of
-17 ÷ 14 = 1.21.
+request is exactly 14 days. The code now uses `past_days=10` and
+`forecast_days=8`: 18 days, a multiplier of 18 ÷ 14 = 1.29.
 
 One location per resort, one request per model. Bands come from our own
 vertical interpolation, not extra locations. Each request asks for the surface
 variables the model really has and the six pressure levels (temperature,
 humidity, wind speed, wind direction and geopotential height each).
 
-Measured from the recorded ledger (`data/cache/forecast/ledger.jsonl`), full
-run, 11 requests:
+First measured from the recorded ledger (`data/cache/forecast/ledger.jsonl`), full
+run, 11 requests, with the earlier 7 days back and 7 ahead (14 days, no multiplier):
 
-| Block | Resorts | Model request | Cost, 7-day look-back |
+| Block | Resorts | Model request | Cost, 14-day window |
 |---|---|---|---|
 | Japan, high resolution | 18 | `jma_msm` | 73.8 |
 | Japan, global | 18 | `ecmwf_ifs025` | 68.4 |
@@ -136,22 +147,29 @@ run, 11 requests:
 | Utah | 2 | `gfs_hrrr` 8.8, `gfs_global` 8.8, `ecmwf_ifs025` 7.6 | 25.2 |
 | **One run** | 36 | | **295.4** |
 
-- The ledger sums to 303.3 for 13 requests, which includes two small extra
-  calls. So one run costs about 295 to 303 weighted calls with the 7-day
-  look-back. The 10-day look-back now adopted costs 358.7 for the 11 requests
-  and about 370 with the extras. Decision D4 allows about 400; we use about 90
-  percent of it. Fourteen past days would cost about 455 and is not
-  affordable. Billed retries (one in ten requests) add about 30.
+- The ledger summed to 303.3 for 13 requests, which included two small extra
+  calls. With the window now used (10 days back, 8 ahead, 18 days) the same
+  requests cost 295.4 × 18 ÷ 14, about 380 weighted calls for one run. Decision
+  D4 allows about 400; we use about 95 percent of it. Fourteen past days would
+  not be affordable. Billed retries (one in ten requests) add about 30.
+- The ensemble stage is separate: 2 variables × 51 members ÷ 10 = 10.2 per
+  location, 367.2 for 36 resorts in 3 requests of 12 locations. A full refresh of
+  both stages is about 750 weighted calls, 7.5 percent of the daily 10,000.
 - The earlier estimate of 254.4 assumed one multi-model request and AROME
   without levels. It was wrong by about 19 percent and is replaced by the
   measured figures.
-- Largest request about 61 (AROME France, 10 days), against 600 per minute
-  (research 01 §1.1). Four runs a day: about 4 × 370 = 1,480, or 14.8 percent
-  of 10,000. Thirty days: about 44,400, or 14.8 percent of 300,000.
+- Largest deterministic request about 65 (AROME France), the largest ensemble
+  request 122.4, against 600 per minute (research 01 §1.1). Four deterministic
+  runs a day: about 4 × 380 = 1,520, or 15 percent of 10,000. Four runs of both
+  stages: about 3,000, or 30 percent of the daily allowance and 30 percent of
+  the 300,000 a month.
 - The daily 10,000 is shared by everything on this machine (D4). Headers show
-  only the per-minute window (research 01 §1.1), so the pipeline keeps a
-  ledger, `data/cache/budget.jsonl`, and refuses a run that would take the UTC
-  day past 6,000. When the day resets is undocumented in research 01.
+  only the per-minute window (research 01 §1.1), so every process writes to one
+  shared ledger (`data/cache/forecast/ledger.jsonl` and a budget file in the
+  same folder). A live request is refused when today's UTC total plus its
+  estimate would pass 8,000, or the last 60 minutes would pass 4,000 (the free
+  limits are 10,000 and 5,000). After an HTTP 429 a blocked-until record stops
+  every process. When the day resets is undocumented in research 01.
 - A shared CI IP may be limited earlier (research 01 §10.4, untestable
   there). On HTTP 429, back off using `retry-after`.
 
@@ -160,7 +178,7 @@ run, 11 requests:
 `data/cache/` is git-ignored (repository rules), as is the generated
 `web/public/data/`. `web/public/terrain/` is committed. Maximum ages:
 
-- Open-Meteo responses 2 h (a force flag overrides): stops double spending
+- Open-Meteo responses 2 h; ensemble answers 3 h (a force flag overrides): stops double spending
   on a repeated run; model runs change every 3 to 6 h (research 01 §2.1).
 - BRA XML 6 h. Massif polygons 30 days. Mapterhorn tiles 7 days (the host
   sends `max-age=604800`, research 06 §A2).
@@ -175,6 +193,8 @@ Targets are design estimates from the contract examples, not measurements.
 | File | Content | Raw target | Notes |
 |---|---|---|---|
 | `data/index.json` | 36 resorts, 10 outlook entries each (about 250 bytes) | 150 KB or less (about 100 KB expected) | loaded by the map page |
+| `data/probability/{id}.json`, `index.json` | ensemble shares per band and day; the index has the mid band only | per resort a few KB; index small | 37 files, optional: no file means no ensemble block |
+| `logistics/transfers.json` | 26 airports, 4 rail hubs, 6 London origins, gateways per resort | about 45 KB | committed, loaded only by the trip page |
 | `data/resorts/{id}.json` | 10 days × 24 cells (about 470 bytes each, about 113 KB, with the two depth-range fields), band summaries, hourly arrays | 250 KB or less (about 160 KB expected) | gzip on Pages (Pages serves gzip, research 06 §E2) |
 | `data/avalanche/{id}.json` | one avalanche file per resort (status, link, message, and for France the unchanged excerpt) | 20 KB or less | 36 files, written by stage A |
 | `terrain/index.json` | per resort: run and lift counts, counts by aspect and band, bounding box, suggested camera, coverage note (contract) | 30 KB or less | loaded by the 3D view and the list |
@@ -186,8 +206,9 @@ Targets are design estimates from the contract examples, not measurements.
   point: two terrain files from one area, split by side, or one shared file.
   The contract says one file per resort id.
 - Contract additions made with the code (`00_contract_v0.md`): `status` (`ok`
-  or `stale`) at the top of each resort file, `confidence` in each outlook
-  entry, and the depth-range fields in each cell. The avalanche context is not
+  or `stale`) and `fetched_at` at the top of each resort file, `confidence` in
+  each outlook entry, the depth-range fields in each cell, `context` lines in
+  each day, and the probability, slope and logistics files. The avalanche context is not
   a block in the resort file: it is the per-resort files above, with statuses
   `current`, `expired`, `none_in_season`, `no_official_bulletin` and
   `link_only`. Where we have no bulletin source the message is: "We have no
@@ -196,7 +217,7 @@ Targets are design estimates from the contract examples, not measurements.
 
 ## 8. Refresh cadence
 
-Now: manual only, `workflow_dispatch` or a local run (decision D2).
+Now: manual only, a local run or the `Site` workflow (`workflow_dispatch`, decision D2).
 
 Later, a schedule, which needs the owner's go-ahead. Four runs a day, about 3
 hours after the 00, 06, 12 and 18 UTC model runs (research 01 §10.1), such as
@@ -208,26 +229,34 @@ have rules in public repositories that we recall but have not verified; a
 failing schedule makes noise. Open-Meteo is non-commercial only, so no ads or
 paid tier later (research 01 §1.3, §13 item 8).
 
-## 9. Deployment design (GitHub Pages)
+## 9. Deployment (GitHub Pages)
 
-One workflow, `deploy.yml`, trigger `workflow_dispatch` only, input `refresh`.
+Built: one manual workflow, `.github/workflows/site.yml` (named `Site`), trigger
+`workflow_dispatch` only, with a boolean input `publish` (default false). It has no
+schedule and no secrets. What it does:
 
-1. Check out; set up uv and Node as `ci.yml` does.
-2. Download the currently published site's data files into
-   `web/public/data/` as last-good data (skip if none yet).
-3. If `refresh` is true, run stages 1 to 4 and A; each resort that succeeds
-   overwrites its file.
-4. Fail the job, publishing nothing, if more than 20 percent of resorts would
-   be stale (our assumption) or a model returned all nulls for its region.
-5. `npm ci`, `npm run build` with `base: './'` (already in `vite.config.ts`);
-   hash routes need no server rewrite.
-6. Upload `web/dist` with the official upload-pages-artifact action, deploy
-   with deploy-pages, pin versions. Permissions `contents: read`,
-   `pages: write`, `id-token: write`; one concurrency group.
+1. Check out; set up uv and Node.
+2. Run the pipeline for all resorts, then the avalanche stage, then the ensemble
+   stage (`continue-on-error`: without it the pages simply have no ensemble
+   block).
+3. Check the data: `index.json` exists, at least 30 resorts and 30 resort files,
+   and no resort file is `stale`; print the avalanche statuses.
+4. `npm ci`, `npm run build` with `base: './'`, then `npm run check-dist` (fails if
+   sample data is in the build). Hash routes need no server rewrite.
+5. Upload `web/dist` as an ordinary artifact (`site`, kept 7 days), so the site
+   can be downloaded and looked at without publishing.
+6. Only if `publish` is ticked: upload the Pages artifact and deploy it
+   (permissions `pages: write`, `id-token: write`; one concurrency group).
 
-Status: **not enabled.** Until the owner follows the clicks below, the deploy
-job fails harmlessly. The clicks come from general knowledge of GitHub, not
-the research. Check them against current GitHub documentation.
+Not built, from the earlier design: downloading the last published data as a
+fallback, and per-resort fallback to last-good files in CI. A resort that fails
+in the pipeline keeps its previous file locally (`status: "stale"`); in CI a
+stale file fails the check.
+
+Status: **Pages is not enabled and nothing is published.** Without `publish`
+the workflow works with Pages switched off. To publish, the owner does the clicks
+below first. The clicks come from general knowledge of GitHub, not the research. Check
+them against current GitHub documentation.
 
 1. Repository on GitHub, **Settings**, **Pages**.
 2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
@@ -235,7 +264,7 @@ the research. Check them against current GitHub documentation.
 4. **Settings**, **Actions**, **General**: workflows allowed to run.
 5. **Settings**, **Environments**, **github-pages**: keep the default rule, or
    add the owner as required reviewer.
-6. **Actions** tab, **Deploy**, **Run workflow**, `refresh` true.
+6. **Actions** tab, **Site**, **Run workflow**, tick `publish`.
 7. Open the URL shown on the Pages settings page. No analytics.
 
 ## 10. Failure handling
@@ -267,7 +296,7 @@ the research. Check them against current GitHub documentation.
 - [ ] Licence Ouverte 2.0 (BRA, massifs): name the producer, give the date of
   last update, no endorsement, no change of meaning (research 05 §A.4; licence
   text unverified there). JAN: link only (research 05 §A.7).
-- [ ] No source from §13 is used. Fill in `DATA_LICENSES.md` (all rows TBC).
+- [ ] No source from §13 is used. `DATA_LICENSES.md` is filled in; its list of unconfirmed items is still open.
 
 ## 12. Privacy
 
