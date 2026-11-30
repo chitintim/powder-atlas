@@ -15,6 +15,7 @@ from powder_atlas.fetch.openmeteo import (
     RateLimited,
     estimate_cost,
 )
+from powder_atlas.fetch.plan import FORECAST_DAYS, PAST_DAYS
 
 HOURLY = ["temperature_2m", "precipitation"]
 
@@ -65,7 +66,7 @@ def test_request_parameters_and_user_agent(tmp_path):
     assert q["cell_selection"] == "nearest"
     assert q["elevation"] == "nan,nan"
     assert q["timezone"] == "GMT" and q["wind_speed_unit"] == "ms"
-    assert q["past_days"] == "7" and q["forecast_days"] == "7"
+    assert q["past_days"] == str(PAST_DAYS) == "10" and q["forecast_days"] == str(FORECAST_DAYS)
     assert q["latitude"] == "43.0628,45.4463" and q["longitude"] == "141.0057,6.9772"
     assert q["hourly"] == "temperature_2m,precipitation"
     assert calls[0].headers["user-agent"] == USER_AGENT == "powder-atlas/0.1 (open-source research)"
@@ -96,7 +97,7 @@ def test_cost_from_header_else_estimate(tmp_path):
 
     client2, _, _ = make_client(tmp_path / "b", no_header)
     client2.forecast([1.0], [2.0], "m", ["a"] * 25)  # 25 variables -> 2.5
-    assert client2.spent == pytest.approx(2.5)
+    assert client2.spent == pytest.approx(2.5 * (PAST_DAYS + FORECAST_DAYS) / 14)
 
 
 def test_budget_guard_raises_before_the_request(tmp_path):
@@ -230,3 +231,9 @@ def test_cache_file_is_plain_json(tmp_path):
     assert len(files) == 1
     entry = json.loads(files[0].read_text())
     assert entry["params"]["models"] == "m" and "response" in entry
+
+
+def test_cost_estimate_scales_beyond_14_days(tmp_path):
+    client, _, _ = make_client(tmp_path, ok)
+    # 44 variables, 1 location, 17 days -> 4.4 * 17/14
+    assert estimate_cost(44, 1, 1, PAST_DAYS + FORECAST_DAYS) == pytest.approx(4.4 * 17 / 14)

@@ -7,7 +7,9 @@ from _synth import make_location
 from powder_atlas.fetch.models import ResortForecast
 from powder_atlas.fetch.openmeteo import BudgetExceeded, OpenMeteoClient
 from powder_atlas.fetch.plan import (
+    FORECAST_DAYS,
     LEVELS_HPA,
+    PAST_DAYS,
     PLANS,
     PROFILE_VARS,
     SURFACE_VARS,
@@ -48,7 +50,7 @@ def test_full_run_cost_estimate_is_within_the_agreed_budget():
     total = 0.0
     for r in reg.resorts:
         for m in plan_for_region(r.region).models:
-            total += len(m.hourly_variables()) / 10.0
+            total += len(m.hourly_variables()) / 10.0 * (PAST_DAYS + FORECAST_DAYS) / 14
     assert total <= 400
 
 
@@ -60,7 +62,10 @@ def fake_transport(log: list):
         hourly = q["hourly"].split(",")
         # the model's own height: different per model so bookkeeping is visible
         elev = 1000.0 + (sum(map(ord, q["models"])) % 500)
-        locs = [make_location(hourly, 24 * 14, elevation=elev, base=float(i)) for i in range(n)]
+        locs = [
+            make_location(hourly, 24 * (PAST_DAYS + FORECAST_DAYS), elevation=elev, base=float(i))
+            for i in range(n)
+        ]
         cost = max(1.0, len(hourly) / 10) * n
         return httpx.Response(
             200, json=locs if n > 1 else locs[0], headers={"x-ratelimit-cost": str(cost)}

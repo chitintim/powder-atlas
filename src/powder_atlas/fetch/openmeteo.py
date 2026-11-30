@@ -10,7 +10,8 @@ Request settings (decision D3 plus the test calls in ``plan.py``):
   90 m DEM height of the point, shift the temperature to it and report that DEM height, hiding
   the model's own cell height. With ``nan`` the temperature is the raw cell value and the
   response ``elevation`` is the cell height. We never use Open-Meteo's own downscaling.
-* ``timezone=GMT``, ``wind_speed_unit=ms``, ``past_days=7``, ``forecast_days=7``.
+* ``timezone=GMT``, ``wind_speed_unit=ms``, ``past_days=PAST_DAYS`` (10) and
+  ``forecast_days=FORECAST_DAYS`` (7); both are named settings in ``plan.py``.
 * Several coordinates per request: ``latitude=a,b,c&longitude=x,y,z&elevation=nan,nan,nan``.
   The answer is a JSON list with one object per coordinate (a single coordinate gives a plain
   object; :meth:`OpenMeteoClient.forecast` always returns a list).
@@ -35,13 +36,13 @@ from pathlib import Path
 
 import httpx
 
+from powder_atlas.fetch.plan import FORECAST_DAYS, PAST_DAYS
+
 API_URL = "https://api.open-meteo.com/v1/forecast"
 USER_AGENT = "powder-atlas/0.1 (open-source research)"
 DEFAULT_BUDGET = 600.0
 DEFAULT_MAX_AGE_S = 60 * 60
 MIN_INTERVAL_S = 0.3
-PAST_DAYS = 7
-FORECAST_DAYS = 7
 DEFAULT_CACHE_DIR = Path("data/cache/forecast")
 
 

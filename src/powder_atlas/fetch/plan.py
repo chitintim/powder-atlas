@@ -5,8 +5,12 @@ resolution); later ones are fall-backs used where the earlier ones have no finit
 Every model is requested on its own, with exactly the variables and levels it really returns,
 so the weighted cost stays low and its grid-cell height is known exactly.
 
-Live test results, 2026-11-30 ~16:00 UTC (``past_days=7``, ``forecast_days=7``,
-``cell_selection=nearest``, ``elevation=nan``). Counts are hours with data out of 336.
+Live test results, 2026-11-30 ~16:00 UTC (``past_days=7`` then, now 10;
+``forecast_days=7``,
+``cell_selection=nearest``, ``elevation=nan``). Counts are hours with data out of 336
+(the 7+7 day window of the tests; the live window is PAST_DAYS + FORECAST_DAYS days).
+Re-check with past_days=10: every primary model returned all 240 past hours (MSM 319 h,
+AROME 304 h, HRRR 301 h of data in total), so no early-hour fallback was needed.
 
 Kiroro (Hokkaido), ``jma_msm`` vs ``ecmwf_ifs025``
   * jma_msm: 247 h of surface data (to ~+3.4 d). Gives 2 m temperature, humidity, dew point,
@@ -47,6 +51,11 @@ Other facts found by test calls
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+# Look-back and look-ahead in days. The single place to change them; the client, the cost
+# estimate and the tests all read these.
+PAST_DAYS = 10
+FORECAST_DAYS = 7
 
 LEVELS_HPA: tuple[int, ...] = (925, 850, 800, 700, 600, 500)
 
