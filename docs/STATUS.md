@@ -85,7 +85,7 @@ own reasoning.
 
 Counts are from fresh runs on 2026-11-30.
 
-- **Python tests:** 1,307 passed (`uv run --all-groups pytest -q`).
+- **Python tests:** 1,309 passed (`uv run --all-groups pytest -q`).
 - **Front-end tests:** 740 passed (`npm --prefix web test`).
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
@@ -190,8 +190,11 @@ Late November had little snow where we looked, so most days were zero against ze
   the grid cell from the cold surface temperature, sat too low (mean error 317 m
   before, 368 m after), and La Grave lost snow (ratio 0.94 to 0.50). The freezing
   level is now extended from the free air instead, which brought its mean error
-  to 164 m with no resort worse; the La Grave loss remains. A fix chosen because
-  of this check cannot be validated by the same check.
+  to 164 m with no resort worse. The La Grave "loss" turned out not to be one:
+  the earlier 0.94 came from an over-cooled base band at 1457 m being compared
+  with a bulletin figure for 1800 m; at 1800 m the model now gives 1.23 of the
+  bulletin ([evaluation 05](evaluation/05_band_temperature_below_cell.md)). A fix
+  chosen because of this check cannot be validated by the same check.
 - Japan: the rain and snow split went the right way on the clear cases. It missed
   Nozawa Onsen on 29 Nov (3 of 48 mm as snow at about 0 C), and the station read 5 K
   warmer than the model.
@@ -315,6 +318,6 @@ Nothing in this list has been done.
 - [design/02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec, with worked examples
 - [design/review_2026-11-30.md](design/review_2026-11-30.md): the design review and its Resolution
 - [design/10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive
-- [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md), [04_model_handover.md](evaluation/04_model_handover.md)
+- [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md), [04_model_handover.md](evaluation/04_model_handover.md), [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md)
 - [DATA_LICENSES.md](../DATA_LICENSES.md): every data source, credit string and unconfirmed item
 - [CONTRIBUTING.md](../CONTRIBUTING.md)

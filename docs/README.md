@@ -53,6 +53,7 @@ Backtests and checks against observations. Failures are reported alongside succe
 - [02_first_observation_check.md](evaluation/02_first_observation_check.md): the model's past 10 days against SNOTEL, BRA and AMeDAS. A sanity check, not a validation.
 - [03_density_model.md](evaluation/03_density_model.md): do statistical models beat the density rules? No model passed the acceptance rule; the rule blend is worse than a constant 10:1 on the Swiss data.
 - `evaluation/04_model_handover.md`: the temperature step where the forecast switches weather model, measured, with two corrections tried and not adopted.
+- `evaluation/05_band_temperature_below_cell.md`: why one resort seemed to lose snow after the lapse fix, and the experiment to run next.
 - `figures/`: the plots used by the notes above.
 
 Anything unverified is marked as such. Keep files short and plain.
