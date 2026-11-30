@@ -53,6 +53,27 @@ export function renderErrorView(message: string): View {
   };
 }
 
+/** The trip planner is a separate chunk (with its own CSS); it loads when #/trip opens. */
+export function createLazyTripView(store: Store | null, now?: () => number): View {
+  const holder = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Trip planner (beta)')), h('p', { role: 'status' }, 'Loading the trip planner…'));
+  let inner: View | null = null;
+  let destroyed = false;
+  const ready = import('./views/trip')
+    .then(async ({ createTripView }) => {
+      if (destroyed) return;
+      inner = createTripView({ store, ...(now ? { now } : {}) });
+      const hadFocus = holder.contains(document.activeElement) || document.activeElement === document.body;
+      holder.replaceWith(inner.el);
+      if (hadFocus) inner.el.querySelector<HTMLElement>('#page-heading')?.focus({ preventScroll: true });
+      await inner.ready;
+    })
+    .catch(() => {
+      if (destroyed) return;
+      holder.replaceChildren(h('h1', { id: 'page-heading', tabindex: '-1' }, 'Trip planner (beta)'), h('p', { role: 'alert', class: 'error' }, 'The trip planner could not load. Check your connection and reload.'));
+    });
+  return { el: holder, title: 'Trip planner (beta)', ready, destroy: () => { destroyed = true; inner?.destroy?.(); } };
+}
+
 export function createApp(root: HTMLElement, store: Store | null, loadError: string | null = null, options: AppOptions = {}): App {
   const session: Session = { day: 0, region: null };
   let current: View | null = null;
@@ -62,6 +83,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
     'nav',
     { class: 'site-nav', 'aria-label': 'Main' },
     h('a', { href: '#/', 'data-nav': 'home' }, 'Resorts'),
+    h('a', { href: '#/trip', 'data-nav': 'trip' }, 'Trip planner (beta)'),
     h('a', { href: '#/about', 'data-nav': 'about' }, 'About'),
   );
   const header = h(
@@ -110,7 +132,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
 
   function mark(route: Route): void {
     nav.querySelectorAll('a').forEach((a) => {
-      const on = (route.name === 'about' && a.dataset.nav === 'about') || ((route.name === 'home' || route.name === 'resort') && a.dataset.nav === 'home');
+      const on = (route.name === 'about' && a.dataset.nav === 'about') || (route.name === 'trip' && a.dataset.nav === 'trip') || ((route.name === 'home' || route.name === 'resort') && a.dataset.nav === 'home');
       if (on) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
@@ -127,7 +149,10 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
     current = null;
     mark(route);
     let view: View;
-    if (!store && options.noData) {
+    if (route.name === 'trip') {
+      // The planner needs no forecast: without one it still shows what is reachable, just without scores.
+      view = createLazyTripView(store, options.now);
+    } else if (!store && options.noData) {
       view = renderNoDataView();
     } else if (loadError || !store) {
       view = renderErrorView(loadError ?? 'No data could be loaded.');

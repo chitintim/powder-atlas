@@ -11,6 +11,7 @@ describe('router', () => {
     expect(parseHash('')).toEqual({ name: 'home', region: null, day: null });
     expect(parseHash('#/')).toEqual({ name: 'home', region: null, day: null });
     expect(parseHash('#/about')).toEqual({ name: 'about' });
+    expect(parseHash('#/trip')).toEqual({ name: 'trip' });
     expect(parseHash('#/resort/val-disere')).toEqual({ name: 'resort', id: 'val-disere', day: null });
   });
   it('parses day offsets; old date links and bad values fall back to today', () => {
@@ -37,7 +38,7 @@ describe('router', () => {
     expect(parseHash('#/nope')).toEqual({ name: 'notfound', path: '/nope' });
   });
   it('round-trips', () => {
-    for (const h of ['#/', '#/about', '#/resort/kiroro', '#/resort/kiroro?day=+1', '#/?region=french-alps&day=-3']) {
+    for (const h of ['#/', '#/about', '#/trip', '#/resort/kiroro', '#/resort/kiroro?day=+1', '#/?region=french-alps&day=-3']) {
       expect(buildHash(parseHash(h))).toBe(h);
     }
   });

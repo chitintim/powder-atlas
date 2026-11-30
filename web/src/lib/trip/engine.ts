@@ -1,0 +1,273 @@
+/**
+ * The trip rules engine: pure functions, no DOM, no fetch, no clock. Time arrives in the rules.
+ *
+ * For one resort and one gateway:
+ *   ground  = round(drive * winterFactor) + rail (rail only for a rail hub)
+ *   outbound: take-off from the origin from  earliestDeparture + homeToAirport + beforeDeparture
+ *             to  (first lift - sleep - morning prep) - ground - afterLanding - flight
+ *   return:   take-off from the gateway from  last lift + leaveSlope + ground + beforeReturnFlight
+ *             to  latestReturn - homeToAirport - afterReturnLanding - flight
+ * Flights are elapsed minutes added to UTC instants; local times only appear when a lift hour or a date is needed.
+ */
+import { DEFAULT_BUFFERS, RAIL_ACCESS_AIRPORT, flightAssumption } from './assumptions';
+import type { GatewayPlan, MissedDay, ResortPlan, TransfersFile, TransfersGateway, TripRules, VerdictCode, Window } from './types';
+import { MIN_MS, addDays, dayLabel, hoursMinutes, localParts, parseHm, parseLocalDateTime, zonedToUtc } from './zones';
+
+const MAX_SKI_DAYS = 30;
+/** A last day with fewer lift hours than this does not count as a ski day. */
+export const MIN_PARTIAL_DAY_MIN = 180;
+const WINTER_RE = /closed in winter/i;
+
+export function isWinterFlagged(check: string | null): boolean {
+  return check !== null && WINTER_RE.test(check);
+}
+
+/** City-ish name of an airport: "Geneva International Airport" -> "Geneva". */
+export function airportCity(name: string): string {
+  return name.replace(/\s+(international\s+)?airport\b.*$/i, '').trim() || name;
+}
+
+export interface EngineOptions {
+  /** Resort time zone by id (from the forecast index). Falls back to the gateway's zone. */
+  resortTz?: (id: string) => string | undefined;
+}
+
+function blank(g: TransfersGateway, rules: TripRules, partial: Partial<GatewayPlan>): GatewayPlan {
+  const drive = Math.round(g.drive_min * rules.winterDriveFactor);
+  return {
+    gateway: g.from,
+    flightAirport: g.from,
+    kind: g.kind,
+    km: g.km,
+    driveFreeFlowMin: g.drive_min,
+    drivePlannedMin: drive,
+    railMin: null,
+    groundMin: drive,
+    flightMin: null,
+    flightSource: null,
+    check: g.check,
+    winterFlagged: isWinterFlagged(g.check),
+    feasible: false,
+    code: 'bad-rules',
+    reason: null,
+    gatewayTz: '',
+    resortTz: '',
+    skiDates: [],
+    liftHoursMax: 0,
+    nightsAway: 0,
+    earliestArrivalMs: null,
+    outbound: null,
+    outboundLandByMs: null,
+    ret: null,
+    retLandByMs: null,
+    liftEndBeforeTakeoffMin: 0,
+    missedDays: [],
+    partialLastDay: null,
+    cautions: [],
+    ...partial,
+  };
+}
+
+function win(fromMs: number, toMs: number): Window {
+  return { fromMs, toMs, slackMin: Math.round((toMs - fromMs) / MIN_MS) };
+}
+
+/** True when no minute of the window falls between 06:00 and 22:00 on the wall clock of `tz`. */
+function allAtNight(w: Window, tz: string): boolean {
+  if (w.slackMin < 0) return false;
+  for (let t = w.fromMs; t <= w.toMs; t += 15 * MIN_MS) {
+    const m = localParts(t, tz).minutes;
+    if (m >= 6 * 60 && m < 22 * 60) return false;
+  }
+  const m = localParts(w.toMs, tz).minutes;
+  return !(m >= 6 * 60 && m < 22 * 60);
+}
+
+const PLACE_OVERRIDES: Record<string, string> = { SLC: 'Salt Lake City', CTS: 'New Chitose' };
+
+/** One or two words for "land in X" and "X time": "Chambéry Aix les Bains" -> "Chambéry". */
+export function shortPlace(code: string, name: string): string {
+  return PLACE_OVERRIDES[code] ?? airportCity(name).split(/\s+/)[0] ?? name;
+}
+
+/** Display label of a gateway: "Geneva (GVA)", "Nagano Station". */
+export function gatewayLabel(t: TransfersFile, code: string): string {
+  const a = t.airports[code];
+  if (a) return `${airportCity(a.name)} (${code})`;
+  return t.rail_hubs[code]?.name ?? code;
+}
+
+export function evaluateGateway(rules: TripRules, t: TransfersFile, g: TransfersGateway, resortTzHint?: string): GatewayPlan {
+  const winter = isWinterFlagged(g.check);
+  const label = gatewayLabel(t, g.from);
+  const base = blank(g, rules, {});
+
+  if (winter && !rules.includeWinterFlaggedRoutes) {
+    return { ...base, code: 'winter-flag', reason: `Route flagged: ${g.check ?? 'uses a pass closed in winter'} (from ${label}). Not counted unless you include winter-flagged routes.` };
+  }
+
+  const isHub = g.kind === 'rail_hub';
+  const flightAirport = isHub ? RAIL_ACCESS_AIRPORT : g.from;
+  const hub = isHub ? t.rail_hubs[g.from] : undefined;
+  const rail = isHub ? (rules.railMin[g.from] ?? null) : null;
+  if (isHub && (rail === null || !Number.isFinite(rail) || rail <= 0)) {
+    const tokyo = airportCity(t.airports[flightAirport]?.name ?? 'Tokyo');
+    return { ...base, flightAirport, code: 'needs-rail', reason: `By train from ${tokyo}: add the train time yourself (${label}). There are no rail times in the data, so this route is not counted.` };
+  }
+  const ground = base.drivePlannedMin + (rail ?? 0);
+  const withRail = { ...base, flightAirport, railMin: rail, groundMin: ground };
+
+  const gw = t.airports[flightAirport];
+  const gatewayTz = gw?.timezone ?? hub?.timezone;
+  const origin = t.airports[rules.originAirports[0] ?? ''];
+  if (!gatewayTz) return { ...withRail, code: 'no-airport-data', reason: `No airport data for ${label}.` };
+  const resortTz = resortTzHint ?? gatewayTz;
+  const flight = flightAssumption(flightAirport, t.airports, rules.originAirports[0] ?? '', rules.assumedFlightMin);
+  if (!flight || !origin) return { ...withRail, code: 'no-airport-data', gatewayTz, resortTz, reason: `No flight-time assumption for ${label}. Type one in the assumptions.` };
+  const known = { ...withRail, gatewayTz, resortTz, flightMin: flight.minutes, flightSource: flight.source };
+
+  if (ground - (rail ?? 0) > rules.maxDriveMin) {
+    return {
+      ...known,
+      code: 'drive-too-long',
+      reason: `Drive is longer than your limit: ${base.drivePlannedMin} min with the winter allowance (${g.drive_min} min free-flow) from ${label}, limit ${rules.maxDriveMin} min.`,
+    };
+  }
+
+  const earliestDep = parseLocalDateTime(rules.earliestDeparture, rules.originTz);
+  const backBy = parseLocalDateTime(rules.latestReturn, rules.originTz);
+  const open = parseHm(rules.liftOpen);
+  const close = parseHm(rules.liftClose);
+  if (earliestDep === null || backBy === null || open === null || close === null || close <= open) {
+    return { ...known, code: 'bad-rules', reason: 'Check the dates and lift hours: they are not valid.' };
+  }
+  const b = { ...DEFAULT_BUFFERS, ...rules.buffers };
+  const takeoffFrom = earliestDep + (b.homeToAirportMin + b.beforeDepartureMin) * MIN_MS;
+  const toResort = (flight.minutes + b.afterLandingMin + ground) * MIN_MS;
+  const earliestArrival = takeoffFrom + toResort;
+  const prep = (b.sleepMin + b.morningPrepMin) * MIN_MS;
+  const readyBy = (date: string): number => zonedToUtc(date, open, resortTz) - prep;
+
+  // First ski day: the first date whose lifts-minus-sleep time is not before the earliest arrival.
+  let first: string | null = null;
+  for (let d = addDays(localParts(earliestArrival, resortTz).date, -1), i = 0; i < MAX_SKI_DAYS; d = addDays(d, 1), i++) {
+    if (readyBy(d) >= earliestArrival) {
+      first = d;
+      break;
+    }
+  }
+  // Days the plan would like to ski but cannot: from the first lifts after take-off, up to the first usable one.
+  const missed: MissedDay[] = [];
+  if (first !== null) {
+    let d = localParts(takeoffFrom, resortTz).date;
+    for (let i = 0; i < MAX_SKI_DAYS && d < first; d = addDays(d, 1), i++) {
+      if (zonedToUtc(d, open, resortTz) > takeoffFrom) missed.push({ date: d, shortByMin: Math.round((earliestArrival - readyBy(d)) / MIN_MS) });
+    }
+  }
+  if (first === null) return { ...known, code: 'return-empty', reason: 'No first ski morning is reachable.' };
+
+  const latestReturnTakeoff = backBy - (b.homeToAirportMin + b.afterReturnLandingMin + flight.minutes) * MIN_MS;
+  const liftEndBefore = b.leaveSlopeMin + ground + b.beforeReturnFlightMin;
+  const earliestReturn = (date: string): number => zonedToUtc(date, close, resortTz) + liftEndBefore * MIN_MS;
+
+  // Last ski day: every day whose lifts can run to closing time, then one more day if at least three lift hours remain.
+  const latestLiftEnd = latestReturnTakeoff - liftEndBefore * MIN_MS;
+  let last: string | null = null;
+  let partial: { date: string; liftEndMs: number } | null = null;
+  for (let d = first, i = 0; i < MAX_SKI_DAYS; d = addDays(d, 1), i++) {
+    if (zonedToUtc(d, close, resortTz) <= latestLiftEnd) {
+      last = d;
+      continue;
+    }
+    if (latestLiftEnd - zonedToUtc(d, open, resortTz) >= MIN_PARTIAL_DAY_MIN * MIN_MS) {
+      last = d;
+      partial = { date: d, liftEndMs: latestLiftEnd };
+    }
+    break;
+  }
+
+  if (last === null) {
+    const needed = zonedToUtc(first, open, resortTz) + (MIN_PARTIAL_DAY_MIN + liftEndBefore) * MIN_MS;
+    const short = Math.round((needed - latestReturnTakeoff) / MIN_MS);
+    const earliest = localParts(needed, gatewayTz);
+    const latest = localParts(latestReturnTakeoff, gatewayTz);
+    return {
+      ...known,
+      code: 'return-empty',
+      earliestArrivalMs: earliestArrival,
+      missedDays: missed,
+      liftEndBeforeTakeoffMin: liftEndBefore,
+      reason: `Return window is empty: the drive back plus buffers leaves no flight that gets you home by ${rules.latestReturn.slice(11)} on ${dayLabel(rules.latestReturn.slice(0, 10))}. Even three hours of lifts on ${dayLabel(first)} means taking off from ${airportCity(gw?.name ?? label)} no earlier than ${earliest.time} on ${dayLabel(earliest.date)}, but the latest that still gets you home in time is ${latest.time} on ${dayLabel(latest.date)} (${hoursMinutes(short)} short).`,
+    };
+  }
+
+  const skiDates: string[] = [];
+  for (let d = first; d <= last; d = addDays(d, 1)) skiDates.push(d);
+  const outbound = win(takeoffFrom, readyBy(first) - (ground + b.afterLandingMin + flight.minutes) * MIN_MS);
+  const lastOpen = zonedToUtc(last, open, resortTz);
+  const ret = win(partial ? lastOpen + (MIN_PARTIAL_DAY_MIN + liftEndBefore) * MIN_MS : earliestReturn(last), latestReturnTakeoff);
+  const liftMin = (skiDates.length - (partial ? 1 : 0)) * (close - open) + (partial ? Math.floor((partial.liftEndMs - lastOpen) / MIN_MS) : 0);
+  const cautions: string[] = [];
+  const gwCity = gw ? shortPlace(flightAirport, gw.name) : label;
+  if (partial) {
+    cautions.push(`With this return deadline you ski ${dayLabel(partial.date)} only until about ${localParts(partial.liftEndMs, resortTz).time} (the lifts close at ${rules.liftClose}), then leave.`);
+  }
+  if (allAtNight(outbound, rules.originTz)) {
+    cautions.push(`Every minute of the outbound window is at night (22:00 to 06:00 ${rules.originLabel} time). Whether any flight leaves then is unknown.`);
+  }
+  if (allAtNight(ret, gatewayTz)) {
+    cautions.push(`Every minute of the return window is at night (22:00 to 06:00 ${gwCity} time). Whether any flight leaves then is unknown; scheduled flights usually do not.`);
+  }
+
+  const tooFew = skiDates.length < rules.minSkiDays;
+  return {
+    ...known,
+    feasible: !tooFew,
+    code: tooFew ? 'too-few-days' : 'ok',
+    reason: tooFew
+      ? `Only ${skiDates.length} ski ${skiDates.length === 1 ? 'day fits' : 'days fit'} (${skiDates.map(dayLabel).join(', ')}), and you asked for at least ${rules.minSkiDays}.${missed.length > 0 ? ` The first lifts on ${missed.map((m) => dayLabel(m.date)).join(', ')} are out of reach (${missed.map((m) => hoursMinutes(m.shortByMin)).join(', ')} too late).` : ''}`
+      : null,
+    skiDates,
+    liftHoursMax: liftMin / 60,
+    partialLastDay: partial,
+    nightsAway: skiDates.length - 1 + (b.sleepMin > 0 ? 1 : 0),
+    earliestArrivalMs: earliestArrival,
+    outbound,
+    outboundLandByMs: outbound.toMs + flight.minutes * MIN_MS,
+    ret,
+    retLandByMs: ret.toMs + flight.minutes * MIN_MS,
+    liftEndBeforeTakeoffMin: liftEndBefore,
+    missedDays: missed,
+    cautions,
+  };
+}
+
+/** Best first: more lift hours, then the shorter ground leg, then the shorter flight. */
+function byBest(a: GatewayPlan, b: GatewayPlan): number {
+  return b.liftHoursMax - a.liftHoursMax || a.groundMin - b.groundMin || (a.flightMin ?? 0) - (b.flightMin ?? 0);
+}
+
+const REASON_ORDER: VerdictCode[] = ['too-few-days', 'return-empty', 'needs-rail', 'drive-too-long', 'winter-flag', 'no-airport-data', 'bad-rules'];
+
+export function evaluateResort(rules: TripRules, t: TransfersFile, id: string, options: EngineOptions = {}): ResortPlan {
+  const row = t.resorts[id];
+  const tzHint = options.resortTz?.(id);
+  const all = (row?.gateways ?? []).map((g) => evaluateGateway(rules, t, g, tzHint));
+  const ok = all.filter((p) => p.feasible).sort(byBest);
+  let reason: string | null = null;
+  if (ok.length === 0) {
+    reason = 'No gateway for this resort in the data.';
+    for (const code of REASON_ORDER) {
+      const hit = all.filter((p) => p.code === code).sort((a, b) => a.groundMin - b.groundMin)[0];
+      if (hit) {
+        reason = hit.reason;
+        break;
+      }
+    }
+  }
+  return { id, fits: ok.length > 0, best: ok[0] ?? null, alternatives: ok, all, reason, notes: row?.notes ?? [] };
+}
+
+export function evaluateAll(rules: TripRules, t: TransfersFile, options: EngineOptions = {}): ResortPlan[] {
+  return Object.keys(t.resorts).map((id) => evaluateResort(rules, t, id, options));
+}
