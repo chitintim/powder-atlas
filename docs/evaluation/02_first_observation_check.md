@@ -306,3 +306,74 @@ and undercatches snow.
    estimate with point observations and to give a real French density proxy.
 5. Repeat this whole check after the next storm cycle (more than 5 snow days per region), then
    report ratios with ranges.
+
+## Addendum: the same check after the first fixes (2026-11-30, evening)
+
+Same command (`uv run --group ml python -m powder_atlas.evaluation.first_check`), same caches, same
+stations, days and definitions; no code under `src/powder_atlas/evaluation/` was changed. Observation
+caches were all present; no station was skipped. Only the model side changed.
+
+**What changed in the model between the two runs** (`docs/design/02_powder_quality_model.md`,
+"Amended 2026-11-30 (first check)", 3.2 and 3.8, plus the code-review and M-series amendments):
+
+- Bands below the model grid cell: 2 m temperature plus a fixed -6.5 K/km (was a slope from the
+  surface node and first level, clamped at -9.8 K/km).
+- Freezing level with no crossing in the column: extrapolated below the cell with the same 6.5 K/km
+  rule (was the cell height).
+- Missing-data fallbacks (profile fallback, no gap poisoning later hours) and the cleaned radiation
+  term (net longwave). These do not enter the temperature, precipitation or freezing-level numbers
+  below, except possibly through fallback hours.
+
+**Window overlap.** The blended cache of all 36 resorts now runs 2026-11-20 00Z to 2026-12-07 23Z,
+so it still starts before every observation day of the first check. **Days kept: all. Days dropped:
+0** (Utah 10 of 10, France BRA 9 of 9 and 40 of 40 ISO0 stamps, Japan 9 of 9). The comparison is the
+same days; the only difference is the model code (and the refetched cache).
+
+| quantity | before | after | verdict |
+|---|---|---|---|
+| Snowbird T bias / MAE, nearest band (K) | -5.7 / 5.7 | -4.7 / 4.7 | improved |
+| Snowbird T bias / MAE, code at station height | -5.6 / 5.6 | -4.3 / 4.3 | improved |
+| Atwater T bias / MAE, nearest band | -3.1 / 3.7 | -0.2 / 1.3 | improved |
+| Atwater T bias / MAE, station height | not in the note (interpolated about equal to nearest) | -1.4 / 1.7 | not comparable: not recorded before |
+| Brighton T bias / MAE, nearest band | -2.2 / 2.8 | +0.7 / 1.7 | improved (MAE and |bias|) |
+| Brighton T bias / MAE, station height | not in the note | -0.6 / 1.6 | not comparable: not recorded before |
+| Mill-D North T bias / MAE, nearest band | -3.6 / 3.6 | -3.4 / 3.4 | unchanged (nearest band is above the cell cut) |
+| Mill-D North T bias / MAE, station height | not in the note | -2.3 / 2.3 | not comparable: not recorded before |
+| Precipitation, model / gauge: Snowbird, Atwater, Brighton, Mill-D | 0.46, 0.46, 0.44, 1.09 | 0.46, 0.46, 0.44, 1.09 | unchanged |
+| Snow water, model / pillow: Snowbird, Atwater, Brighton, Mill-D | 0.54, 0.51, 0.72, 1.09 | 0.54, 0.51, 0.72, 1.09 | unchanged |
+| France new snow, resort-mean ratio, nearest band (16 resorts) | 0.76 | 0.76 | unchanged |
+| France new snow, resort-mean ratio, at 1800 m | 0.74 | 0.76 | unchanged |
+| Les Deux Alpes new snow 21-29 Nov, nearest band (bulletin 34-74 cm) | 0 cm, ratio 0.00 | 4 cm, ratio 0.08 | improved (still far too low) |
+| Les Deux Alpes new snow, at 1800 m | 1 cm, 0.02 | 32 cm, 0.59 | improved |
+| Les Deux Alpes 21-23 Nov event, model at nearest band, Oisans range (bulletin 5-15, 0-0, 20-40 cm) | 0-1, 0-14, 0-7 | 1-3, 0-1, 3-8 | improved on the event days, still far below the bulletin |
+| Other resorts below the cell, ratio at nearest band: val-disere, flaine, val-thorens, la-grave | 0.19, 0.32, 0.34, 0.94 | 0.37, 0.53, 0.59, 0.50 | improved at three, worse at la-grave (overshoot cooling) |
+| Alpe d'Huez, Chamonix (bands above the cell cut) | 1.51, 1.22 | 1.50, 1.22 | unchanged |
+| Freezing level, MAE averaged over the 16 resorts (m) | 317 | 368 | worse |
+| Freezing level, resorts with lower MAE after / about equal / higher | | 2 / 3 / 11 | worse at 11 of 16 (largest: la-plagne 410 to 570, tignes 459 to 631, val-disere 347 to 501) |
+| Les Deux Alpes freezing level bias / MAE (m) | +611 / 651 | -149 / 300 | improved |
+| Freezing level: hours the model puts the level at the ground (clamped) | 448 of 640 (70 %) | 2 of 640 (0.3 %) | improved (by construction of the fix) |
+| Freezing level: hours with a reported level (derived value, not null) | 640 of 640 | 640 of 640 | unchanged |
+| Freezing level: contradictions with the bulletin in clamped hours (1 to 8 per resort before) | 48 over 12 resorts | 1 | improved |
+| Japan T bias / MAE, band: Kutchan, Sukayu, Nozawa Onsen (K) | -0.5/1.4, -0.5/0.8, +5.2/5.2 | -0.4/1.5, -0.5/0.8, +5.1/5.1 | unchanged |
+| Japan T bias / MAE, station height: same three | -0.1/1.5, +0.1/0.5, +5.1/5.1 | +0.1/1.5, +0.1/0.5, +5.0/5.0 | unchanged |
+
+Notes on the table. "Reports a level at all" is 100 % both times because the model has always
+reported a derived value (the cell height before, a lower height now); the share that matters is
+the clamped one. The freezing-level MAE got worse in the bias sense: with the old "cell height"
+convention many hours were close to the bulletin by accident when the bulletin level was near the
+cell; the extrapolated level now sits 100 to 600 m too LOW at resorts with a warm bulletin level
+(biases are now negative at 15 of 16 resorts, to -620 m at tignes). That is a real, unflattering
+change, not noise: on this stretch the 6.5 K/km extrapolation puts the 0 C level too low. The
+Mill-D North nearest band lies only 24 m below the cell, so the fixed lapse barely touched it (Snowbird's mid band is 194 m below the cell; we did not separate the lapse from the other fixes). The Japan values
+did not move beyond 0.1 K, and the Nozawa Onsen 5 K warm bias in the valley is untouched. The
+small shifts (0.1 mm to 0.01 in ratio) in Utah precipitation and French ratios come from the refetched cache or the other fixes; we did not separate them.
+
+**What this does and does not show.** It is the same quiet, mostly dry stretch, so the numbers are
+the same few events (one Utah storm, one French event, a few Japanese snow days) and cannot show
+that the fixes generalise. The below-cell lapse and the freezing-level extrapolation were chosen
+because of this very check, so this check cannot validate them: improvement at Atwater, Brighton and
+Les Deux Alpes is what they were built to produce, and the worse freezing-level MAE at 11 of 16
+resorts is the cost we can see; both need a different period and independent observations. Precipitation at altitude is untouched by
+these fixes (Utah totals are still 0.44 to 0.46 of the gauge at three sites, caused by the missing
+28 Nov HRRR storm upstream of our code), so the one unresolved large error in the first check is
+still unresolved.

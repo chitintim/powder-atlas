@@ -183,6 +183,13 @@ Late November had little snow where we looked, so most days were zero against ze
 - France: at Les Deux Alpes the old rule gave 0 cm of snow against 34 to 74 cm in
   the bulletin, because it put 1800 m at +5 C under a cell at -3 C. After the fix the
   model gives 26 cm. Better, still short.
+- The same check was re-run in the evening against the fixed model (addendum in
+  that note). Temperature improved at three of the four Utah sites (for example
+  Atwater from -3.1 K to -0.2 K bias). Les Deux Alpes improved but is still far
+  too low. One thing got worse: the freezing level, now extended below the grid
+  cell, sits too low on average (mean error 317 m before, 368 m after, worse at
+  11 of 16 French resorts), and La Grave lost snow (ratio 0.94 to 0.50). A fix
+  chosen because of this check cannot be validated by the same check.
 - Japan: the rain and snow split went the right way on the clear cases. It missed
   Nozawa Onsen on 29 Nov (3 of 48 mm as snow at about 0 C), and the station read 5 K
   warmer than the model.
