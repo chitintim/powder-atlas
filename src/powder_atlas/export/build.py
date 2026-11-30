@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from powder_atlas.context import day_context
 from powder_atlas.fetch.models import ResortForecast, SourceInfo
 from powder_atlas.registry.load import REGISTRY_DIR
 from powder_atlas.registry.models import Resort
@@ -34,6 +36,8 @@ from powder_atlas.snow.params import DEFAULT_PARAMS, ModelParams
 from powder_atlas.snow.snapshot import band_summary, make_collector
 
 from . import schema as sc
+
+log = logging.getLogger(__name__)
 
 N_PAST = 3
 N_FORECAST = 6
@@ -331,6 +335,7 @@ def build_resort(
                 confidence=conf,
                 bands_summary=summaries,
                 cells=cells,
+                context=_context(resort, fc, kind, h, summaries[0].freezing_level_m, now),
             )
         )
         b = best_cell(scored)
@@ -406,6 +411,25 @@ def build_resort(
         providers=_providers(fc.sources),
         fetched_at=fetched,
     )
+
+
+def _context(
+    resort: Resort,
+    fc: ResortForecast,
+    kind: str,
+    h: int,
+    freezing_level_m: float | None,
+    now: datetime,
+) -> list[sc.ContextLine]:
+    """Regional weather context (explanation only). A failure here never fails the resort."""
+    try:
+        lines = day_context(
+            resort, fc, kind=kind, h_snap=h, now=now, freezing_level_m=freezing_level_m
+        )
+        return [sc.ContextLine(**x) for x in lines]
+    except Exception:
+        log.warning("regional context failed for %s; leaving it out", resort.id, exc_info=True)
+        return []
 
 
 def _cell_doc(c: ScoredCell, p: ModelParams) -> sc.Cell:

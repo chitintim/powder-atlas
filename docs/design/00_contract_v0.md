@@ -120,6 +120,7 @@ Rules:
   `sun_affected`, `rain_on_snow`, `refrozen`, `upside_down`, `right_side_up`,
   `thin_cover_unknown`, `rain_snow_line_near`.
 - `why` is 2–5 short sentences, most important first, written for a skier.
+- `days[].context` (optional, may be `[]`) is at most 3 regional weather sentences `{text, basis, source}`: `basis` is `description` or `rule`, `source` a short citation or `null`. The wind sentence comes first, tense follows the day's `kind`, and it explains only: it never enters a score, class or flag. Method: `09_regional_context.md`.
 - Numbers are plain JSON numbers; missing values are `null`, never `NaN`.
 - `hourly.time` is local time with offset; all hourly arrays have its length.
 - `cells` always has 24 entries, ordered band (`base`, `mid`, `top`) then aspect.

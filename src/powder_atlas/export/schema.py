@@ -147,6 +147,21 @@ class BandSummary(_Strict):
     sunshine_h: float | None
 
 
+class ContextLine(_Strict):
+    """One regional weather sentence (spec 09). Explanation only: it never enters the score."""
+
+    text: str
+    basis: Literal["description", "rule"]
+    source: str | None = None
+
+    @field_validator("text")
+    @classmethod
+    def _context_text(cls, v: str) -> str:
+        if not v or _BAD_TEXT.search(v):
+            raise ValueError(f"bad context text: {v!r}")
+        return v
+
+
 class Day(_Strict):
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     kind: DayKind
@@ -154,6 +169,7 @@ class Day(_Strict):
     confidence: Confidence
     bands_summary: list[BandSummary]
     cells: list[Cell]
+    context: list[ContextLine] = Field(default_factory=list)  # optional; at most 3
 
     @field_validator("headline")
     @classmethod
@@ -169,6 +185,8 @@ class Day(_Strict):
             raise ValueError("cells must be 24, ordered band (base, mid, top) then aspect")
         if [b.band for b in self.bands_summary] != list(BANDS):
             raise ValueError("bands_summary must hold base, mid, top in that order")
+        if len(self.context) > 3:
+            raise ValueError("context holds at most 3 lines")
         return self
 
 
