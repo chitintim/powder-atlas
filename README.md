@@ -74,6 +74,8 @@ npm --prefix web install
 npm --prefix web run dev                        # http://localhost:5173
 ```
 
+If port 5173 is busy, run `npx vite --port 5174` inside `web/`.
+
 The pipeline calls the free Open-Meteo API. It looks back 10 days and ahead 8.
 A full run costs about 380 weighted calls of the free 10,000 per day, and the
 ensemble stage about 370 more. Everything is cached under `data/cache/`. The client

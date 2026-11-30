@@ -120,8 +120,8 @@ Everything under `data/cache/` is git-ignored. Delete a folder to force a refres
 | Folder or file | Holds |
 |---|---|
 | `forecast/raw/` | raw Open-Meteo responses (the fetch cache) |
-| `forecast/blended/` | one `.npz` per resort, the blended forecast; what `--offline` reads |
-| `forecast/ledger.jsonl`, `budget.jsonl` | cost of each request; the budget guard that all processes share (refuses past 8,000 weighted calls a day or 4,000 an hour; the free limits are 10,000 and 5,000) |
+| `forecast/blended/` | one `.npz` per resort, the blended forecast; written by the pipeline and by `powder_atlas.fetch.run`, read by `--offline` |
+| `forecast/ledger.jsonl` | cost of each request; the budget guard that all processes share (refuses past 8,000 weighted calls a day or 4,000 an hour; the free limits are 10,000 and 5,000) |
 | `forecast/` (ensemble answers) | raw ensemble responses, kept 3 h |
 | `registry/`, `terrain/`, `dem/` | registry sources, filtered OpenSkiMap features, DEM tiles |
 | `logistics/` | raw routing answers, airport rows |

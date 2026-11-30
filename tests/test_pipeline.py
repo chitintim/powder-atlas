@@ -124,7 +124,17 @@ def test_help_exits_cleanly() -> None:
 
 
 def online_args(tmp_path: Path, reg: Path, *extra: str) -> list[str]:
-    return ["--registry", str(reg), "--out", str(tmp_path / "out"), "--now", NOW, *extra]
+    return [
+        "--registry",
+        str(reg),
+        "--out",
+        str(tmp_path / "out"),
+        "--blended-dir",
+        str(tmp_path / "online_blended"),
+        "--now",
+        NOW,
+        *extra,
+    ]
 
 
 def patch_fetch(monkeypatch, outcome) -> None:

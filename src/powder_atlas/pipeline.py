@@ -3,9 +3,10 @@
 uv run python -m powder_atlas.pipeline [--resort ID ...] [--offline] [--out web/public/data]
                                         [--now 2026-11-30T16:00:00Z] [--allow-stale]
 
-``--offline`` reads the blended forecasts that ``powder_atlas.fetch.run`` wrote to
-``data/cache/forecast/blended/`` and makes no network call. Without it the pipeline fetches
-through the fetch cache (which counts against the shared Open-Meteo budget).
+``--offline`` reads the blended forecasts in ``data/cache/forecast/blended/`` (``--blended-dir``)
+and makes no network call. Without it the pipeline fetches through the fetch cache (which counts
+against the shared Open-Meteo budget) and writes each fetched resort's blended forecast to that
+same folder, so a later ``--offline`` run finds it (``powder_atlas.fetch.run`` writes it too).
 One failing resort does not stop the others (also online: a bad chunk, a bulletin of
 bad data, a failed blend or validation); the exit code is 1 if any failed, 2 after a rate limit,
 3 after a budget stop and 4 for an offline cache that is too old. Resorts that did succeed are
@@ -65,6 +66,8 @@ class PipelineOutcome:
     stopped: OpenMeteoError | None = None  # a rate limit or budget stop ended the fetching
     oldest_fetch: datetime | None = None
     ages_h: dict[str, float] = field(default_factory=dict)
+    cached: list[str] = field(default_factory=list)  # online: resorts whose blend was cached
+    cache_dir: Path | None = None  # online: where the blended .npz files were written
 
 
 def run_pipeline(
@@ -112,6 +115,17 @@ def run_pipeline(
         forecasts = fetched.forecasts
         out.errors.update(fetched.errors)
         out.stopped = fetched.stopped
+        # Cache each fetched blend (atomic temp file + rename in ``to_npz``) where --offline reads
+        # it. A resort that failed is not in ``forecasts``, so its previous file stays as it is.
+        out.cache_dir = blended_dir
+        for rid, fc in list(forecasts.items()):
+            try:
+                fc.to_npz(blended_dir / f"{rid}.npz")
+            except Exception as e:
+                out.errors[rid] = f"cannot write {blended_dir / f'{rid}.npz'}: {e}"
+                del forecasts[rid]
+            else:
+                out.cached.append(rid)
 
     for rid, fc in forecasts.items():
         out.ages_h[rid] = (now - fc.fetched_at).total_seconds() / 3600.0
@@ -179,6 +193,10 @@ def summarize(out: PipelineOutcome) -> list[str]:
         lines.append(
             f"failed: {json.dumps(sorted(errors))} "
             "(their previous files were left as they are; the index omits them)"
+        )
+    if out.cache_dir is not None:
+        lines.append(
+            f"blended forecasts cached: {len(out.cached)} in {out.cache_dir} (--offline reads them)"
         )
     for rid, msg in errors.items():
         lines.append(f"FAILED {rid}: {msg}")
