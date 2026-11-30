@@ -84,8 +84,8 @@ own reasoning.
 
 Counts are from fresh runs on 2026-11-30.
 
-- **Python tests:** 1,292 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** 727 passed (`npm --prefix web test`).
+- **Python tests:** 1,301 passed (`uv run --all-groups pytest -q`).
+- **Front-end tests:** 733 passed (`npm --prefix web test`).
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
   Python suite with all dependency groups, failing on any skip not on a short
@@ -264,7 +264,7 @@ reach the airport at night.
 - Is the trip planner worth pursuing with no flight data? Would a bring-your-own-key
   mode be acceptable later? (Candidates are in research 09 and design 07; none used.)
 - Keep the name `powder-atlas`?
-- Lift-day notes (possible wind hold, storm-day skiing) were planned and not built.
+- Lift-day notes (gusts that often put upper lifts on hold, snow or rain during lift hours, deep cold) are built as rules of thumb. Are the thresholds (50 and 70 km/h gusts, 5 cm, -20 C) sensible for the resorts you know?
 - Refresh cadence if deployed: 2 to 4 runs a day fit the free tier (about 750
   weighted calls per full run with the ensemble, of 10,000 a day). That tier is for
   non-commercial use.

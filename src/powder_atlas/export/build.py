@@ -20,6 +20,7 @@ import numpy as np
 
 from powder_atlas.context import day_context
 from powder_atlas.context.build import window_freezing_level
+from powder_atlas.context.lift_notes import lift_notes, window_max, window_min, window_sum
 from powder_atlas.fetch.models import ResortForecast, SourceInfo
 from powder_atlas.registry.load import REGISTRY_DIR
 from powder_atlas.registry.models import Resort
@@ -346,6 +347,9 @@ def build_resort(
                     summaries[1].rain_mm,
                     now,
                 ),
+                lift_notes=_lift_notes(
+                    resort, fc, run.met, kind, h, params, summaries[1].refill_lift_hours_cm
+                ),
             )
         )
         b = best_cell(scored)
@@ -448,6 +452,36 @@ def _context(
         return [sc.ContextLine(**x) for x in lines]
     except Exception:
         log.warning("regional context failed for %s; leaving it out", resort.id, exc_info=True)
+        return []
+
+
+def _lift_notes(
+    resort: Resort,
+    fc: ResortForecast,
+    met,
+    kind: str,
+    h: int,
+    params: ModelParams,
+    refill_mid_cm: float | None,
+) -> list[str]:
+    """Lift-day notes (spec 11), lift hours 09:00-16:00 local. A failure never fails a resort."""
+    try:
+        if kind == "past":
+            return []
+        lo, hi = h + params.refill_start_h, h + params.refill_end_h + 1
+        if hi > len(met.valid):
+            return []
+        base, mid, top = (met.bands[b] for b in BANDS)
+        return lift_notes(
+            kind,
+            top_wind_gust_kmh=window_max(top.wind_ms, fc.gust_10m_ms, lo=lo, hi=hi, scale=3.6),
+            snow_mid_cm=refill_mid_cm,
+            rain_base_mm=window_sum(base.rain_mm, lo, hi),
+            rain_mid_mm=window_sum(mid.rain_mm, lo, hi),
+            top_temp_min_c=window_min(top.temp_c, lo, hi),
+        )
+    except Exception:
+        log.warning("lift notes failed for %s; leaving them out", resort.id, exc_info=True)
         return []
 
 

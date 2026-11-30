@@ -170,6 +170,7 @@ class Day(_Strict):
     bands_summary: list[BandSummary]
     cells: list[Cell]
     context: list[ContextLine] = Field(default_factory=list)  # optional; at most 3
+    lift_notes: list[str] = Field(default_factory=list)  # optional; 0 to 3 sentences
 
     @field_validator("headline")
     @classmethod
@@ -187,6 +188,8 @@ class Day(_Strict):
             raise ValueError("bands_summary must hold base, mid, top in that order")
         if len(self.context) > 3:
             raise ValueError("context holds at most 3 lines")
+        if len(self.lift_notes) > 3 or any(not s or _BAD_TEXT.search(s) for s in self.lift_notes):
+            raise ValueError("lift_notes holds 0 to 3 non-empty sentences")
         return self
 
 

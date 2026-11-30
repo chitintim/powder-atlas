@@ -114,6 +114,9 @@ Rules:
   20 cm up; densities to the nearest 5 kg/m³.
 - `refill_lift_hours_cm` is new snow between 09:00 and 16:00 local time on
   that date.
+- `lift_notes` (optional, on a day) is a list of 0 to 3 plain sentences about skiing that
+  day on the lifts, most important first; absent or `[]` on past days. Modelled wind, snow,
+  rain and cold during lift hours only, by rules of thumb (design 11); never lift status.
 - `class` is one of: `cold_powder`, `powder`, `heavy_powder`, `settled_powder`,
   `wind_affected`, `wind_slab`, `dust_on_crust`, `sun_crust`,
   `melt_freeze_crust`, `rain_crust`, `wet_snow`, `firm`, `unknown`.

@@ -75,7 +75,7 @@ good the numbers are, and making them better where they are not.
 
 ## Next (a few weeks)
 
-- **Lift-day notes:** possible wind hold from gusts at the top, storm-day skiing.
+- **Lift-day notes, tuned:** the first version (gusts, snow or rain during lift hours, deep cold) uses rules of thumb; check the thresholds against real lift closures.
 - **Use the archive:** first lift-time skill report after two snowy weeks.
 - **Tune the HEURISTIC parameter families against observations.** Crust trigger, refreeze, wind erosion, settling,
   albedo (spec §10 lists them; "Tuned by" gives the evaluation section). Use a documented method, hold out data,
