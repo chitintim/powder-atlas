@@ -22,10 +22,10 @@
 .rank-ensemble { display: block; }
 
 /* Regional context block (background only) and the labelled "no data" dash. */
-.context-block { margin: 0 0 var(--space-4, 1rem); padding: 0.75rem 1rem; border-left: 3px solid var(--color-control-border); }
-.context-title { font-size: 1rem; margin: 0 0 0.4rem; }
-.context-lines { margin: 0; padding-left: 1.1rem; }
-.context-lines li { margin: 0.2rem 0; }
+.context-block, .lift-notes-block { margin: 0 0 var(--space-4, 1rem); padding: 0.75rem 1rem; border-left: 3px solid var(--color-control-border); }
+.context-title, .lift-notes-title { font-size: 1rem; margin: 0 0 0.4rem; }
+.context-lines, .lift-notes-lines { margin: 0; padding-left: 1.1rem; }
+.context-lines li, .lift-notes-lines li { margin: 0.2rem 0; }
 .context-source { color: var(--color-muted); font-size: 0.8125rem; }
-.context-standing { color: var(--color-muted); margin: 0.5rem 0 0; }
+.context-standing, .lift-notes-standing { color: var(--color-muted); margin: 0.5rem 0 0; }
 .no-data { color: var(--color-muted); }

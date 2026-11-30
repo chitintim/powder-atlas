@@ -130,6 +130,7 @@ describe('resort page', () => {
     expect(root.querySelector('.meta')?.textContent).toContain('base 523 m');
     const h2 = [...root.querySelectorAll('h2')].map((h) => h.textContent);
     expect(h2).toEqual([
+      'On the lifts that day',
       'Powder by aspect and elevation',
       'Powder map and runs',
       'The same scores as a table',

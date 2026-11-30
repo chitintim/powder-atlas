@@ -16,6 +16,7 @@ import { createAvalancheSection, NOTICE_TEXT } from './avalancheSection';
 import { renderDataAge } from './dataAge';
 import { renderBandSummary } from './bandSummary';
 import { renderContext } from './contextBlock';
+import { renderLiftNotes } from './liftNotesBlock';
 import { renderProvenance } from './provenance';
 import { createRose, type Rose } from './roseView';
 import { createTerrainSection, type TerrainSection } from './terrainSection';
@@ -152,6 +153,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     const tableHost = h('div', {});
     const summaryHost = h('div', {});
     const contextHost = h('div', { class: 'context-host' });
+    const liftHost = h('div', { class: 'lift-notes-host' });
     const heading3 = h('h3', { class: 'sub' });
 
     const rose: Rose = createRose({
@@ -202,6 +204,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       const reading = readScore(bc.class, scoreStep(bc.score).label, bc.powder_depth_cm);
       setChildren(bestLine, `Best cell: ${BAND_LABELS[bc.band]}, ${bc.aspect} facing. ${reading.kind === 'unknown' ? reading.text : reading.kind === 'dry' ? reading.text : `Score ${bc.score}, ${reading.text}.`}`);
       setChildren(contextHost, renderContext(d));
+      setChildren(liftHost, renderLiftNotes(d));
       setChildren(confidence, `${confidenceText(d.confidence)}. ${d.kind === 'past' ? 'This day is in the past (model analysis).' : d.kind === 'today' ? 'Snapshot at 09:00 local time, first lifts.' : 'Forecast; confidence falls with lead time.'}`);
       setChildren(heading3, `Powder on ${dayParts(d.date).long}`);
       rose.setCells(d.cells);
@@ -238,6 +241,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       bestLine,
       confidence,
       contextHost,
+      liftHost,
       h(
         'section',
         { class: 'card', 'aria-labelledby': 'rose-heading' },

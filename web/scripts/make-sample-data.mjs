@@ -389,6 +389,7 @@ function buildResort(id) {
       date: dateOf(d), kind, headline,
       confidence: d <= TODAY + 1 ? 'high' : d <= TODAY + 3 ? 'medium' : 'low',
       bands_summary, cells,
+      ...(kind !== 'past' && d <= TODAY + 2 ? { lift_notes: ['Gusts near the summit could be strong enough for a wind hold on the upper lifts.', 'Snow is likely during lift hours.'] } : {}),
     });
   }
 

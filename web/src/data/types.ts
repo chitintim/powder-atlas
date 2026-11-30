@@ -140,6 +140,7 @@ export interface BandSummary {
 export const CONTEXT_BASES = ['description', 'rule'] as const;
 export type ContextBasis = (typeof CONTEXT_BASES)[number];
 export const MAX_CONTEXT_LINES = 3;
+export const MAX_LIFT_NOTES = 3;
 
 export interface ContextLine {
   text: string;
@@ -156,6 +157,8 @@ export interface Day {
   bands_summary: BandSummary[];
   /** Optional, at most 3 lines of regional weather background. Never part of a score. */
   context?: ContextLine[];
+  /** Optional, at most 3 sentences about skiing the day on the lifts. Never part of a score. */
+  lift_notes?: string[];
   cells: Cell[];
 }
 

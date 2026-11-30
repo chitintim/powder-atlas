@@ -51,6 +51,7 @@ import {
   type TerrainIndexEntry,
   CONTEXT_BASES,
   MAX_CONTEXT_LINES,
+  MAX_LIFT_NOTES,
 } from './types';
 
 /** Allowed gap between the stored score and round(100 x product of components). */
@@ -351,6 +352,12 @@ function contextLines(v: unknown, path: string): ContextLine[] {
   });
 }
 
+function liftNotes(v: unknown, path: string): string[] {
+  const list = arr(v, path);
+  if (list.length > MAX_LIFT_NOTES) fail(path, `expected at most ${MAX_LIFT_NOTES} notes, got ${list.length}`);
+  return list.map((x, i) => nonEmpty(x, `${path}[${i}]`));
+}
+
 function day(v: unknown, path: string): Day {
   const o = obj(v, path);
   const cellsIn = arr(o.cells, `${path}.cells`);
@@ -373,6 +380,7 @@ function day(v: unknown, path: string): Day {
     confidence: oneOf(o.confidence, CONFIDENCES, `${path}.confidence`),
     bands_summary,
     ...(o.context === undefined || o.context === null ? {} : { context: contextLines(o.context, `${path}.context`) }),
+    ...(o.lift_notes === undefined || o.lift_notes === null ? {} : { lift_notes: liftNotes(o.lift_notes, `${path}.lift_notes`) }),
     cells,
   };
 }
