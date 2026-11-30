@@ -178,9 +178,11 @@ def _wind_cases(p: ModelParams) -> list[Case]:
     for w, e, m, txt in (
         (0.0, 5.0, 15.0, "wind removed 5 mm of snow, 15 mm remain (a quarter lost)"),
         (0.5, 5.0, 15.0, "wind-packed fraction 0.5, wind removed 5 mm, 15 mm remain"),
-        (0.632, 8.2, 11.8, "wind-packed fraction 0.63, wind removed 8.2 mm, 11.8 mm remain"),
+        (0.632, 8.2, 11.8, None),
         (0.0, 0.5, 20.0, "wind removed under 1 mm (too little to count)"),
     ):
+        if txt is None:
+            txt = f"wind-packed fraction {w:g}, wind removed {e:g} mm, {m:g} mm remain"
         cases.append(Case(when=txt, value=_r(comp.wind_component(w, e, m, p), 3)))
     return cases
 
@@ -627,9 +629,10 @@ PARAM_META: dict[str, tuple[str, str, str | None, str]] = {
     "rho_pmax_kg_m3": H("kg/m3", "Snow denser than this is neither powder nor erodible."),
     # energy and melt
     "slope_deg": DEF("degrees", "Reference slope angle for every score.", "data contract"),
-    "settle_cold_c4_per_k": L(
+    "settle_cold_c4_per_k": H(
         "per K",
-        "How much cold slows settling of snow.",
+        "How much cold slows settling of snow. The constant (CLM5 / Anderson metamorphism "
+        "factor) is from the literature; using it in this relaxation form is our choice.",
         "CLM5 / Anderson metamorphism factor; placed in the FSM2 relaxation form by us (Essery 2015, tau 200 h)",
     ),
     "h0_wm2k": H("W/m2/K", "Constant part of the surface heat exchange coefficient."),
@@ -652,7 +655,9 @@ PARAM_META: dict[str, tuple[str, str, str | None, str]] = {
     "skin_cm": H("cm", "A non-powder skin on top is breakable, and passed, if at most this thick."),
     "alb0": H("fraction", "Snow albedo at the start of the window."),
     "cohort_soft_max": DEF(
-        "layers", "Layers above this number are merged (mass kept); an implementation detail."
+        "layers",
+        "Layers above this number are merged (mass kept); an implementation detail.",
+        "implementation limit, no physical meaning",
     ),
     # derived quantities
     "n_surf_cm": H("cm", "Depth of the surface layer used for density and wind-packing."),
@@ -680,10 +685,10 @@ PARAM_META: dict[str, tuple[str, str, str | None, str]] = {
         "kg/m3",
         "Least density difference between the bottom and top of a storm for the layering flags.",
     ),
-    "sunshine_dni_wm2": L(
+    "sunshine_dni_wm2": H(
         "W/m2",
         "Direct radiation at or above which an hour counts as sunshine.",
-        "WMO sunshine threshold, recalled",
+        "recalled value, not verified",
     ),
     "refill_start_h": DEF(
         "h", "Start of the refill window, hours after the 09:00 snapshot.", "data contract"

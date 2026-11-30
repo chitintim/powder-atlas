@@ -355,6 +355,7 @@ def _archive(args: argparse.Namespace, written: list[str], client: EnsembleClien
         disabled=args.no_archive or not written,
         archive_dir=args.archive_dir,
         out_is_default=Path(args.out).resolve() == DEFAULT_OUT.resolve(),
+        out_dir=args.out,
         cost=round(client.spent, 1),
     )
 
@@ -397,7 +398,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     for rid, why in failed.items():
         print(f"failed {rid}: {why}", file=sys.stderr)
-    _archive(args, written, client)
+    try:
+        _archive(args, written, client)
+    except Exception as e:  # noqa: BLE001 - additive, never fails the run
+        print(f"archive: FAILED, run unaffected ({type(e).__name__}: {e})")
     if isinstance(stop, RateLimited):
         print(f"error: rate limited, stopped: {stop}", file=sys.stderr)
         return 3

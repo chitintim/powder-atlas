@@ -84,7 +84,7 @@ own reasoning.
 
 Counts are from fresh runs on 2026-11-30.
 
-- **Python tests:** 1,284 passed (`uv run --all-groups pytest -q`).
+- **Python tests:** 1,287 passed (`uv run --all-groups pytest -q`).
 - **Front-end tests:** 727 passed (`npm --prefix web test`).
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
@@ -194,7 +194,7 @@ about 7% better than the best constant when whole stations are held out, and it
 does worse than the blend on heavy snow. The rule blend stays for now. This is the
 top scientific open issue.
 
-**3. The model card ([model.json](../web/public/data/model.json)).** It counts 119 parameters, of which 108 are rules of thumb (HEURISTIC). That is the honest size of the tuning problem.
+**3. The model card ([model.json](../web/public/data/model.json)).** It counts 119 parameters, of which 110 are rules of thumb (HEURISTIC). That is the honest size of the tuning problem.
 
 **4. The design review ([review_2026-11-30.md](design/review_2026-11-30.md)).**
 40 findings, 4 of them blockers. All four blockers were applied or fixed. In the

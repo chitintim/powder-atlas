@@ -18,9 +18,28 @@ from powder_atlas.archive.write import tolerant, write_forecast, write_probabili
 from powder_atlas.snow.params import DEFAULT_PARAMS
 
 
-def _root(archive_dir: str | None, out_is_default: bool, force: bool) -> Path | None:
+def _inside(p: Path, parent: Path) -> bool:
+    p, parent = p.resolve(), parent.resolve()
+    return p == parent or parent in p.parents
+
+
+def _root(
+    archive_dir: str | None,
+    out_is_default: bool,
+    force: bool,
+    out_dir: str | None = None,
+    log: Callable[[str], None] = print,
+) -> Path | None:
     if archive_dir:
-        return Path(archive_dir)
+        root = Path(archive_dir)
+        banned = [L.REPO / "web" / "public"]
+        if out_dir:
+            banned.append(Path(out_dir))
+        for b in banned:
+            if _inside(root, b):
+                log(f"archive: skipped (--archive-dir may not be inside {b})")
+                return None
+        return root
     return L.DEFAULT_ROOT if (out_is_default or force) else None
 
 
@@ -33,10 +52,11 @@ def archive_pipeline(
     disabled: bool,
     archive_dir: str | None,
     out_is_default: bool,
+    out_dir: str | None = None,
     log: Callable[[str], None] = print,
 ) -> None:
     """``docs`` are ``ResortFile`` objects (or dicts) of the resorts written in this run."""
-    root = _root(archive_dir, out_is_default, force)
+    root = _root(archive_dir, out_is_default, force, out_dir, log)
     if disabled or root is None:
         return
 
@@ -64,10 +84,11 @@ def archive_probability(
     archive_dir: str | None,
     out_is_default: bool,
     cost: float | None,
+    out_dir: str | None = None,
     log: Callable[[str], None] = print,
 ) -> None:
     """``written_files`` loads the probability files of this run (as dicts) only when needed."""
-    root = _root(archive_dir, out_is_default, force)
+    root = _root(archive_dir, out_is_default, force, out_dir, log)
     if disabled or root is None:
         return
 

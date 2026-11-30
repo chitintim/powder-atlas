@@ -207,19 +207,27 @@ def _after_run(args: argparse.Namespace, out: PipelineOutcome, now: datetime) ->
     """Model card and forecast archive: additive, never fail the run."""
     if not out.results:
         return
-    from powder_atlas.archive.hooks import archive_pipeline
-    from powder_atlas.export.model_card import write_model_card_tolerant
+    try:
+        from powder_atlas.export.model_card import write_model_card_tolerant
 
-    write_model_card_tolerant(Path(args.out) / "model.json", now)
-    archive_pipeline(
-        [r.doc for r in out.results],
-        now=now,
-        offline=args.offline,
-        force=args.archive,
-        disabled=args.no_archive,
-        archive_dir=args.archive_dir,
-        out_is_default=Path(args.out).resolve() == DEFAULT_OUT.resolve(),
-    )
+        write_model_card_tolerant(Path(args.out) / "model.json", now)
+    except Exception as e:  # noqa: BLE001 - additive, never fails the run
+        print(f"model card: FAILED, run unaffected ({type(e).__name__}: {e})")
+    try:
+        from powder_atlas.archive.hooks import archive_pipeline
+
+        archive_pipeline(
+            [r.doc for r in out.results],
+            now=now,
+            offline=args.offline,
+            force=args.archive,
+            disabled=args.no_archive,
+            archive_dir=args.archive_dir,
+            out_is_default=Path(args.out).resolve() == DEFAULT_OUT.resolve(),
+            out_dir=args.out,
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"archive: FAILED, run unaffected ({type(e).__name__}: {e})")
 
 
 def main(argv: list[str] | None = None) -> int:

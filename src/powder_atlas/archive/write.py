@@ -186,7 +186,7 @@ def _base_meta(now: datetime, params: ModelParams, mode: str, cost: float | None
     }
 
 
-def _find_attachable(root: Path, now: datetime) -> Path | None:
+def _find_attachable(root: Path, now: datetime, mode: str = "online") -> Path | None:
     """The newest run folder made at most ``ATTACH_WINDOW_H`` before ``now`` that has a forecast
     file and no probability file yet."""
     best: Path | None = None
@@ -199,7 +199,13 @@ def _find_attachable(root: Path, now: datetime) -> Path | None:
             continue
         age = (now - t).total_seconds() / 3600.0
         if 0 <= age <= ATTACH_WINDOW_H and (p / L.FORECAST_FILE).exists():
-            if not (p / L.PROBABILITY_FILE).exists():
+            if (p / L.PROBABILITY_FILE).exists():
+                continue
+            try:
+                m = json.loads((p / L.META_FILE).read_text(encoding="utf-8")).get("mode")
+            except (OSError, ValueError):
+                continue
+            if m == mode:  # never mix an offline replay with an online run
                 best = p
     return best
 
@@ -264,7 +270,7 @@ def write_probability(
     rows = [r for d in docs for r in probability_rows(d, ZoneInfo(tz_by_id[d["resort_id"]]))]
     if not rows:
         raise ArchiveSkipped("no ensemble rows to archive")
-    target = _find_attachable(root, now)
+    target = _find_attachable(root, now, "offline-replay" if offline else "online")
     n_res = len({r["resort"] for r in rows})
     if target is not None:
         meta = json.loads((target / L.META_FILE).read_text(encoding="utf-8"))
