@@ -42,10 +42,13 @@ class BandMet:
     precip_mm: np.ndarray  # after the band scale
     snow_mm: np.ndarray  # snowfall, mm w.e.; 0 in invalid hours
     rain_mm: np.ndarray  # rain, mm; 0 in invalid hours
-    rho_new: np.ndarray  # new-snow density (median of the rule members), kg/m3
+    rho_new: np.ndarray  # new-snow density (MEAN of the rule members, review M5), kg/m3
     rho_lo: np.ndarray
     rho_hi: np.ndarray
     rsl_hour: np.ndarray  # bool: precipitation with a snow fraction near 50 %
+    # bool (T,): the pressure-level profile was unusable and the standard-atmosphere fallback
+    # (spec 2, amended) was used for temperature, humidity or pressure. None: not tracked.
+    profile_fallback: np.ndarray | None = None
 
 
 @dataclass(frozen=True)
@@ -53,7 +56,7 @@ class ResortMet:
     """Everything the snow model needs from the forecast, gap-filled, plus band weather."""
 
     time_utc: np.ndarray
-    valid: np.ndarray  # bool (T,): the hour has all required fields
+    valid: np.ndarray  # bool (T,): the hour has all required fields (False = a data gap)
     cloud_frac: np.ndarray  # 0..1
     ghi_wm2: np.ndarray
     dni_wm2: np.ndarray
@@ -116,14 +119,17 @@ def derive_freezing_level_m(
     params: ModelParams,
     profile_temp_c: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Freezing level per hour from the temperature column (amendment C).
+    """Freezing level per hour from the temperature column (amendment C, amended again below).
 
     The column is the surface point (cell height, 2 m temperature) plus the level nodes of
     spec 3.1. The result is the HIGHEST height where the piecewise-linear temperature crosses
-    0 C (either direction). If every node is at or below 0 C there is no crossing and the
-    freezing level is at or below the ground: we report the model cell height (documented
-    choice; the alternative was null). If every node is above 0 C the level is above the
-    column and the result is NaN (null in the export).
+    0 C (either direction). If every node is above 0 C the level is above the column and the
+    result is NaN (null in the export). If every node is at or below 0 C there is no crossing
+    in the column: the freezing level lies at or below the cell, and it is found by moving the
+    2 m temperature down with the fixed below-surface lapse (``below_surface_lapse_k_per_km``,
+    the same rule as the band temperature, spec 3.2), down to sea level; if the column is still
+    at or below 0 C there, the result is 0 (amended 2026-11-30: it used to be the cell height,
+    which contradicted the Meteo-France freezing level in 1 to 8 hours per resort).
     """
     nodes_h = np.concatenate([_nodes(fc, z_g, params.level_margin_m), z_g[:, None]], axis=1)
     prof = fc.temp_c if profile_temp_c is None else profile_temp_c
@@ -141,7 +147,12 @@ def derive_freezing_level_m(
     has_cross = cross.any(axis=1)
     any_valid = valid.any(axis=1)
     all_cold = any_valid & ~np.any(valid & (nodes_t > 0), axis=1)
-    return np.where(has_cross, best, np.where(all_cold, z_g, np.nan))
+    # Below the cell: T(z) = T2 + lapse * (z - z_g) with lapse < 0, so T rises going down; it
+    # reaches 0 C at z_g - T2 / |lapse| (T2 <= 0 here), but not below sea level (then 0).
+    lapse = params.below_surface_lapse_k_per_km / 1000.0
+    with np.errstate(invalid="ignore", divide="ignore"):
+        z_cold = np.clip(z_g + (0.0 - temp2m) / lapse, 0.0, None)
+    return np.where(has_cross, best, np.where(all_cold, z_cold, np.nan))
 
 
 def band_wind_direction_deg(
@@ -246,6 +257,18 @@ def _clean_inputs(fc: ResortForecast, params: ModelParams) -> dict[str, np.ndarr
     return out
 
 
+# Fields without which an hour is a data gap. The wind DIRECTION is not among them: it is needed
+# only to move snow around (spec 5.3 d); without it that hour skips the redistribution.
+_REQUIRED = ("temp", "rh", "precip", "wind", "pres", "zg")
+
+
+def _safe_mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """``a * b`` with 0 * NaN = 0 (no precipitation stays no precipitation); never NaN."""
+    with np.errstate(invalid="ignore"):
+        out = np.where(a == 0.0, 0.0, a * b)
+    return np.where(np.isfinite(out), out, 0.0)
+
+
 def band_meteorology(
     fc: ResortForecast,
     key: str,
@@ -255,13 +278,19 @@ def band_meteorology(
     *,
     clean: dict[str, np.ndarray] | None = None,
 ) -> BandMet:
-    """Weather at height ``z_b`` for every hour of the forecast (spec sections 3.1 to 3.9, 4)."""
+    """Weather at height ``z_b`` for every hour of the forecast (spec sections 3.1 to 3.9, 4).
+
+    An hour whose pressure-level profile gives no temperature, humidity or pressure falls back
+    to the 2 m values and the standard atmosphere (spec 3.1, amended); an hour without a 2 m
+    temperature (or another required surface field) is a data gap: ``valid`` is False and the
+    model does nothing in it.
+    """
     c = clean or _clean_inputs(fc, params)
     z_g = c["zg"]
     hts = _nodes(fc, z_g, params.level_margin_m)
     prof_t = fc.temp_c + c["tshift"][:, None]
-    required = ("temp", "rh", "precip", "wind", "dir", "pres", "zg")
-    valid = np.all([np.isfinite(c[k]) for k in required], axis=0)
+    surf_ok = np.all([np.isfinite(c[k]) for k in _REQUIRED], axis=0)
+    k_free = params.free_air_to_10m_ratio
 
     t_b = vertical.interp_temperature_to_height(
         hts,
@@ -270,9 +299,17 @@ def band_meteorology(
         surface_temp_c=c["temp"],
         surface_height_m=z_g,
         lapse_clamp_k_per_km=params.lapse_clamp_k_per_km,
+        below_surface_lapse_k_per_km=params.below_surface_lapse_k_per_km,
     )
     rh_b = vertical.interp_rh_to_height(
-        hts, fc.rh_pct, z_b, surface_rh_pct=c["rh"], surface_height_m=z_g
+        hts,
+        fc.rh_pct,
+        z_b,
+        surface_rh_pct=c["rh"],
+        surface_height_m=z_g,
+        surface_temp_c=c["temp"],
+        target_temp_c=t_b,
+        dewpoint_lapse_k_per_km=params.below_surface_dewpoint_lapse_k_per_km,
     )
     p_nodes_h = np.concatenate([hts, z_g[:, None]], axis=1)
     p_nodes_p = np.concatenate(
@@ -283,21 +320,37 @@ def band_meteorology(
         axis=1,
     )
     p_b = vertical.pressure_at_height_from_levels(p_nodes_h, p_nodes_p, z_b)
+
+    # Fallback for an unusable profile (fewer than two nodes): 2 m temperature with the standard
+    # lapse, 2 m RH, surface pressure scaled with the standard atmosphere, 10 m wind (below).
+    t_fb = c["temp"] + params.below_surface_lapse_k_per_km / 1000.0 * (z_b - z_g)
+    p_fb = c["pres"] * thermo.pressure_at_height_hpa(z_b) / thermo.pressure_at_height_hpa(z_g)
+    fb_t, fb_rh, fb_p = ~np.isfinite(t_b), ~np.isfinite(rh_b), ~np.isfinite(p_b)
+    t_b = np.where(fb_t, t_fb, t_b)
+    rh_b = np.where(fb_rh, np.clip(c["rh"], 1.0, 100.0), rh_b)
+    p_b = np.where(fb_p, p_fb, p_b)
+    fallback = surf_ok & (fb_t | fb_rh | fb_p)
+
+    valid = surf_ok & np.isfinite(t_b) & np.isfinite(rh_b) & np.isfinite(p_b)
+
+    # Free-air wind: the 10 m node enters the column as a free-air equivalent (x k_free), so that
+    # below the lowest level node the band gets exactly the 10 m wind after the division (M3, and
+    # review finding 17).
     u_col = vertical.interp_wind_to_height(
-        hts, fc.wind_ms, z_b, surface_wind_10m_ms=c["wind"], surface_height_m=z_g
+        hts, fc.wind_ms, z_b, surface_wind_10m_ms=c["wind"] * k_free, surface_height_m=z_g
     )
     w = params.wind_weight_by_band[band_index]
-    # Free-air wind is turned into a 10 m equivalent before it is used (M3).
-    u_free = np.where(np.isfinite(u_col), u_col, c["wind"] * params.free_air_to_10m_ratio)
-    u_b = (1.0 - w) * c["wind"] + w * u_free / params.free_air_to_10m_ratio
+    u_free = np.where(np.isfinite(u_col), u_col, c["wind"] * k_free)
+    u_b = (1.0 - w) * c["wind"] + w * u_free / k_free
     dir_b = band_wind_direction_deg(fc, z_g, z_b, w, c["dir"], params)
 
     tw_b = thermo.wet_bulb_c(t_b, rh_b, p_b)
     fs = thermo.snow_fraction_wang(tw_b)
     jen = thermo.snow_probability_jennings(t_b, rh_b)
     precip = c["precip"] * params.precip_scale_by_band[band_index]
-    snow = np.where(valid, precip * fs, 0.0)
-    rain = np.where(valid, precip * (1.0 - fs), 0.0)
+    valid = valid & np.isfinite(tw_b) & np.isfinite(fs) & np.isfinite(u_b)
+    snow = np.where(valid, _safe_mul(precip, fs), 0.0)
+    rain = np.where(valid, _safe_mul(precip, 1.0 - fs), 0.0)
 
     tmax_k = vertical.max_temp_below_500hpa_k(
         prof_t, np.asarray(fc.levels_hpa, dtype=np.float64), t_b, hts, z_b
@@ -338,6 +391,7 @@ def band_meteorology(
         rho_lo=masked(ens["low"]),
         rho_hi=masked(ens["high"]),
         rsl_hour=rsl,
+        profile_fallback=fallback & valid,
     )
 
 

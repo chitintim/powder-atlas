@@ -54,6 +54,17 @@ DAY_KINDS: tuple[str, ...] = ("past",) * 3 + ("today",) + ("forecast",) * 6
 _BAD_TEXT = re.compile(r"\b(nan|NaN|null|inf|infinity|Infinity)\b|(?<=[\w,;:)] )None\b")
 
 
+def _check_day_sequence(kinds: list[str], dates: list[str], what: str) -> None:
+    """Up to 3 past days, exactly one today, up to 6 forecast days, in that order, on rising
+    dates. A day the data do not reach is left out (contract, amended 2026-11-30)."""
+    n_past, n_today, n_fc = (kinds.count(k) for k in ("past", "today", "forecast"))
+    want = ["past"] * n_past + ["today"] * n_today + ["forecast"] * n_fc
+    if kinds != want or n_today != 1 or n_past > 3 or n_fc > 6:
+        raise ValueError(f"{what} must be up to 3 past days, today, up to 6 forecast days")
+    if dates != sorted(set(dates)):
+        raise ValueError(f"{what} dates must be strictly increasing")
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -208,8 +219,7 @@ class ResortFile(_Strict):
 
     @model_validator(mode="after")
     def _days(self) -> ResortFile:
-        if [d.kind for d in self.days] != list(DAY_KINDS):
-            raise ValueError("days must be 3 past, today, 6 forecast")
+        _check_day_sequence([d.kind for d in self.days], [d.date for d in self.days], "days")
         if list(self.aspects) != list(ASPECTS):
             raise ValueError("aspects must be N NE E SE S SW W NW")
         return self
@@ -241,12 +251,14 @@ class IndexResort(_Strict):
     lat: float
     lon: float
     elevation: Elevation
+    avalanche_url: str | None = None  # official avalanche page of the resort's area, or null
     outlook: list[Outlook]
 
     @model_validator(mode="after")
     def _kinds(self) -> IndexResort:
-        if [o.kind for o in self.outlook] != list(DAY_KINDS):
-            raise ValueError("outlook must be 3 past, today, 6 forecast")
+        _check_day_sequence(
+            [o.kind for o in self.outlook], [o.date for o in self.outlook], "outlook"
+        )
         return self
 
 

@@ -172,6 +172,13 @@ top-right, bottom-right, bottom-left) lines up exactly. `index.json` holds, per 
 loads the PNG only when the visitor switches the layer on, and always prints the resolution
 caveat: it is terrain information, not an avalanche forecast.
 
+- `days` (and the matching `outlook`) may hold fewer than 10 entries: a day
+  whose 09:00 local snapshot the weather data do not reach is left out, never
+  mislabelled. Daily fields that need a full local day are `null` when fewer
+  than 22 of its 24 hours are available.
+- Each `index.json` resort entry may carry `avalanche_url`: the official
+  avalanche page for its area from `registry/avalanche_regions.json`, or
+  `null` when there is none; optional, and a link only.
 ## Avalanche files
 
 Written by `uv run python -m powder_atlas.avalanche.run` to

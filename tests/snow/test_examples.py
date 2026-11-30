@@ -44,7 +44,7 @@ def test_ex1_components_flags_and_range() -> None:
     assert comp.density == pytest.approx(0.951, abs=0.002)
     assert (comp.wind, comp.surface, comp.layering) == (1.0, 1.0, 1.0)
     assert comp.underneath == pytest.approx(0.921, abs=0.002)  # unknown base, 0.35 x (1 - r)
-    assert c.flags == ["thin_cover_unknown"]  # 33 cm < 40 cm over an unknown base
+    assert c.flags == ["thin_cover_unknown"]  # 32 cm < 40 cm over an unknown base
     assert c.snap.pk_cm == pytest.approx(41.7, abs=0.3)
     # the density members (47.6, 68.7, 95.0) give a wide depth range: this is why depths are rounded
     assert c.snap.depth_low_cm == pytest.approx(24.0, abs=0.5)

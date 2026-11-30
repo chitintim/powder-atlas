@@ -234,12 +234,16 @@ def test_headline_tiers_and_tense() -> None:
     poor = _cell({}, powder_depth_cm=4.0, under="rain", r=0.1, surface_density_kg_m3=90.0)
     assert poor.score < 30
     assert day_headline([poor], "today", "medium") == (
+        "No good powder: rain crust under about 4 cm of new snow."
+    )
+    dust = _cell({}, powder_depth_cm=2.0, under="rain", r=0.1, surface_density_kg_m3=90.0)
+    assert day_headline([dust], "today", "medium") == (
         "No good powder: rain crust under a dusting of new snow."
     )
     none = _cell(
         {}, n_cohorts=0, powder_depth_cm=0.0, surface_density_kg_m3=None, pk_cm=None, r=0.0
     )
-    assert "no snow has fallen" in day_headline([none], "today", "medium")
+    assert "no snow in the weather data" in day_headline([none], "today", "medium")
 
 
 def test_headline_best_cell_tie_goes_to_higher_band_then_north() -> None:
@@ -270,7 +274,8 @@ def test_confidence_lead_time_and_agreement() -> None:
     order = {"low": 0, "medium": 1, "high": 2}
     assert order[near] >= order[far]
     assert near == "high"  # lead 21 h (+2), models agree (+1, +1)
-    assert day_confidence(fc, res, mid, snap_near - 24 * 5, "past") == "high"
+    # A past day is archived short-range forecast, not observation: never above "medium".
+    assert day_confidence(fc, res, mid, snap_near - 24 * 5, "past") == "medium"
 
 
 def test_confidence_single_model_capped_at_medium_and_gap_is_low() -> None:

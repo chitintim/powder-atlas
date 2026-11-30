@@ -80,7 +80,7 @@ def test_trivial_melt_does_not_make_a_crust() -> None:
     f.over(20, 40, precip=1.0)
     f.over(60, 62, temp=0.6, rh=90.0)  # a short, mild spell: well under 1 mm of melt
     br, _ = run(f, [120])
-    assert 0.0 < br.history.melt_mm[:, 0].sum() < DEFAULT_PARAMS.crust_min_mm
+    assert 0.0 < br.history.melt_mm[:, 0].sum() < DEFAULT_PARAMS.crust_min_melt_mm
     for c in scored(br, 120, "mid").values():
         assert c.snap.top == "none" and "refrozen" not in c.flags
 

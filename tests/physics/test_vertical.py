@@ -124,3 +124,80 @@ def test_max_temp_below_500hpa():
     assert out[0] == pytest.approx(-6.0 + 273.15)  # only 700/500 hPa levels count (-8, -25)
     # nothing valid -> NaN
     assert np.isnan(v.max_temp_below_500hpa_k(t[1:], levels, [np.nan])[0])
+
+
+def test_temperature_below_surface_fixed_lapse_ignores_the_column() -> None:
+    # Surface at 1500 m, 3 C; the first level above is -20 C (a -46 K/km slope). Below the
+    # surface the fixed -6.5 K/km applies: 500 m lower = 3 + 3.25 = 6.25 C. Hand-checked.
+    z = np.array([[2000.0, 3000.0]])
+    t = np.array([[-20.0, -26.0]])
+    out = v.interp_temperature_to_height(
+        z,
+        t,
+        1000.0,
+        surface_temp_c=[3.0],
+        surface_height_m=1500.0,
+        below_surface_lapse_k_per_km=-6.5,
+    )
+    assert out[0] == pytest.approx(6.25)
+    # above the surface nothing changes: interpolation between the surface point and the level
+    out = v.interp_temperature_to_height(
+        z,
+        t,
+        1750.0,
+        surface_temp_c=[3.0],
+        surface_height_m=1500.0,
+        below_surface_lapse_k_per_km=-6.5,
+    )
+    assert out[0] == pytest.approx(3.0 + (-23.0) * 0.5)
+    # above the top level the clamp still applies (-46 K/km would clamp to -9.8 K/km above)
+    out = v.interp_temperature_to_height(
+        z,
+        t,
+        4000.0,
+        surface_temp_c=[3.0],
+        surface_height_m=1500.0,
+        below_surface_lapse_k_per_km=-6.5,
+    )
+    assert out[0] == pytest.approx(-26.0 - 6.0 * 1.0)  # slope -6 K/km between 2000 and 3000 m
+
+
+def test_temperature_below_surface_works_with_no_valid_level() -> None:
+    out = v.interp_temperature_to_height(
+        np.full((1, 3), np.nan),
+        np.full((1, 3), np.nan),
+        1000.0,
+        surface_temp_c=[0.0],
+        surface_height_m=[1300.0],
+        below_surface_lapse_k_per_km=-6.5,
+    )
+    assert out[0] == pytest.approx(1.95)
+
+
+def test_rh_below_surface_from_dewpoint_lapse() -> None:
+    # 2 m: 0 C, 80 % -> dew point -3.04 C. 500 m lower: dew point +1 K -> -2.04 C, air +3.25 C.
+    z = np.array([[3000.0, 4000.0]])
+    out = v.interp_rh_to_height(
+        z,
+        np.array([[60.0, 50.0]]),
+        1000.0,
+        surface_rh_pct=[80.0],
+        surface_height_m=1500.0,
+        surface_temp_c=[0.0],
+        target_temp_c=np.array([3.25]),
+        dewpoint_lapse_k_per_km=-2.0,
+    )
+    # es(-2.04) / es(3.25) = 5.263 / 7.709 hPa (Magnus, worked by hand)
+    assert out[0] == pytest.approx(100 * 5.2631 / 7.7090, rel=1e-3)
+    # capped at 100 %: a target colder than the moved dew point
+    out = v.interp_rh_to_height(
+        z,
+        np.array([[60.0, 50.0]]),
+        1000.0,
+        surface_rh_pct=[99.0],
+        surface_height_m=1500.0,
+        surface_temp_c=[0.0],
+        target_temp_c=np.array([-10.0]),
+        dewpoint_lapse_k_per_km=-2.0,
+    )
+    assert out[0] == 100.0

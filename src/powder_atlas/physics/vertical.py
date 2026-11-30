@@ -11,6 +11,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import constants as c
+from . import thermo
 
 FloatArray = NDArray[np.float64]
 
@@ -106,22 +107,40 @@ def interp_temperature_to_height(
     surface_temp_c: ArrayLike | None = None,
     surface_height_m: ArrayLike | None = None,
     lapse_clamp_k_per_km: tuple[float, float] = (c.LAPSE_MIN_K_PER_KM, c.LAPSE_MAX_K_PER_KM),
+    below_surface_lapse_k_per_km: float | None = None,
 ) -> FloatArray:
     """Temperature (deg C) at `target_m`; shape (T,).
 
     The model's 2 m temperature (`surface_temp_c`) at the model grid elevation
     (`surface_height_m`, scalar or (T,)) is added as an extra level, and pressure levels
     below that ground height are discarded (they are model extrapolations). Between points:
-    linear. Outside the points (a band below the model surface, or above the top level):
-    linear extrapolation from the two nearest points with the lapse rate dT/dz clamped to
-    `lapse_clamp_k_per_km` = (-9.8, +3.0) K/km. HEURISTIC: the clamp is ours (dry adiabat to a
-    modest inversion), not from a paper.
+    linear. Above the highest point: linear extrapolation from the two nearest points with the
+    lapse rate dT/dz clamped to `lapse_clamp_k_per_km` = (-9.8, +3.0) K/km. HEURISTIC: the
+    clamp is ours (dry adiabat to a modest inversion), not from a paper.
+
+    Below the model surface: if `below_surface_lapse_k_per_km` is given (signed, K/km; the
+    standard atmosphere is -6.5), the result is the 2 m temperature plus that lapse times the
+    height difference, whatever the column above does (amended 2026-11-30, first observation
+    check). With None the clamped extrapolation of the two nearest points is used.
     """
     h = _as2d(level_heights_m)
     v = _as2d(level_temps_c)
     h, v = _with_surface(h, v, surface_temp_c, surface_height_m)
     lo, hi = lapse_clamp_k_per_km
-    return _core(h, v, float(target_m), (lo / 1000.0, hi / 1000.0))
+    out = _core(h, v, float(target_m), (lo / 1000.0, hi / 1000.0))
+    if (
+        below_surface_lapse_k_per_km is not None
+        and surface_temp_c is not None
+        and surface_height_m is not None
+    ):
+        n_t = h.shape[0]
+        st = np.broadcast_to(np.asarray(surface_temp_c, dtype=np.float64), (n_t,))
+        sh = np.broadcast_to(np.asarray(surface_height_m, dtype=np.float64), (n_t,))
+        fixed = st + (below_surface_lapse_k_per_km / 1000.0) * (float(target_m) - sh)
+        with np.errstate(invalid="ignore"):
+            below = float(target_m) < sh
+        out = np.where(below, fixed, out)
+    return out
 
 
 def interp_rh_to_height(
@@ -130,16 +149,47 @@ def interp_rh_to_height(
     target_m: float,
     surface_rh_pct: ArrayLike | None = None,
     surface_height_m: ArrayLike | None = None,
+    *,
+    surface_temp_c: ArrayLike | None = None,
+    target_temp_c: ArrayLike | None = None,
+    dewpoint_lapse_k_per_km: float | None = None,
 ) -> FloatArray:
     """Relative humidity (%) at `target_m`, linear in height, result clipped to [1, 100].
 
     Same layout as `interp_temperature_to_height`; extrapolation is linear and unclamped but
     the clip keeps the result physical. HEURISTIC: linear-in-RH is a simplification.
+
+    Below the model surface, if `dewpoint_lapse_k_per_km` (signed, K/km; about -2) and
+    `surface_temp_c` and `target_temp_c` (the temperature already found at `target_m`) are
+    given: the dew point of the 2 m state is moved to the target with that lapse and RH is
+    rebuilt from it and `target_temp_c`, capped at 100 % (amended 2026-11-30).
     """
     h = _as2d(level_heights_m)
     v = _as2d(level_rh_pct)
     h, v = _with_surface(h, v, surface_rh_pct, surface_height_m)
-    return np.clip(_core(h, v, float(target_m), None), 1.0, 100.0)
+    out = np.clip(_core(h, v, float(target_m), None), 1.0, 100.0)
+    if (
+        dewpoint_lapse_k_per_km is not None
+        and surface_rh_pct is not None
+        and surface_height_m is not None
+        and surface_temp_c is not None
+        and target_temp_c is not None
+    ):
+        n_t = h.shape[0]
+        bc = lambda a: np.broadcast_to(np.asarray(a, dtype=np.float64), (n_t,))  # noqa: E731
+        sh, st, srh, tt = (
+            bc(surface_height_m),
+            bc(surface_temp_c),
+            bc(surface_rh_pct),
+            bc(target_temp_c),
+        )
+        td0 = thermo.dewpoint_from_rh(st, srh)
+        td = td0 + (dewpoint_lapse_k_per_km / 1000.0) * (float(target_m) - sh)
+        rh = np.clip(thermo.rh_from_dewpoint(tt, td), 1.0, 100.0)
+        with np.errstate(invalid="ignore"):
+            below = float(target_m) < sh
+        out = np.where(below, rh, out)
+    return out
 
 
 def interp_wind_to_height(

@@ -79,6 +79,7 @@ class BandHistory:
     eroded_mm: np.ndarray  # (T, 8)
     deposited_mm: np.ndarray  # (T, 8)
     transport: np.ndarray  # (T,) bool: wind above the transport threshold
+    gap: np.ndarray | None = None  # (T,) bool: no information that hour (data gap)
 
 
 @dataclass
@@ -175,7 +176,7 @@ def refreeze(cell: CellState, melting_or_raining: bool, freezing: bool, p: Model
     if cell.refreeze_h < p.n_rf_h:
         return
     total = cell.cause_sun + cell.cause_air + cell.cause_rain
-    if total >= p.crust_min_mm:
+    if total >= p.crust_min_melt_mm:
         if cell.cause_rain >= p.r_rain_crust_mm:
             kind = "rain"
         elif cell.cause_air >= cell.cause_sun:
@@ -186,7 +187,9 @@ def refreeze(cell: CellState, melting_or_raining: bool, freezing: bool, p: Model
             if co.wet:
                 co.crust = kind
                 co.rho = max(co.rho, p.rho_crust_kg_m3)
-        if cell.old_wet or not cell.cohorts:
+        # The old surface is typed only if snow lay on it (spec 5.3 f, amended): melt or rain on
+        # a cell with no snow in the model says nothing about the ground.
+        if cell.old_wet and cell.cohorts:
             cell.old = kind + "_crust"
     for co in cell.cohorts:
         co.wet = False
@@ -244,25 +247,43 @@ def run_band(
     clear = 1.0 - np.minimum(1.0, res.dni_wm2 / p.dni_clear_ref_wm2)
     day = sun.is_day & ~res.radiation_missing
     cloud = np.where(day, np.minimum(res.cloud_frac, clear), res.cloud_frac).tolist()
-    last_t = 0.0
+    fs_l = met.snow_fraction.tolist()
+    gap_arr = np.zeros(n, dtype=bool)
+    hist.gap = gap_arr
     for h in range(n):
-        if not valid[h]:
-            # Gap: only settling and albedo ageing, with the last known temperature.
+        # An hour is usable only if everything the step needs is finite (the wind direction is
+        # optional: without it the wind step is skipped). Anything else is "no information":
+        # no snowfall, no melt, no settling, state carried forward, hour counted as a gap.
+        usable = (
+            valid[h]
+            and math.isfinite(temp[h])
+            and math.isfinite(tw[h])
+            and math.isfinite(u[h])
+            and math.isfinite(snow[h])
+            and math.isfinite(rain[h])
+            and math.isfinite(rho_new[h])
+            and math.isfinite(rho_lo[h])
+            and math.isfinite(rho_hi[h])
+            and math.isfinite(fs_l[h])
+        )
+        if not usable:
+            gap_arr[h] = True
             for c in cells:
-                _settle(c, last_t, p)
-            alb = phys_albedo.step_albedo(alb, 1.0, 0.0, False)
+                c.data_gap_hours += 1
         else:
             t_b, tw_b, u_b = temp[h], tw[h], u[h]
-            last_t = t_b
             s_h, r_h = snow[h], rain[h]
             s_tot = s_h + pending
             made = s_tot >= p.eps_snow_mm
             pending = 0.0 if made else s_tot
             f_lo = rho_lo[h] / rho_new[h]
             f_hi = rho_hi[h] / rho_new[h]
+            # Liquid given by wet snowfall: scaled by the rain share of this hour's precipitation,
+            # so a marginal hour wets the surface slightly instead of making a crust (review 4).
+            wet_liquid = p.l_wetfall_mm * (1.0 - fs_l[h])
             for c in cells:
                 if made:
-                    if h - c.last_snow_h > p.storm_gap_h:
+                    if h - c.last_snow_h > p.storm_gap_h + 1:
                         c.storm += 1
                     wet_new = tw_b >= p.tw_wet_c
                     c.cohorts.append(
@@ -275,23 +296,25 @@ def run_band(
                             wet=wet_new,
                             f_lo=f_lo,
                             f_hi=f_hi,
+                            t_first=float(h),
                         )
                     )
                     c.last_snow_h = h
                     if wet_new:
-                        c.liquid_mm = max(c.liquid_mm, p.l_wetfall_mm)
-                        c.cause_air += p.l_wetfall_mm
+                        c.liquid_mm = max(c.liquid_mm, wet_liquid)
+                        c.cause_air += wet_liquid
                         wet_top(c, p)
-                if r_h >= p.rain_min_mm:
+                if r_h >= p.rain_min_mm and c.cohorts:
                     c.liquid_mm = min(p.l_max_mm, c.liquid_mm + r_h)
                     c.cause_rain += r_h
                     c.refreeze_h = 0
                     wet_top(c, p)
-            # (d) wind
-            e, d, active = wind_step(cells, h, t_b, u_b, wdir[h], p)
-            hist.eroded_mm[h] = e
-            hist.deposited_mm[h] = d
-            hist.transport[h] = active
+            # (d) wind (needs a direction; without one this hour has no redistribution)
+            if math.isfinite(wdir[h]):
+                e, d, active = wind_step(cells, h, t_b, u_b, wdir[h], p)
+                hist.eroded_mm[h] = e
+                hist.deposited_mm[h] = d
+                hist.transport[h] = active
             # (e) energy and melt, vectorised over the 8 aspects
             lw = -p.lw_clear_wm2 * (1.0 - p.lw_cloud_k * cloud[h] ** 2)
             h_ex = p.h0_wm2k + p.h1_wm2k_per_ms * min(u_b, p.u_cap_ms)
@@ -312,7 +335,7 @@ def run_band(
             sl = share.tolist()
             for a, c in enumerate(cells):
                 m_a = ml[a]
-                melting = m_a >= p.melt_wet_min_mm
+                melting = m_a >= p.melt_wet_min_mm and bool(c.cohorts)
                 if melting:
                     c.liquid_mm = min(p.l_max_mm, c.liquid_mm + m_a)
                     c.cause_sun += m_a * sl[a]
@@ -320,7 +343,7 @@ def run_band(
                     c.refreeze_h = 0
                     wet_top(c, p)
                 # (f) refreeze: only if wet, no melt and no rain this hour
-                refreeze(c, melting or r_h >= p.rain_min_mm, freezing_a[a], p)
+                refreeze(c, melting or (r_h >= p.rain_min_mm and bool(c.cohorts)), freezing_a[a], p)
                 # (g) settling
                 _settle(c, t_b, p)
                 if len(c.cohorts) > p.cohort_soft_max:

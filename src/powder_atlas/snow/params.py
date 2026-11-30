@@ -20,6 +20,17 @@ class ModelParams:
     # Lapse-rate clamp for temperature extrapolation, K/km (dry adiabat .. modest inversion).
     # HEURISTIC, to tune.
     lapse_clamp_k_per_km: tuple[float, float] = (-9.8, 3.0)
+    # Below the model's own surface height the temperature is the 2 m value moved with a FIXED
+    # lapse rate, and the dew point with its own (signed, K/km: negative = colder with height).
+    # The first observation check (docs/evaluation/02_first_observation_check.md, sections 3, 4,
+    # 6) showed that a lapse inferred from the first pressure level put 1800 m at +5 C under a
+    # cell at -3 C (les-deux-alpes) and moved 200 to 260 m below the cell by only 0.0 to 0.3 K
+    # (Utah), while a fixed 6.5 K/km did better at all four SNOTEL sites. -6.5 is the standard
+    # atmosphere. HEURISTIC, motivated by that check; not tuned on it.
+    below_surface_lapse_k_per_km: float = -6.5
+    # Dew-point lapse, K/km, used to rebuild RH below the cell. About -2 K/km is a common
+    # approximation for the free atmosphere (recalled; UNVERIFIED, no source read). HEURISTIC.
+    below_surface_dewpoint_lapse_k_per_km: float = -2.0
     # Weight of the free-air (column) wind in the band wind: base, mid, top. HEURISTIC, to tune.
     wind_weight_by_band: tuple[float, float, float] = (0.0, 0.5, 1.0)
     # Multiplier on model precipitation per band (hook for fitting; all 1). HEURISTIC hook.
@@ -57,7 +68,9 @@ class ModelParams:
     # Snowfall below eps_snow_mm is carried in a pending bucket and added to the next cohort (M8).
     storm_gap_h: int = 6  # snow-free hours that end a storm. HEURISTIC, to tune
     tw_wet_c: float = 0.0  # snow falling at/above this wet-bulb is wet. HEURISTIC, to tune
-    l_wetfall_mm: float = 1.0  # liquid water given by wet snowfall. HEURISTIC, to tune
+    # Liquid water given by an hour of wet snowfall, per unit of the rain share of that hour's
+    # precipitation (liquid added = l_wetfall * (1 - snow fraction)). HEURISTIC, to tune.
+    l_wetfall_mm: float = 1.0
     l_max_mm: float = 10.0  # liquid water cap in the surface layer. HEURISTIC, to tune
     m_act0_mm: float = 2.0  # wetted mass with no liquid water. HEURISTIC, to tune
     k_wet: float = 2.0  # extra wetted mm w.e. per mm of liquid. HEURISTIC, to tune
@@ -98,7 +111,10 @@ class ModelParams:
     refreeze_t_max_c: float = 3.0
     melt_wet_min_mm: float = 0.1  # smallest hourly melt that wets the surface. HEURISTIC
     n_rf_h: int = 3  # freezing hours needed to form a crust. HEURISTIC, to tune
-    crust_min_mm: float = 1.0  # least melt+rain (mm w.e.) that types a crust. HEURISTIC, to tune
+    # Least liquid (melt + rain + wet-snowfall liquid, mm w.e.) in one wet episode that types a
+    # crust. HEURISTIC, to tune. Separate from the per-hour wet-snowfall liquid (l_wetfall_mm,
+    # which is scaled by the rain share of the hour), so one marginal hour never crusts.
+    crust_min_melt_mm: float = 1.0
     r_rain_crust_mm: float = 2.0  # rain share that makes a rain crust. HEURISTIC, to tune
     rho_crust_kg_m3: float = 400.0  # density of a crusted cohort. HEURISTIC, to tune
     # A non-powder skin on top is "breakable" if it is at most this thick (cm). Measured in
@@ -130,7 +146,12 @@ class ModelParams:
     # If a 09:00 snapshot lies at most this many hours after the last forecast hour, the last
     # hour is used instead (happens in the east of UTC when the run is in the local morning:
     # the weather window is whole UTC days). HEURISTIC.
-    snapshot_slack_h: int = 6
+    # (Amended 2026-11-30: was 6.) A snapshot may be taken at most this many hours before 09:00
+    # local (the last hour of the data is used); beyond it the day is left out of the files.
+    snapshot_slack_h: int = 1
+    # A daily aggregate (calendar-day min/max/sum, 24 h and 72 h snow sums) needs at least this
+    # many valid hours out of 24 (out of 72 in proportion); otherwise it is null.
+    day_min_hours: int = 22
 
     # ------------------------------------------------------------------ components (s6)
     depth_scale_cm: float = 15.0  # depth = 1 - exp(-d / scale). HEURISTIC, to tune
@@ -201,7 +222,10 @@ class ModelParams:
     depth_round_below_cm: float = 20.0  # displayed depths: 1 cm steps below this, 5 cm from it
     depth_round_step_cm: float = 5.0
     density_round_kg_m3: float = 5.0
-    density_bins_kg_m3: tuple[float, float, float] = (70.0, 100.0, 130.0)  # conventions
+    # Very light / light / medium bins (kg/m3). The last one equals ``heavy_rho_kg_m3`` so the
+    # sentence "medium-weight" and the class ``heavy_powder`` never disagree.
+    density_bins_kg_m3: tuple[float, float, float] = (70.0, 100.0, 120.0)  # conventions
+    dusting_max_cm: float = 3.0  # "a dusting" is said only up to this depth; above it, a number
     headline_good: int = 60  # HEURISTIC
     headline_mixed: int = 30  # HEURISTIC
     headline_caveat_below: float = 0.9  # HEURISTIC
@@ -219,6 +243,8 @@ class ModelParams:
     conf_lead_points: tuple[tuple[float, int], ...] = ((24.0, 2), (72.0, 1), (120.0, 0))
     conf_lead_far_points: int = -1
     conf_past_points: int = 1
+    # Past days are archived short-range forecast, not observation: never above this level.
+    conf_past_cap: str = "medium"
     conf_high_sum: int = 3
     conf_medium_sum: int = 1
 

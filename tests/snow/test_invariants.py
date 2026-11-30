@@ -159,7 +159,7 @@ def test_no_snow_means_firm_zero_and_honest_text() -> None:
     for c in scored(br, SNAP, "mid").values():
         assert c.cls == "firm" and c.score == 0
         assert "thin_cover_unknown" not in c.flags  # no early-season gate fired (M2)
-        assert c.why[0].startswith("No snow has fallen in the last")
+        assert c.why[0].startswith("No snow in the weather data for the last")
         assert len(c.why) >= 2
 
 

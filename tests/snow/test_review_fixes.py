@@ -82,7 +82,7 @@ def test_no_snow_cell_reads_firm_and_flag_only_with_the_gate() -> None:
         c = score_cell("mid", br.snapshots[SNAP][0])
         assert c.cls == "firm" and c.score == 0
         assert ("thin_cover_unknown" in c.flags) is flag
-        assert c.why[0] == "No snow has fallen in the last 4 days."
+        assert c.why[0] == "No snow in the weather data for the last 4 days."
         assert any("old surface" in t for t in c.why)
 
 

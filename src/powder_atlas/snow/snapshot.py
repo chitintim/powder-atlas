@@ -9,7 +9,7 @@ import numpy as np
 
 from .bandmet import BandMet, ResortMet
 from .params import DEFAULT_PARAMS, ModelParams
-from .state import CellState, Cohort
+from .state import CellState, Cohort, newest_storm_stack, powder_run
 
 ASPECT_NAMES = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
@@ -44,42 +44,14 @@ class CellSnapshot:
     base_gate: bool  # the model's own snow depth at the grid cell is small (early season)
     depth_low_cm: float  # powder depth with the highest density member
     depth_high_cm: float  # powder depth with the lowest density member
+    # Hours with no information (data gaps) since the oldest snow that still counts for this
+    # cell's score, looking back one storm gap (7 h) further than its first cohort (the whole
+    # window if the cell has no snow); 0 means none.
+    data_gap_hours: int = 0
 
 
 # ---------------------------------------------------------------------------------------
 # D1: the powder run
-
-
-def powder_run(
-    cohorts: list[Cohort], p: ModelParams
-) -> tuple[float, float, Cohort | None, list[Cohort]]:
-    """Walk the cohorts from the top. Returns (depth_cm, mass_mm, ender, run top-down).
-
-    Non-powder cohorts above the first powder cohort form a "skin" and are passed if the skin
-    DEPTH stays within ``skin_cm`` (2 cm; a depth, so it does not depend on how the snowfall
-    was cut into hourly cohorts) and the cohort is not a rain crust. The run is the
-    contiguous powder-like cohorts after the skin; ``ender`` is the first non-powder cohort
-    below it (None if the run reaches the bottom or the pack is only skin).
-    """
-    skin = 0.0
-    started = False
-    depth = 0.0
-    mass = 0.0
-    ender: Cohort | None = None
-    run: list[Cohort] = []
-    for co in reversed(cohorts):
-        if co.is_powder_like(p.rho_pmax_kg_m3):
-            started = True
-            depth += 100.0 * co.m / co.rho
-            mass += co.m
-            run.append(co)
-            continue
-        if (not started) and co.crust != "rain" and skin + 100.0 * co.m / co.rho <= p.skin_cm:
-            skin += 100.0 * co.m / co.rho
-            continue
-        ender = co
-        break
-    return depth, mass, ender, run
 
 
 def layer_bulk(top_down: list[Cohort], depth_cm: float) -> tuple[float | None, float, float]:
@@ -103,11 +75,9 @@ def layer_bulk(top_down: list[Cohort], depth_cm: float) -> tuple[float | None, f
 
 def storm_layering(run: list[Cohort], p: ModelParams) -> tuple[float, str]:
     """D5: the as-fallen density trend of the newest storm in the run (bottom vs top third)."""
-    stack = [co for co in reversed(run) if co.storm >= 0 and co.pack < 0.5]  # oldest first
-    if not stack:
+    st = newest_storm_stack(run)  # oldest first
+    if not st:
         return 0.0, "none"
-    sid = stack[-1].storm
-    st = [co for co in stack if co.storm == sid]
     total = sum(co.m for co in st)
     if total < p.layer_min_swe_mm or len(st) < p.layer_min_cohorts:
         return 0.0, "none"
@@ -168,6 +138,7 @@ def cell_snapshot(
     h: int,
     p: ModelParams,
     gate: bool = False,
+    gap: np.ndarray | None = None,
 ) -> CellSnapshot:
     cohorts = cell.cohorts
     top_down = list(reversed(cohorts))
@@ -190,6 +161,18 @@ def cell_snapshot(
             pk = p.pk_const_cm_kg_m3 / rho_run
     r = min(1.0, depth / pk) if pk else 0.0
     g, lay = storm_layering(run, p)
+    # Data gaps since the oldest cohort that still counts: every cohort from the top down to and
+    # including the one that ends the powder run (all of them if the run reaches the bottom).
+    gap_hours = 0
+    if gap is not None:
+        counted = cohorts
+        if ender is not None:
+            counted = cohorts[next(i for i, co in enumerate(cohorts) if co is ender) :]
+        t_start = min((co.t_first for co in counted), default=0.0)
+        # A storm may have started inside a gap that ends just before the first cohort, so the
+        # look-back reaches one storm gap further than that cohort.
+        back = p.storm_gap_h + 1 if counted else 0
+        gap_hours = int(gap[max(0, int(math.floor(t_start)) - back) : h + 1].sum())
     return CellSnapshot(
         aspect=ASPECT_NAMES[aspect_index],
         n_cohorts=len(cohorts),
@@ -217,6 +200,7 @@ def cell_snapshot(
         base_gate=gate,
         depth_low_cm=d_lo,
         depth_high_cm=d_hi,
+        data_gap_hours=gap_hours,
     )
 
 
@@ -245,7 +229,18 @@ def make_collector(params: ModelParams = DEFAULT_PARAMS, snow_depth_m: np.ndarra
             sun = float(hist.melt_energy_mj[start : h + 1, a].sum())
             out.append(
                 cell_snapshot(
-                    c, a, sun, float(e24[a]), float(d24[a]), rain24, t24, rsl, h, params, gate
+                    c,
+                    a,
+                    sun,
+                    float(e24[a]),
+                    float(d24[a]),
+                    rain24,
+                    t24,
+                    rsl,
+                    h,
+                    params,
+                    gate,
+                    getattr(hist, "gap", None),
                 )
             )
         return out
@@ -272,37 +267,50 @@ def band_summary(
     """Fields of ``bands_summary`` for one band and one local date.
 
     ``h_snap`` is the index of the 09:00 snapshot hour; ``day_hours`` are the indices of the
-    hours that belong to the local calendar day. Missing values are None.
+    hours that belong to the local calendar day. Missing values are None. Amended 2026-11-30:
+    a partial day is never aggregated as a full day. The calendar-day fields (min, max, sums,
+    means) need at least ``day_min_hours`` (22) valid hours of the day; the 24 h snow sum needs
+    that many valid hours in its 24 h window and the 72 h sum the same share (66 of 72);
+    otherwise the field is None. A DST day has 23 hours and passes.
     """
     n = len(met.valid)
     dep = _snow_depth_m(met)
     snow = met.snow_mm
-    lo24 = max(0, h_snap - 23)
-    lo72 = max(0, h_snap - 71)
-    s24 = float(snow[lo24 : h_snap + 1].sum())
-    cm24 = float(100.0 * dep[lo24 : h_snap + 1].sum())
-    cm72 = float(100.0 * dep[lo72 : h_snap + 1].sum())
-    dens = None
-    d24 = float(dep[lo24 : h_snap + 1].sum())
-    if s24 > 0 and d24 > 0:
-        dens = s24 / d24
+    valid = met.valid
+    need24 = p.day_min_hours
+    need72 = int(math.ceil(p.day_min_hours * 72 / 24))
+    lo24 = h_snap - 23
+    lo72 = h_snap - 71
+    full24 = lo24 >= 0 and int(valid[lo24 : h_snap + 1].sum()) >= need24
+    full72 = lo72 >= 0 and int(valid[lo72 : h_snap + 1].sum()) >= need72
+    cm24 = cm72 = dens = None
+    if full24:
+        s24 = float(snow[lo24 : h_snap + 1].sum())
+        d24 = float(dep[lo24 : h_snap + 1].sum())
+        cm24 = 100.0 * d24
+        if s24 > 0 and d24 > 0:
+            dens = s24 / d24
+    if full72:
+        cm72 = float(100.0 * dep[lo72 : h_snap + 1].sum())
     r_lo, r_hi = h_snap + p.refill_start_h, h_snap + p.refill_end_h + 1
     refill = float(100.0 * dep[r_lo:r_hi].sum()) if r_hi <= n else None
 
     day = day_hours
-    ok = day[met.valid[day]] if len(day) else day
+    ok = day[valid[day]] if len(day) else day
+    complete = len(ok) >= p.day_min_hours
 
     def agg(a: np.ndarray, fn) -> float | None:
-        return float(fn(a[ok])) if len(ok) else None
+        return float(fn(a[ok])) if complete else None
 
     wind_max = wind_dir = None
-    if len(ok):
+    if complete:
         i = ok[int(np.argmax(met.wind_ms[ok]))]
         wind_max = float(3.6 * met.wind_ms[i])
-        wind_dir = float(met.wind_dir_deg[i])
+        wind_dir = float(met.wind_dir_deg[i]) if np.isfinite(met.wind_dir_deg[i]) else None
     fl = res.freezing_level_m[day] if len(day) else np.array([])
     fl = fl[np.isfinite(fl)]
-    sunshine = float((res.dni_wm2[day] >= p.sunshine_dni_wm2).sum()) if len(day) else None
+    day_ok = len(day) >= p.day_min_hours
+    sunshine = float((res.dni_wm2[day] >= p.sunshine_dni_wm2).sum()) if day_ok else None
     return {
         "new_snow_24h_cm": cm24,
         "new_snow_72h_cm": cm72,
@@ -313,7 +321,7 @@ def band_summary(
         "wet_bulb_max_c": agg(met.wet_bulb_c, np.max),
         "wind_max_kmh": wind_max,
         "wind_dir_deg": wind_dir,
-        "rain_mm": float(met.rain_mm[day].sum()) if len(day) else None,
-        "freezing_level_m": float(fl.mean()) if fl.size else None,
+        "rain_mm": float(met.rain_mm[ok].sum()) if complete else None,
+        "freezing_level_m": float(fl.mean()) if (day_ok and fl.size) else None,
         "sunshine_h": sunshine,
     }

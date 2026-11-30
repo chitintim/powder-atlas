@@ -11,18 +11,21 @@ import math
 import os
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
 
 from powder_atlas.fetch.models import ResortForecast, SourceInfo
+from powder_atlas.registry.load import REGISTRY_DIR
 from powder_atlas.registry.models import Resort
 from powder_atlas.score.explain import (
     ScoredCell,
     best_cell,
     day_confidence,
     day_headline,
+    depth_for_display,
     score_cell,
 )
 from powder_atlas.snow.bandmet import BANDS
@@ -37,6 +40,9 @@ N_FORECAST = 6
 SNAPSHOT_LOCAL_HOUR = 9
 
 ATTRIBUTION_OPEN_METEO = "Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com"
+# The resort files embed the registry record (OpenSkiMap / OpenStreetMap data, ODbL).
+ATTRIBUTION_RESORTS = "Resort data © OpenStreetMap contributors (ODbL), via OpenSkiMap"
+AVALANCHE_REGIONS = REGISTRY_DIR / "avalanche_regions.json"
 
 STALE_AFTER_H = 6.0  # hours between fetch and build after which status becomes "stale"
 
@@ -55,7 +61,8 @@ NOTES = [
     "observations yet. Treat the surface classes as an informed guess.",
     "Scores are for a 30 degree slope. Real runs are steeper or flatter, sheltered or exposed.",
     "Past days use archived forecasts, not measurements. Confidence falls with lead time and "
-    "when the weather models disagree.",
+    "when the weather models disagree, and a past day is never rated higher than medium.",
+    "Wind speeds are 10 m equivalents: the wind at ridge height is stronger than the number shown.",
     "Snapshots are at 09:00 local time (first lifts). Hourly values are labelled with the end "
     "of each hour, in local time.",
     "This is surface-quality information, not avalanche information.",
@@ -100,10 +107,8 @@ def _round_to(x: float | None, step: float) -> int | None:
 
 
 def _depth_out(d: float, p: ModelParams) -> float:
-    """Depth for the files: 1 cm steps below 20 cm, 5 cm steps from 20 cm up."""
-    if d < p.depth_round_below_cm:
-        return float(int(math.floor(d + 0.5)))
-    return float(p.depth_round_step_cm * math.floor(d / p.depth_round_step_cm + 0.5))
+    """Depth for the files: the same rule as the text (``depth_for_display``)."""
+    return float(depth_for_display(d, p))
 
 
 def _arr(a: np.ndarray, nd: int) -> list[float | None]:
@@ -149,6 +154,20 @@ def snapshot_index(time_utc: np.ndarray, day: date, tz: ZoneInfo, slack_h: int =
     if not 0 <= h < len(time_utc):
         raise ValueError(f"snapshot of {day} (hour {h}) is outside the forecast window")
     return h
+
+
+@lru_cache(maxsize=4)
+def avalanche_urls(path: Path = AVALANCHE_REGIONS) -> dict[str, str | None]:
+    """Resort id -> official avalanche page from ``registry/avalanche_regions.json`` (or None)."""
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {
+        str(r["resort_id"]): (r.get("official_url") or None)
+        for r in rows
+        if isinstance(r, dict) and "resort_id" in r
+    }
 
 
 def day_list(today: date) -> list[tuple[date, str]]:
@@ -210,6 +229,7 @@ def _attribution(providers: list[str]) -> list[str]:
             "Forecast values are modified and combined by powder-atlas; scores and indices "
             f"derived from model data of {', '.join(providers)} via Open-Meteo."
         )
+    out.append(ATTRIBUTION_RESORTS)
     return out
 
 
@@ -220,23 +240,31 @@ def build_resort(
     now: datetime,
     params: ModelParams = DEFAULT_PARAMS,
     stale_after_h: float = STALE_AFTER_H,
+    avalanche_url_table: dict[str, str | None] | None = None,
 ) -> ResortResult:
     """Run the model for one resort and build both documents (validated).
 
-    ``status`` is ``"stale"`` when ``now`` is more than ``stale_after_h`` hours after the time
-    the weather data was fetched (``fc.fetched_at``).
+    ``avalanche_url_table`` maps resort id to the official avalanche page (default: read from
+    ``registry/avalanche_regions.json``). ``status`` is ``"stale"`` when ``now`` is more than
+    ``stale_after_h`` hours after the time the weather data was fetched (``fc.fetched_at``).
     """
     tz = ZoneInfo(resort.timezone)
     now = now.astimezone(UTC)
     today = now.astimezone(tz).date()
     days = day_list(today)
-    try:
-        snaps = {d: snapshot_index(fc.time_utc, d, tz, params.snapshot_slack_h) for d, _ in days}
-    except ValueError as e:
-        age = (now - fc.fetched_at.astimezone(UTC)).total_seconds() / 3600.0
-        raise ValueError(
-            f"{e}; the forecast was fetched {age:.0f} h before this build, fetch it again"
-        ) from e
+    snaps: dict[date, int] = {}
+    for d, kind in days:
+        try:
+            snaps[d] = snapshot_index(fc.time_utc, d, tz, params.snapshot_slack_h)
+        except ValueError as e:
+            if kind == "today":  # no today, no file
+                age = (now - fc.fetched_at.astimezone(UTC)).total_seconds() / 3600.0
+                raise ValueError(
+                    f"{e}; the forecast was fetched {age:.0f} h before this build, fetch it again"
+                ) from e
+            # Any other day the data do not reach is left out, not mislabelled (contract:
+            # fewer than 3 past or 6 forecast days is allowed).
+    days = [(d, k) for d, k in days if d in snaps]
     elev = (
         float(resort.elevation.base_m),
         float(resort.elevation.mid_m),
@@ -267,7 +295,10 @@ def build_resort(
         for band in BANDS:
             snap_list = run.bands[band].snapshots[h]
             scored += [score_cell(band, s, params) for s in snap_list]
-        conf = day_confidence(fc, run.met, run.met.bands["mid"], h, kind, params)
+        gap_h = max(c.snap.data_gap_hours for c in scored)
+        conf = day_confidence(
+            fc, run.met, run.met.bands["mid"], h, kind, params, data_gap_hours=gap_h
+        )
         headline = day_headline(scored, kind, conf, params)
         summaries = []
         for band in BANDS:
@@ -345,6 +376,7 @@ def build_resort(
         avalanche=None,
         notes=notes,
     )
+    urls = avalanche_url_table if avalanche_url_table is not None else avalanche_urls()
     index_entry = sc.IndexResort(
         id=resort.id,
         name=resort.name,
@@ -355,6 +387,7 @@ def build_resort(
         lat=resort.lat,
         lon=resort.lon,
         elevation=sc.Elevation(**resort.elevation.model_dump()),
+        avalanche_url=urls.get(resort.id),
         outlook=outlook,
     )
     assert today_best is not None
