@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="powder-atlas: free, key-less powder forecasts per resort, elevation band and aspect, with 3D terrain and avalanche context."
+    />
+    <title>powder-atlas</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip-link" href="#panel">Skip to details</a>
+    <header class="site-header">
+      <h1>powder-atlas</h1>
+    </header>
+    <main class="layout">
+      <div id="map" role="region" aria-label="Map"></div>
+      <aside id="panel" class="panel" aria-label="Resort details" tabindex="-1"></aside>
+    </main>
+    <footer class="site-footer">
+      <p id="attribution">
+        Forecasts are experimental and not a safety product. Always check the official avalanche bulletin.
+      </p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
