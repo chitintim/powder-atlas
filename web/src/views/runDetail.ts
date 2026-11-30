@@ -8,7 +8,8 @@ export const NO_RUN_SELECTED = 'Choose a run from the ranked list, or tap one on
 export function renderRunDetail(model: RunDetailModel | null): HTMLElement[] {
   if (!model) return [h('p', { class: 'note' }, NO_RUN_SELECTED)];
   return [
-    h('h3', { class: 'run-detail-title' }, model.name),
+    h('h3', { class: 'run-detail-title', lang: model.lang }, model.name),
+    ...(model.tag ? [h('p', { class: 'run-tag' }, model.tag)] : []),
     h('dl', { class: 'stats run-facts' }, model.facts.map((f) => h('div', null, h('dt', null, f.label), h('dd', null, f.value)))),
     model.score
       ? h(

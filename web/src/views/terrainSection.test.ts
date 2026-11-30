@@ -2,13 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Cell, TerrainFile } from '../data/types';
 import { sampleResort, sampleTerrain, sampleTerrainIndex } from '../testing/sampleFixtures';
 import type { CreateTerrainMap, TerrainMapHandle, TerrainMapOptions } from '../map/terrainMapTypes';
-import type { StyledRuns } from '../lib/terrainRuns';
+import { runKind, type StyledRuns } from '../lib/terrainRuns';
+import { STANDING_DISCLAIMER } from '../config/disclaimer';
 import {
   createTerrainSection,
   HIDE_3D_LABEL,
   legendItems,
   MAP_FAILED_MESSAGE,
   NO_WEBGL_MESSAGE,
+  RANK_CAPTION,
   SHOW_3D_LABEL,
   sunSummary,
   SUN_CAVEAT,
@@ -82,6 +84,7 @@ async function mount(opts: { terrain?: TerrainFile | null; date?: string; deps?:
 }
 
 const click = (el: Element | null) => (el as HTMLElement).click();
+const pistesOf = (f: TerrainFile) => f.runs.features.filter((r) => runKind(r.properties) === 'piste');
 const text = (s: TerrainSection) => s.el.textContent ?? '';
 
 describe('terrain section without 3D', () => {
@@ -175,7 +178,8 @@ describe('terrain section with a map', () => {
     expect(f.fake.create).toHaveBeenCalledTimes(1);
     const o = f.fake.options();
     const file = sampleTerrain('kiroro');
-    expect(o.runs.features).toHaveLength(file.runs.features.length);
+    expect(o.runs.features).toHaveLength(pistesOf(file).length);
+    expect(pistesOf(file).length).toBeLessThan(file.runs.features.length);
     expect(o.lifts.features).toHaveLength(file.lifts.features.length);
     expect(o.camera).toMatchObject({ kind: 'camera', pitch: 60, bearing: sampleTerrainIndex().resorts.kiroro?.camera?.bearing });
     expect(o.reducedMotion).toBe(false);
@@ -207,18 +211,19 @@ describe('terrain section with a map', () => {
     expect(f.fake.runs).toHaveBeenCalledTimes(1);
     const after = f.fake.runs.mock.calls[0]?.[0] as StyledRuns;
     expect(after.features).toHaveLength(before.features.length);
+    expect(after.features.length).toBe(pistesOf(sampleTerrain('kiroro')).length);
     const steps = (fc: StyledRuns) => fc.features.map((x) => x.properties.step).join(',');
     expect(steps(after)).not.toBe(steps(before));
     // the same join, computed independently
     const cells = dayOf('2026-12-04');
     const file = sampleTerrain('kiroro');
     const idx = new Map(after.features.map((x) => [x.properties.id, x.properties]));
-    for (const r of file.runs.features) {
+    for (const r of pistesOf(file)) {
       const c = cells.find((x) => x.band === r.properties.band && x.aspect === r.properties.aspect);
       expect(idx.get(r.properties.id)?.score).toBe(c ? c.score : -1);
     }
     // runs with no aspect stay grey on every day
-    const flat = file.runs.features.find((r) => r.properties.aspect === null);
+    const flat = pistesOf(file).find((r) => r.properties.aspect === null);
     expect(flat).toBeDefined();
     expect(idx.get((flat as (typeof file.runs.features)[number]).properties.id)?.step).toBe(-1);
   });
@@ -253,7 +258,7 @@ describe('terrain section with a map', () => {
     const s = await mount({ deps: f.deps });
     click(s.el.querySelector('button.show-3d'));
     await flush();
-    const flat = sampleTerrain('kiroro').runs.features.find((r) => r.properties.aspect === null)!;
+    const flat = pistesOf(sampleTerrain('kiroro')).find((r) => r.properties.aspect === null)!;
     f.fake.options().onRunClick(flat.properties.id);
     expect(f.fake.selected).toHaveBeenLastCalledWith(flat.properties.id);
     const panel = s.el.querySelector('.run-detail') as HTMLElement;
@@ -275,31 +280,46 @@ describe('terrain section with a map', () => {
     const labels = [...s.el.querySelectorAll('.terrain-filters .filter-row:first-of-type .check')].map((l) => l.textContent);
     expect(labels).toContain('Intermediate');
     const idx = labels.indexOf('Intermediate');
-    const nInter = file.runs.features.filter((r) => r.properties.difficulty === 'intermediate').length;
+    const nInter = pistesOf(file).filter((r) => r.properties.difficulty === 'intermediate').length;
     expect(nInter).toBeGreaterThan(0);
     (boxes[idx] as HTMLInputElement).checked = false;
     boxes[idx]?.dispatchEvent(new Event('change', { bubbles: true }));
     const fc = f.fake.runs.mock.calls.at(-1)?.[0] as StyledRuns;
-    expect(fc.features).toHaveLength(file.runs.features.length - nInter);
+    expect(fc.features).toHaveLength(pistesOf(file).length - nInter);
   });
 
-  it('"Hide groomed pistes" removes groomed runs only, and a selection that disappears is cleared', async () => {
+  it('backcountry routes are off by default; the switch adds them to the map and lists them apart with the tag', async () => {
     document.body.innerHTML = '';
     const f = deps();
     const s = await mount({ deps: f.deps });
     click(s.el.querySelector('button.show-3d'));
     await flush();
     const file = sampleTerrain('kiroro');
-    const groomed = file.runs.features.filter((r) => r.properties.grooming === 'classic');
-    expect(groomed.length).toBeGreaterThan(0);
-    f.fake.options().onRunClick(groomed[0]!.properties.id);
-    const box = s.el.querySelector<HTMLInputElement>('input.hide-groomed') as HTMLInputElement;
+    const back = file.runs.features.filter((r) => runKind(r.properties) === 'backcountry');
+    expect(back.length).toBeGreaterThan(0);
+    expect(s.el.querySelector('.backcountry-list')).toBeNull();
+    expect(s.el.querySelector('.runs-table')?.textContent).not.toContain('Backcountry route');
+    f.fake.options().onRunClick(pistesOf(file)[0]!.properties.id);
+    const box = s.el.querySelector<HTMLInputElement>('input.show-backcountry') as HTMLInputElement;
+    expect(box.parentElement?.textContent).toBe('Also show ungroomed and backcountry routes');
     box.checked = true;
     box.dispatchEvent(new Event('change', { bubbles: true }));
     const fc = f.fake.runs.mock.calls.at(-1)?.[0] as StyledRuns;
-    expect(fc.features).toHaveLength(file.runs.features.length - groomed.length);
+    expect(fc.features).toHaveLength(pistesOf(file).length + back.length);
+    const tables = s.el.querySelectorAll('.runs-table');
+    expect(tables).toHaveLength(2);
+    expect(tables[0]?.textContent).not.toContain('Backcountry route');
+    const rows = s.el.querySelectorAll('.backcountry-list tbody tr');
+    expect(rows.length).toBeGreaterThan(0);
+    rows.forEach((r) => expect(r.textContent).toContain('Backcountry route: not patrolled or controlled'));
+    expect(s.el.querySelector('.terrain-filters')?.textContent).not.toMatch(/off-piste-style|where most/);
+    // the detail panel carries the tag too
+    f.fake.options().onRunClick(back[0]!.properties.id);
+    expect(s.el.querySelector('.run-detail .run-tag')?.textContent).toBe('Backcountry route: not patrolled or controlled');
+    // switching off again drops a selected backcountry run
+    box.checked = false;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
     expect(f.fake.selected).toHaveBeenLastCalledWith(null);
-    expect(s.el.querySelector('.run-detail')?.textContent).toContain('Choose a run');
   });
 
   it('the sun slider recomputes the text and moves the hillshade light', async () => {
@@ -379,5 +399,78 @@ describe('pure helpers', () => {
     const items = legendItems();
     expect(items.map((i) => i.kind)).toEqual(['step', 'step', 'step', 'step', 'step', 'unknown', 'lift']);
     expect(items[5]?.label).toContain('Flat or unknown aspect');
+  });
+});
+
+describe('focus, live regions and standing text', () => {
+  it('pressing a run keeps keyboard focus on that run button after the table is redrawn', async () => {
+    document.body.innerHTML = '';
+    const s = await mount();
+    const btn = s.el.querySelectorAll<HTMLElement>('.run-pick')[1] as HTMLElement;
+    const id = btn.dataset.runId as string;
+    btn.focus();
+    btn.click();
+    expect(document.activeElement?.getAttribute('data-run-id')).toBe(id);
+    expect(document.activeElement).not.toBe(btn); // a new element, focused again
+  });
+
+  it('Show 3D moves focus to the map region; Hide 3D focuses the new Show button', async () => {
+    document.body.innerHTML = '';
+    const f = deps();
+    const s = await mount({ deps: f.deps });
+    const show = s.el.querySelector('button.show-3d') as HTMLElement;
+    show.focus();
+    show.click();
+    await flush();
+    const region = s.el.querySelector('.terrain-map') as HTMLElement;
+    expect(region.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(region);
+    click([...s.el.querySelectorAll('.terrain-toolbar button')].find((b) => b.textContent === HIDE_3D_LABEL) ?? null);
+    expect(document.activeElement).toBe(s.el.querySelector('button.show-3d'));
+  });
+
+  it('a failed map start puts focus back on the Show button', async () => {
+    document.body.innerHTML = '';
+    const s = await mount({ deps: { webgl2: () => true, loadMap: () => Promise.reject(new Error('x')) } });
+    click(s.el.querySelector('button.show-3d'));
+    await flush();
+    expect(document.activeElement).toBe(s.el.querySelector('button.show-3d'));
+  });
+
+  it('sun text, run detail and terrain body are not live regions; one short status announces the pick', async () => {
+    document.body.innerHTML = '';
+    const s = await mount();
+    expect(s.el.querySelector('.sun-text')?.closest('[aria-live]')).toBeNull();
+    expect(s.el.querySelector('.run-detail')?.closest('[aria-live]')).toBeNull();
+    expect(s.el.querySelector('.terrain-body')?.closest('[aria-live]')).toBeNull();
+    const status = s.el.querySelector('[role=status].visually-hidden') as HTMLElement;
+    expect(status.textContent).toBe('');
+    const btn = s.el.querySelector('.run-pick') as HTMLElement;
+    btn.click();
+    expect(status.textContent).toMatch(/^Selected run: .+, score \d+\.$/);
+    expect(s.el.querySelectorAll('[aria-live]')).toHaveLength(0);
+  });
+
+  it('prints the standing disclaimer verbatim under the 3D area before the map starts, and the ranking caption above the list', async () => {
+    document.body.innerHTML = '';
+    const s = await mount();
+    expect(s.el.querySelector('.av-disclaimer-3d')?.textContent).toBe(STANDING_DISCLAIMER);
+    expect(s.el.querySelector('.rank-caption')?.textContent).toBe(RANK_CAPTION);
+    expect(RANK_CAPTION).toBe('Ranked by modelled snow quality only. It does not say whether a run is open, groomed, patrolled or safe. Map data can be wrong.');
+  });
+
+  it('marks Japanese run names with lang="ja"', async () => {
+    document.body.innerHTML = '';
+    const t = sampleTerrain('kiroro');
+    const target = pistesOf(t).find((r) => r.properties.band && r.properties.aspect)!;
+    target.properties.name = 'パノラマ林道';
+    const s = await mount({ terrain: t });
+    const btn = s.el.querySelector(`.run-pick[data-run-id="${target.properties.id}"]`) as HTMLElement | null;
+    // it may be below the top 10: show them all
+    if (!btn) click(s.el.querySelector('.show-all'));
+    const b = s.el.querySelector(`.run-pick[data-run-id="${target.properties.id}"]`) as HTMLElement;
+    expect(b.getAttribute('lang')).toBe('ja');
+    b.click();
+    expect(s.el.querySelector('.run-detail-title')?.getAttribute('lang')).toBe('ja');
   });
 });

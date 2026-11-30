@@ -41,7 +41,7 @@ describe('slope legend and caveat', () => {
   });
   it('prints the caveat verbatim with the rounded resolution', () => {
     expect(slopeCaveat(entry)).toBe(
-      'Slope angle is computed from a digital elevation model with about 14 m resolution. Short steep rolls, cliffs and gullies smaller than that are smoothed out, so real slopes can be steeper than shown. This layer is terrain information only. It is not an avalanche forecast.',
+      'Slope angle is computed from a digital elevation model with about 14 m resolution. Short steep rolls, cliffs and gullies smaller than that are smoothed out, so real slopes can be steeper than shown. This layer is terrain information only. It is not an avalanche forecast. Terrain outside the steep areas shown can still avalanche.',
     );
     expect(resolutionMetres({ ground_resolution_m: 26.8 })).toBe(27);
     expect(resolutionMetres({ ground_resolution_m: 0.2 })).toBe(1);

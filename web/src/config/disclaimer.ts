@@ -1,0 +1,3 @@
+/** Design 06 section 1: the standing disclaimer, word for word. Do not edit without changing the design doc. */
+export const STANDING_DISCLAIMER =
+  'powder-atlas shows official avalanche bulletins as published, unchanged, from the sources named. It does not issue avalanche forecasts or ratings. Snow-quality scores, terrain maps and new-snow and wind numbers come from models, can be wrong, and do not show where it is safe. Avalanche conditions can change within hours and differ within one region. Always read the full official bulletin and judge the terrain yourself. Carry rescue equipment, and do not travel in avalanche terrain without training. A high powder score is never a reason to go.';

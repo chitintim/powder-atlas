@@ -1,4 +1,4 @@
-// Writes contract-conformant SAMPLE data to public/sample-data/.
+// Writes contract-conformant SAMPLE data to dev-data/sample-data/.
 // Plain Node, no dependencies, deterministic (seeded). This is invented data for
 // developing the UI. It is not a forecast and not produced by the real pipeline.
 // Run: npm run sample-data
@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outDir = join(here, '..', 'public', 'sample-data');
+const outDir = join(here, '..', 'dev-data', 'sample-data');
 const registry = JSON.parse(readFileSync(join(here, '..', '..', 'registry', 'resorts.json'), 'utf8'));
 
 const IDS = ['kiroro', 'hakuba', 'val-disere', 'chamonix'];

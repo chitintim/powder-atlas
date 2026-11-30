@@ -1,15 +1,25 @@
 import type { Aspect, AvalancheFile, DangerLevel, Day, OfficialBulletin } from '../data/types';
 import { ASPECTS } from '../data/types';
-import { compass16, fmtNum } from '../lib/format';
+import { STANDING_DISCLAIMER } from '../config/disclaimer';
+import { compass16, dayParts, fmtInstant, fmtNum } from '../lib/format';
 import { h, s, setChildren } from '../ui/dom';
 
-export const AVALANCHE_RULE =
-  'Avalanche information here is context only. It is not advice and not a go or no-go call. Always read the official bulletin for the area before you go.';
-
-/** Shown in every state of the section. */
-export const STANDING_LINE = 'Powder scores describe snow quality only. They say nothing about avalanche danger, closures or whether terrain is controlled.';
-export const LOAD_FAILED = 'Avalanche information could not be loaded';
-export const RECENT_TITLE = 'Recent loading (our numbers — context, not a forecast)';
+/** Design 06 section 1, word for word. Shown in every state of the avalanche panel, under the 3D view and on the about page. */
+export const AVALANCHE_RULE = STANDING_DISCLAIMER;
+export const STANDING_LINE = STANDING_DISCLAIMER;
+export const LOAD_FAILED = 'We could not load the avalanche information';
+export const LOAD_FAILED_DETAIL = 'That does not mean there is none. Read the official bulletin for this area before you go.';
+export const RECENT_TITLE = 'Recent snow and wind (our weather-model numbers)';
+/** Design 06 section 6, word for word. */
+export const RECENT_CAVEAT =
+  'Might be wrong by tens of cm in complex terrain. How much new snow matters depends on weak layers and wind, which no model here knows. Read the official bulletin.';
+export const NOTICE_TEXT = 'Read the avalanche bulletin first.';
+export const EXPIRED_HEADING = 'No current official bulletin is loaded here.';
+export const EXPIRED_FOLD_LINE = 'Expired. This is not today\u2019s bulletin. Do not use it to plan.';
+/** Generic official page when a file could not be loaded: only where the design names one. */
+export const GENERIC_OFFICIAL: Record<string, { href: string; label: string }> = {
+  'french-alps': { href: 'https://meteofrance.com/meteo-montagne', label: 'Open the official bulletin (Météo-France)' },
+};
 
 /** The standard European danger scale words. Numerals and words only: no colours, no icons. */
 const SCALE_WORDS: Record<number, string> = { 1: 'low', 2: 'moderate', 3: 'considerable', 4: 'high', 5: 'very high' };
@@ -65,14 +75,19 @@ function dangerRows(b: OfficialBulletin, withWords: boolean): HTMLElement {
     const label = row.above_m !== undefined ? `Above ${row.above_m} m` : row.below_m !== undefined ? `Below ${row.below_m} m` : 'All elevations';
     dl.append(h('dt', null, label), h('dd', { 'data-level': row.level === null ? '' : String(row.level) }, lvl(row.level)));
   }
-  if (d.by_elevation.length === 0 || d.by_elevation.length > 1) dl.append(h('dt', null, 'Highest level'), h('dd', null, lvl(d.max)));
+  // The published maximum is always shown, also when there is only one row: a dropped row must never make the rating look lower.
+  dl.append(h('dt', null, 'Highest level'), h('dd', { class: 'av-max', 'data-level': d.max === null ? '' : String(d.max) }, lvl(d.max)));
   if (d.evolution) {
     for (const e of d.evolution) {
       const where = [e.zone, e.altitude_m === null ? null : `${e.altitude_m} m`, e.loc ? `"${e.loc}"` : null].filter(Boolean).join(', ');
       dl.append(h('dt', null, 'Evolution, as published'), h('dd', null, `${where}: ${levelPlain(e.evolurisque)}`));
     }
   }
-  if (d.tendency_next_day) dl.append(h('dt', null, `Highest level published for ${d.tendency_next_day.date ?? 'the next day'}`), h('dd', null, lvl(d.tendency_next_day.max)));
+  if (d.tendency_next_day) {
+    const date = d.tendency_next_day.date;
+    const when = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? dayParts(date).long : 'the next day';
+    dl.append(h('dt', null, `Highest level published for ${when}`), h('dd', null, lvl(d.tendency_next_day.max)));
+  }
   return dl;
 }
 
@@ -91,7 +106,7 @@ function frenchBlock(b: OfficialBulletin, summary: string | null): HTMLElement {
   const inner = h('div', { class: 'av-fr', lang: 'fr' });
   if (b.danger.comment_fr) inner.append(h('p', { class: 'av-fr-text' }, b.danger.comment_fr));
   if (b.aspects_comment_fr) inner.append(h('p', { class: 'av-fr-text' }, b.aspects_comment_fr));
-  for (const t of b.texts_fr) inner.append(h('h5', null, t.title), h('p', { class: 'av-fr-text' }, t.body));
+  for (const t of b.texts_fr) inner.append(h('h4', null, t.title), h('p', { class: 'av-fr-text' }, t.body));
   if (summary === null) return h('details', { class: 'av-details' }, h('summary', null, 'Bulletin text (French, as published)'), inner);
   return inner;
 }
@@ -111,6 +126,7 @@ function renderCurrent(f: AvalancheFile, b: OfficialBulletin): HTMLElement[] {
   const until = wall(b.valid_until);
   return [
     h('p', null, f.message),
+    officialLink(f, 'av-link av-link-main'),
     h(
       'div',
       { class: 'av-box' },
@@ -121,7 +137,6 @@ function renderCurrent(f: AvalancheFile, b: OfficialBulletin): HTMLElement[] {
       aspectsBlock(b),
       frenchBlock(b, null),
     ),
-    officialLink(f, 'av-link'),
     f.licence ? h('p', { class: 'small' }, `Licence: ${f.licence}.`) : null,
     f.attribution ? h('p', { class: 'small' }, f.attribution) : null,
   ].filter((x): x is HTMLElement => x !== null);
@@ -130,15 +145,30 @@ function renderCurrent(f: AvalancheFile, b: OfficialBulletin): HTMLElement[] {
 function renderExpired(f: AvalancheFile, b: OfficialBulletin, message: string): HTMLElement[] {
   const issued = wall(b.issued_at);
   const until = wall(b.valid_until);
-  const summary = `Expired bulletin issued ${issued.text}, valid until ${until.text} — for reference only`;
-  const inner = h('div', { class: 'av-box' }, h('p', { class: 'av-times' }, `Times are ${until.zone}, the bulletin's own time zone. These ratings no longer apply.`), h('h4', null, 'Danger level, as published'), dangerRows(b, false), aspectsBlock(b), frenchBlock(b, ''));
-  return [
+  const summary = `For reference only: last bulletin we could load (issued ${issued.text}, expired ${until.text}, ${until.zone})`;
+  const provider = f.provider ? (PROVIDERS[f.provider] ?? f.provider) : null;
+  const main = f.official_url
+    ? h('p', null, h('a', { class: 'av-link av-link-main', href: f.official_url, rel: 'noopener noreferrer' }, `Open today\u2019s official bulletin${provider ? ` (${provider})` : ''}`))
+    : null;
+  const inner = h(
+    'div',
+    { class: 'av-box' },
+    h('p', { class: 'av-expired-line' }, EXPIRED_FOLD_LINE),
+    h('p', { class: 'av-times' }, `Times are ${until.zone}, the bulletin's own time zone.`),
+    h('h4', null, 'Danger level, as published'),
+    dangerRows(b, false),
+    aspectsBlock(b),
+    frenchBlock(b, ''),
+  );
+  const out: (HTMLElement | null)[] = [
+    h('h3', { class: 'av-heading' }, EXPIRED_HEADING),
     h('p', { class: 'av-message' }, message),
-    officialLink(f, 'av-link av-link-main'),
+    main,
     h('details', { class: 'av-details' }, h('summary', null, summary), inner),
     f.licence ? h('p', { class: 'small' }, `Licence: ${f.licence}.`) : null,
     f.attribution ? h('p', { class: 'small' }, f.attribution) : null,
-  ].filter((x): x is HTMLElement => x !== null);
+  ];
+  return out.filter((x): x is HTMLElement => x !== null);
 }
 
 /** Pure render of one avalanche file. `now` decides whether a "current" file has run out since it was built. */
@@ -150,7 +180,7 @@ export function renderAvalanche(f: AvalancheFile, now: number): HTMLElement[] {
   } else if ((f.status === 'current' || f.status === 'expired') && b) {
     const msg =
       f.status === 'current'
-        ? `This is not today's bulletin. The bulletin we loaded for ${f.region.name ?? 'this area'} has run out since this data was built. Its ratings no longer apply. Open today's official bulletin.`
+        ? `This is not today's bulletin. The bulletin we loaded for ${f.region.name ?? 'this area'} has run out since this data was built. Open today's official bulletin.`
         : f.message;
     out = renderExpired(f, b, msg);
   } else if (f.status === 'no_official_bulletin') {
@@ -163,67 +193,121 @@ export function renderAvalanche(f: AvalancheFile, now: number): HTMLElement[] {
   return out;
 }
 
+/** When a loaded file could not be read: no partial rating, a link where the design names one, and a way to retry. */
+export function renderLoadFailed(region: string | null, retry?: () => void): HTMLElement[] {
+  const link = region ? GENERIC_OFFICIAL[region] : undefined;
+  const out: (HTMLElement | null)[] = [
+    h('p', { class: 'error av-load-failed', role: 'alert' }, `${LOAD_FAILED}. ${LOAD_FAILED_DETAIL}`),
+    link ? h('p', null, h('a', { class: 'av-link av-link-main', href: link.href, rel: 'noopener noreferrer' }, link.label)) : h('p', null, 'We have no link to an official bulletin for this area here. Check local sources before you go.'),
+    retry ? h('p', null, h('button', { type: 'button', class: 'btn btn-quiet av-retry', onClick: retry }, 'Try again')) : null,
+  ];
+  return out.filter((x): x is HTMLElement => x !== null);
+}
+
 const BAND_ROWS = [
   ['top', 'Top'],
   ['mid', 'Mid'],
   ['base', 'Base'],
 ] as const;
 
-/** Our own weather-model numbers for the selected day. Never coloured, never a rating. */
-export function renderRecentLoading(day: Day): HTMLElement {
-  const wl = day.cells.filter((c) => c.band === 'top' && c.flags.includes('wind_loaded')).map((c) => c.aspect);
-  const sorted = ASPECTS.filter((a) => wl.includes(a));
+/** Our own weather-model numbers for the selected day: new snow and the strongest wind. Never coloured, never a rating, never an aspect flag. */
+export function renderRecentLoading(day: Day, modelRun?: string): HTMLElement {
   const rows = BAND_ROWS.map(([key, label]) => {
     const b = day.bands_summary.find((x) => x.band === key);
     if (!b) return null;
-    const wind = b.wind_max_kmh === null ? '–' : `${fmtNum(b.wind_max_kmh)} km/h${b.wind_dir_deg === null ? '' : ` from ${compass16(b.wind_dir_deg)}`}`;
-    return h('tr', null, h('th', { scope: 'row' }, label), h('td', null, b.new_snow_24h_cm === null ? '–' : `${fmtNum(b.new_snow_24h_cm)} cm`), h('td', null, b.new_snow_72h_cm === null ? '–' : `${fmtNum(b.new_snow_72h_cm)} cm`), h('td', null, wind));
+    return h('tr', null, h('th', { scope: 'row' }, label), h('td', null, b.new_snow_24h_cm === null ? '–' : `${fmtNum(b.new_snow_24h_cm)} cm`), h('td', null, b.new_snow_72h_cm === null ? '–' : `${fmtNum(b.new_snow_72h_cm)} cm`));
   });
+  const winds = day.bands_summary.filter((b) => b.wind_max_kmh !== null);
+  const top = winds.reduce<(typeof winds)[number] | null>((m, b) => (m === null || (b.wind_max_kmh as number) > (m.wind_max_kmh as number) ? b : m), null);
+  const wind = top
+    ? `Maximum wind in the day: about ${fmtNum(top.wind_max_kmh)} km/h${top.wind_dir_deg === null ? '' : ` from the ${compass16(top.wind_dir_deg)}`} (${BAND_ROWS.find(([k]) => k === top.band)?.[1].toLowerCase()} band, model).`
+    : 'Maximum wind: no value.';
   return h(
     'div',
     { class: 'av-recent' },
     h('h3', null, RECENT_TITLE),
-    h('p', { class: 'small' }, `These are this app's weather-model numbers for ${day.date}. They are not part of any official bulletin and not a danger rating.`),
+    h('p', { class: 'small' }, `Weather-model numbers for ${day.date}${modelRun ? `, model run ${fmtInstant(modelRun)}` : ''}. Units are cm and km/h. They are not part of any official bulletin and not an avalanche forecast.`),
     h(
       'div',
       { class: 'table-wrap' },
-      h('table', { class: 'data-table' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Band'), h('th', { scope: 'col' }, 'New snow 24 h'), h('th', { scope: 'col' }, 'New snow 72 h'), h('th', { scope: 'col' }, 'Max wind'))), h('tbody', null, rows)),
+      h('table', { class: 'data-table' }, h('caption', null, 'New snow by band (model)'), h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Band'), h('th', { scope: 'col' }, 'New snow 24 h'), h('th', { scope: 'col' }, 'New snow 72 h'))), h('tbody', null, rows)),
     ),
-    h('p', { class: 'av-windloaded' }, sorted.length ? `Top band, aspects where the model flags wind-loaded snow: ${sorted.join(', ')}.` : 'Top band: the model flags no aspect as wind-loaded.'),
+    h('p', { class: 'av-wind' }, wind),
+    h('p', { class: 'small av-recent-caveat' }, RECENT_CAVEAT),
   );
 }
 
 export interface AvalancheSection {
   el: HTMLElement;
-  /** Update the "Recent loading" block for the selected day. */
+  /** Update the "Recent snow and wind" block for the selected day. */
   setDay(day: Day): void;
   ready: Promise<void>;
+  destroy(): void;
 }
 
-export function createAvalancheSection(opts: { avalanche: Promise<AvalancheFile>; now?: () => number }): AvalancheSection {
+export interface AvalancheSectionOptions {
+  avalanche: Promise<AvalancheFile>;
+  now?: () => number;
+  /** Fetch again after a failure. */
+  retry?: () => Promise<AvalancheFile>;
+  /** Registry region of the resort: picks the generic official link when loading failed. */
+  region?: string | null;
+  /** generated_at of the resort file, for the model run time. */
+  modelRun?: string;
+}
+
+export function createAvalancheSection(opts: AvalancheSectionOptions): AvalancheSection {
+  const clock = opts.now ?? Date.now;
   const body = h('div', { class: 'av-body' }, h('p', { class: 'note', role: 'status' }, 'Loading avalanche information…'));
   const recent = h('div', {});
   const standing = h('p', { class: 'rule av-standing' }, STANDING_LINE);
-  const el = h('section', { class: 'card avalanche', 'aria-labelledby': 'avalanche-heading' }, h('h2', { id: 'avalanche-heading' }, 'Avalanche context'), body, recent, standing);
+  const el = h('section', { class: 'card avalanche', id: 'avalanche', 'aria-labelledby': 'avalanche-heading' }, h('h2', { id: 'avalanche-heading', tabindex: '-1' }, 'Avalanche context'), body, recent, standing);
   let day: Day | null = null;
-  let loaded = false;
-  const paintRecent = () => setChildren(recent, loaded && day ? renderRecentLoading(day) : null);
-  const ready = opts.avalanche.then(
-    (f) => {
-      setChildren(body, ...renderAvalanche(f, (opts.now ?? Date.now)()));
-      loaded = true;
-      paintRecent();
-    },
-    () => {
-      setChildren(body, h('p', { class: 'error', role: 'alert' }, `${LOAD_FAILED}.`));
-    },
-  );
+  let shown = false;
+  let file: AvalancheFile | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let destroyed = false;
+  const paintRecent = () => setChildren(recent, shown && day ? renderRecentLoading(day, opts.modelRun) : null);
+
+  function failed(): void {
+    const retry = opts.retry;
+    setChildren(body, ...renderLoadFailed(opts.region ?? null, retry ? () => {
+      setChildren(body, h('p', { class: 'note', role: 'status' }, 'Loading avalanche information…'));
+      retry().then(show, failed);
+    } : undefined));
+    shown = false;
+    paintRecent();
+  }
+
+  /** Decide the state at view time, and again when the bulletin runs out while the tab stays open. */
+  function show(f: AvalancheFile): void {
+    if (destroyed) return;
+    file = f;
+    setChildren(body, ...renderAvalanche(f, clock()));
+    shown = true;
+    paintRecent();
+    clearTimeout(timer);
+    const until = f.status === 'current' && f.bulletin ? Date.parse(f.bulletin.valid_until) - clock() : 0;
+    if (until > 0) timer = setTimeout(() => file && show(file), Math.min(until + 1000, 2 ** 31 - 1));
+  }
+
+  const onVisible = () => {
+    if (document.visibilityState === 'visible' && file) show(file);
+  };
+  document.addEventListener('visibilitychange', onVisible);
+
+  const ready = opts.avalanche.then(show, failed);
   return {
     el,
     ready,
     setDay(d) {
       day = d;
       paintRecent();
+    },
+    destroy() {
+      destroyed = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     },
   };
 }

@@ -1,4 +1,5 @@
 import type { Aspect, BandKey, Cell, RunFeature } from '../data/types';
+import { nameLang, runKind } from './terrainRuns';
 
 export interface RankedRun {
   id: string;
@@ -11,10 +12,10 @@ export interface RankedRun {
   lengthM: number | null;
   score: number;
   cellClass: Cell['class'];
+  /** A backcountry route: listed apart and tagged. */
+  backcountry: boolean;
+  lang: 'ja' | null;
 }
-
-/** Piste types that are never ranked as downhill snow (cross-country, sledding). */
-const EXCLUDED_TYPES = new Set(['nordic', 'sled', 'hike', 'snow_park', 'skitour_skin']);
 
 /**
  * Join each run's band + aspect to the day's cell and rank by that cell's score.
@@ -29,7 +30,8 @@ export function rankRuns(runs: readonly RunFeature[], cells: readonly Cell[], li
   for (const r of runs) {
     const p = r.properties;
     if (!p.band || !p.aspect) continue;
-    if (p.piste_type && EXCLUDED_TYPES.has(p.piste_type)) continue;
+    const kind = runKind(p);
+    if (kind === 'excluded') continue;
     const cell = byKey.get(`${p.band}/${p.aspect}`);
     if (!cell) continue;
     out.push({
@@ -43,6 +45,8 @@ export function rankRuns(runs: readonly RunFeature[], cells: readonly Cell[], li
       lengthM: p.length_m,
       score: cell.score,
       cellClass: cell.class,
+      backcountry: kind === 'backcountry',
+      lang: nameLang(p.name),
     });
   }
   out.sort(

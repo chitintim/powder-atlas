@@ -21,6 +21,8 @@ describe('createDemFailover', () => {
     expect(f.onError('openmaptiles')).toBeNull();
     expect(f.onError(undefined)).toBeNull();
     expect(f.current).toBe(DEM);
+    expect(f.onError('dem')).toBeNull();
+    expect(f.onError('dem')).toBeNull();
     expect(f.onError('dem')).toBe(DEM_FALLBACK);
     expect(f.current).toBe(DEM_FALLBACK);
     expect(f.onError('dem')).toBeNull();

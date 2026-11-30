@@ -12,11 +12,14 @@ const flush = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-async function mountAt(hash: string): Promise<HTMLElement> {
+/** One hour after the sample files were generated. */
+const SAMPLE_NOW = Date.parse('2026-11-30T17:00:00Z');
+
+async function mountAt(hash: string, now = SAMPLE_NOW): Promise<HTMLElement> {
   document.body.innerHTML = '<div id="app"></div>';
   const root = document.getElementById('app') as HTMLElement;
   location.hash = hash;
-  const app = createApp(root, sampleStore());
+  const app = createApp(root, sampleStore(), null, { now: () => now });
   app.render();
   await flush();
   return root;
@@ -198,7 +201,7 @@ describe('resort page', () => {
   it('shows confidence, the depth range and a stale banner', async () => {
     const root = await mountAt('#/resort/hakuba');
     expect(root.querySelector('.stale-banner')?.textContent).toContain('out of date');
-    expect(root.querySelector('.day-headline + p')?.textContent).toMatch(/^Confidence: (low|medium|high)\./);
+    expect(root.querySelector('.day-headline ~ p:not(.best-line)')?.textContent).toMatch(/^Confidence: (low|medium|high)\./);
     const stats = root.querySelector('.why-panel .stats')?.textContent ?? '';
     expect(stats).toMatch(/about \d+ cm/);
     expect(stats).toMatch(/\(\d+–\d+ cm depending on snow density\)/);

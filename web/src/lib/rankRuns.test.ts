@@ -37,6 +37,11 @@ describe('rankRuns', () => {
     const out = rankRuns([run('1', 'B', 'mid', 'NE', { length_m: 500 }), run('2', 'A', 'mid', 'NE', { length_m: 500 }), run('3', 'Z', 'base', 'S', { length_m: 900 })], cells);
     expect(out.map((r) => r.name)).toEqual(['Z', 'A', 'B']);
   });
+  it('skips hiking and skin tracks, and flags backcountry routes', () => {
+    expect(rankRuns([run('1', 'Up', 'top', 'N', { piste_type: 'skitour_skin' }), run('2', 'Walk', 'top', 'N', { piste_type: 'hike' })], cells)).toEqual([]);
+    const out = rankRuns([run('1', 'Back', 'top', 'N', { grooming: 'backcountry' }), run('2', 'Piste', 'mid', 'NE')], cells);
+    expect(out.map((r) => [r.name, r.backcountry])).toEqual([['Back', true], ['Piste', false]]);
+  });
   it('names unnamed runs', () => {
     expect(rankRuns([run('1', null, 'top', 'N')], cells)[0]?.name).toBe('Unnamed run');
   });

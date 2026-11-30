@@ -3,7 +3,7 @@ import { createStore, type Store } from '../state';
 import type { AvalancheFile, IndexFile, ResortFile, TerrainFile, TerrainIndex } from '../data/types';
 import { validateAvalancheFile, validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from '../data/validate';
 
-const files = import.meta.glob('../../public/sample-data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
+const files = import.meta.glob('../../dev-data/sample-data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
 export function rawSample(path: string): unknown {
   const key = Object.keys(files).find((k) => k.endsWith(`sample-data/${path}`));

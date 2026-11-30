@@ -10,6 +10,10 @@
   --color-accent: #1d5e9e;
   --color-accent-contrast: #ffffff;
   --color-focus: #b85c00;
+  /* Boundaries of controls and chips (WCAG 1.4.11, >= 3:1 on surface and bg). */
+  --color-control-border: #6b7a90;
+  /* Outline of score chips and rose cells, so the lightest and darkest fills keep their shape. */
+  --color-chip-outline: #5b6b82;
   --color-cell-edge: #5b6b82;
   --color-rain: #a8480a;
   --color-wind: #2f6f68;
@@ -46,7 +50,9 @@
     --color-accent: #8fbdea;
     --color-accent-contrast: #0d121a;
     --color-focus: #ffb53d;
-    --color-cell-edge: #0d121a;
+    --color-control-border: #7f90a9;
+    --color-chip-outline: #c3cfdf;
+    --color-cell-edge: #7f90a9;
     --color-rain: #f0a35c;
     --color-wind: #7cc2b8;
     --color-warn-bg: #3a2f0a;

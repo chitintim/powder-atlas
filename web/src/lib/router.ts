@@ -8,6 +8,7 @@ export type Route =
   | { name: 'home'; region: string | null; day: number | null }
   | { name: 'resort'; id: string; day: number | null }
   | { name: 'about' }
+  | { name: 'anchor'; id: string }
   | { name: 'notfound'; path: string };
 
 export function parseHash(hash: string): Route {
@@ -16,6 +17,8 @@ export function parseHash(hash: string): Route {
   const params = new URLSearchParams(queryPart);
   const dayParam = params.get('day');
   const day = parseOffset(dayParam);
+  // A bare fragment such as #main is an in-page anchor, not a route.
+  if (pathPart !== '' && !pathPart.startsWith('/')) return { name: 'anchor', id: pathPart };
   const path = pathPart.replace(/\/+$/, '') || '/';
   if (path === '/' || path === '') return { name: 'home', region: params.get('region') || null, day };
   if (path === '/about') return { name: 'about' };
@@ -38,6 +41,7 @@ export function buildHash(route: Route): string {
       return `#/resort/${route.id}${q([day(route.day)])}`;
     case 'about':
       return '#/about';
+    case 'anchor':
     case 'notfound':
       return '#/';
   }

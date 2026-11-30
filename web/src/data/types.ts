@@ -96,8 +96,12 @@ export interface IndexResort {
 export interface IndexFile {
   schema_version: 1;
   generated_at: string;
+  /** When the weather data was fetched (optional). Preferred over generated_at for data-age notices. */
+  fetched_at?: string;
   attribution: string[];
   resorts: IndexResort[];
+  /** How many resort entries were dropped because they failed validation (absent when none). */
+  skipped?: number;
 }
 
 export interface Cell {
@@ -200,6 +204,8 @@ export interface ResortFile {
   status?: ResortStatus;
   resort: RegistryResort;
   generated_at: string;
+  /** When the weather data was fetched (optional). Preferred over generated_at for data-age notices. */
+  fetched_at?: string;
   sources: Source[];
   attribution: string[];
   bands: { key: BandKey; elevation_m: number }[];

@@ -1,5 +1,7 @@
 import { ASPECTS, BAND_KEYS, type BandKey, type Cell, type Day, type ResortFile } from '../data/types';
-import { BAND_LABELS, CLASS_LABELS, confidenceText, regionLabel } from '../lib/classes';
+import { BAND_LABELS, LIMITS_LINE, SCORE_CAPTION, confidenceText, readScore, regionLabel } from '../lib/classes';
+import { dataInstant } from '../lib/dataAge';
+import { scoreStep } from '../lib/scoreScale';
 import { offsetOf } from '../lib/days';
 import { dayParts } from '../lib/format';
 import { buildHash } from '../lib/router';
@@ -7,14 +9,16 @@ import type { RoseCoord } from '../lib/rose';
 import { clear, h, setChildren } from '../ui/dom';
 import { createDayStrip, type DayStrip } from '../ui/dayStrip';
 import { scoreChip } from '../ui/scoreChip';
-import { createAvalancheSection } from './avalancheSection';
+import { jumpLink } from '../ui/jump';
+import { createAvalancheSection, NOTICE_TEXT } from './avalancheSection';
+import { renderDataAge } from './dataAge';
 import { renderBandSummary } from './bandSummary';
 import { renderProvenance } from './provenance';
 import { createRose, type Rose } from './roseView';
 import { createTerrainSection, type TerrainSection } from './terrainSection';
 import { createTimeline } from './timeline';
 import type { View, ViewContext } from './types';
-import { renderWhy } from './whyPanel';
+import { announceText, renderWhy } from './whyPanel';
 
 const COUNTRY: Record<string, string> = { JP: 'Japan', FR: 'France', US: 'United States', CH: 'Switzerland', AT: 'Austria', IT: 'Italy' };
 
@@ -45,7 +49,7 @@ export function renderRoseTable(day: Day, elevations: Record<BandKey, number>, s
               const c = byKey.get(`${b}/${a}`);
               if (!c) return h('td', null, '–');
               const on = selected.band === b && selected.aspect === a;
-              return h('td', { class: on ? 'is-selected' : null }, scoreChip(c.score), h('span', { class: 'cell-class' }, CLASS_LABELS[c.class]));
+              return h('td', { class: on ? 'is-selected' : null }, scoreChip(c.score), h('span', { class: 'cell-class' }, readScore(c.class, scoreStep(c.score).label, c.powder_depth_cm).className));
             }),
           ),
         ),
@@ -81,9 +85,11 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
 
   session.day = dayParam ?? session.day;
 
+  const regionId = entry.region;
   const el = entry.elevation;
   const elevations: Record<BandKey, number> = { base: el.base_m, mid: el.mid_m, top: el.top_m };
   const terrainResort = { id, name: entry.name, lat: entry.lat, lon: entry.lon, timezone: entry.timezone, elevations };
+  const ageHost = h('div', { class: 'age-host' });
   const head = h(
     'header',
     { class: 'page-head' },
@@ -93,14 +99,21 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       { class: 'meta' },
       `${COUNTRY[entry.country] ?? entry.country} · ${regionLabel(entry.region)} · base ${el.base_m} m, mid ${el.mid_m} m, top ${el.top_m} m`,
     ),
+    ageHost,
+    h('p', { class: 'av-notice' }, jumpLink('avalanche-heading', NOTICE_TEXT)),
   );
   const body = h('div', { class: 'resort-body' }, h('p', { class: 'note', role: 'status' }, 'Loading resort data…'));
   root.append(crumbs, head, body);
 
   let terrainDestroy: (() => void) | null = null;
+  let avalancheDestroy: (() => void) | null = null;
+  let destroyed = false;
+  let announceTimer: ReturnType<typeof setTimeout> | undefined;
   view.ready = store
     .getResort(id)
     .then((file) => {
+      // The visitor may have left while the file was loading: do not build (or fetch more) for a page nobody sees.
+      if (destroyed) return;
       build(file);
     })
     .catch((e: unknown) => {
@@ -121,7 +134,17 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
 
     const headline = h('p', { class: 'day-headline' });
     const confidence = h('p', { class: 'small' });
-    const whyPanel = h('div', { class: 'why-panel', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    const whyPanel = h('div', { class: 'why-panel' });
+    const status = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    /** One short line, after the last choice has settled, so holding an arrow key does not flood a screen reader. */
+    const announce = (c: Cell) => {
+      clearTimeout(announceTimer);
+      announceTimer = setTimeout(() => setChildren(status, announceText(c)), 400);
+    };
+    const bestLine = h('p', { class: 'small best-line' });
+    const age = renderDataAge(dataInstant(file), (ctx.now ?? Date.now)());
+    setChildren(ageHost, age.line);
+    root.classList.toggle('is-outdated', age.level === 'outdated');
     const tableHost = h('div', {});
     const summaryHost = h('div', {});
     const heading3 = h('h3', { class: 'sub' });
@@ -134,6 +157,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
         userPicked = true;
         selected = c;
         renderWhy(whyPanel, cellAt(c), elevations[c.band]);
+        announce(cellAt(c));
         paintTable();
       },
     });
@@ -147,7 +171,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       cells: currentDay().cells,
     });
     const timeline = createTimeline(file.hourly);
-    const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id) });
+    const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, modelRun: file.generated_at });
 
     function paintTable(): void {
       setChildren(tableHost, renderRoseTable(currentDay(), elevations, selected));
@@ -160,6 +184,9 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
         selected = { band: b.band, aspect: b.aspect };
       }
       setChildren(headline, d.headline);
+      const bc = bestCell(d);
+      const reading = readScore(bc.class, scoreStep(bc.score).label, bc.powder_depth_cm);
+      setChildren(bestLine, `Best cell: ${BAND_LABELS[bc.band]}, ${bc.aspect} facing. ${reading.kind === 'unknown' ? reading.text : reading.kind === 'dry' ? reading.text : `Score ${bc.score}, ${reading.text}.`}`);
       setChildren(confidence, `${confidenceText(d.confidence)}. ${d.kind === 'past' ? 'This day is in the past (model analysis).' : d.kind === 'today' ? 'Snapshot at 09:00 local time, first lifts.' : 'Forecast; confidence falls with lead time.'}`);
       setChildren(heading3, `Powder on ${dayParts(d.date).long}`);
       rose.setCells(d.cells);
@@ -188,16 +215,20 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
 
     clear(body);
     body.append(
+      ...(age.notice ? [age.notice] : []),
       ...(file.status === 'stale' ? [h('p', { class: 'stale-banner', role: 'status' }, h('strong', null, 'Stale data. '), STALE_TEXT)] : []),
       h('div', { class: 'controls' }, strip.el),
       headline,
+      bestLine,
       confidence,
       h(
         'section',
         { class: 'card', 'aria-labelledby': 'rose-heading' },
         h('h2', { id: 'rose-heading' }, 'Powder by aspect and elevation'),
+        h('p', { class: 'score-caption' }, SCORE_CAPTION),
         heading3,
-        h('div', { class: 'rose-layout' }, rose.el, h('div', { class: 'why-wrap' }, h('h3', { class: 'visually-hidden' }, 'Why this score'), whyPanel)),
+        h('div', { class: 'rose-layout' }, rose.el, h('div', { class: 'why-wrap' }, whyPanel, status)),
+        h('p', { class: 'limits-line' }, LIMITS_LINE, ' ', jumpLink('prov-heading', 'Sources and limits')),
         h('h3', { class: 'sub' }, 'The same scores as a table'),
         tableHost,
       ),
@@ -208,10 +239,16 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       renderProvenance(file, store.sample),
     );
     terrainDestroy = () => terrain.destroy();
+    avalancheDestroy = () => avalanche.destroy();
     paintDay();
     timeline.reveal();
   }
 
-  view.destroy = () => terrainDestroy?.();
+  view.destroy = () => {
+    destroyed = true;
+    clearTimeout(announceTimer);
+    terrainDestroy?.();
+    avalancheDestroy?.();
+  };
   return view;
 }

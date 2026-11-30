@@ -99,8 +99,58 @@ function strList(v: unknown, path: string): string[] {
   return arr(v, path).map((x, i) => str(x, `${path}[${i}]`));
 }
 
+const ID_PATTERN = /^[a-z0-9-]+$/;
+
+function idStr(v: unknown, path: string): string {
+  const s = str(v, path);
+  if (!ID_PATTERN.test(s)) fail(path, `expected an id of lower-case letters, digits and hyphens, got "${s}"`);
+  return s;
+}
+
+function timeZone(v: unknown, path: string): string {
+  const s = str(v, path);
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: s });
+  } catch {
+    fail(path, `"${s}" is not a valid IANA time zone`);
+  }
+  return s;
+}
+
+function ranged(v: unknown, path: string, min: number, max: number): number {
+  const n = num(v, path);
+  if (n < min || n > max) fail(path, `expected a number from ${min} to ${max}, got ${n}`);
+  return n;
+}
+
+function rangedOrNull(v: unknown, path: string, min: number, max: number): number | null {
+  return v === null || v === undefined ? null : ranged(v, path, min, max);
+}
+
+function nonEmpty(v: unknown, path: string): string {
+  const s = str(v, path);
+  if (s.trim() === '') fail(path, 'must not be empty');
+  return s;
+}
+
+function elevation(el: Obj, path: string): { base_m: number; mid_m: number; top_m: number } {
+  const e = {
+    base_m: ranged(el.base_m, `${path}.base_m`, -500, 9000),
+    mid_m: ranged(el.mid_m, `${path}.mid_m`, -500, 9000),
+    top_m: ranged(el.top_m, `${path}.top_m`, -500, 9000),
+  };
+  if (e.base_m > e.mid_m || e.mid_m > e.top_m) fail(path, `expected base_m <= mid_m <= top_m, got ${e.base_m}, ${e.mid_m}, ${e.top_m}`);
+  return e;
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_LOCAL_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}([+-]\d{2}:\d{2}|Z)$/;
+
+function instant(v: unknown, path: string): string {
+  const s = str(v, path);
+  if (!Number.isFinite(Date.parse(s))) fail(path, `expected a date and time like 2026-11-30T16:00:00Z, got "${s}"`);
+  return s;
+}
 
 function dateStr(v: unknown, path: string): string {
   const s = str(v, path);
@@ -129,8 +179,8 @@ function outlookDay(v: unknown, path: string): OutlookDay {
     best_score: score(o.best_score, `${path}.best_score`),
     best_cell: cellRef(o.best_cell, `${path}.best_cell`),
     class: oneOf(o.class, SNOW_CLASSES, `${path}.class`),
-    new_snow_24h_cm: numOrNull(o.new_snow_24h_cm ?? null, `${path}.new_snow_24h_cm`),
-    headline: str(o.headline, `${path}.headline`),
+    new_snow_24h_cm: rangedOrNull(o.new_snow_24h_cm ?? null, `${path}.new_snow_24h_cm`, 0, 1000),
+    headline: nonEmpty(o.headline, `${path}.headline`),
     ...(o.confidence === undefined || o.confidence === null ? {} : { confidence: oneOf(o.confidence, CONFIDENCES, `${path}.confidence`) }),
   };
 }
@@ -167,19 +217,15 @@ function indexResort(v: unknown, path: string): IndexResort {
   checkDayRun(outlook, `${path}.outlook`);
   return {
     ...(o.status === undefined || o.status === null ? {} : { status: oneOf(o.status, RESORT_STATUSES, `${path}.status`) }),
-    id: str(o.id, `${path}.id`),
-    name: str(o.name, `${path}.name`),
+    id: idStr(o.id, `${path}.id`),
+    name: nonEmpty(o.name, `${path}.name`),
     name_local: strOrNull(o.name_local, `${path}.name_local`),
     country: str(o.country, `${path}.country`),
     region: str(o.region, `${path}.region`),
-    timezone: str(o.timezone, `${path}.timezone`),
-    lat: num(o.lat, `${path}.lat`),
-    lon: num(o.lon, `${path}.lon`),
-    elevation: {
-      base_m: num(el.base_m, `${path}.elevation.base_m`),
-      mid_m: num(el.mid_m, `${path}.elevation.mid_m`),
-      top_m: num(el.top_m, `${path}.elevation.top_m`),
-    },
+    timezone: timeZone(o.timezone, `${path}.timezone`),
+    lat: ranged(o.lat, `${path}.lat`, -90, 90),
+    lon: ranged(o.lon, `${path}.lon`, -180, 180),
+    elevation: elevation(el, `${path}.elevation`),
     outlook,
   };
 }
@@ -187,13 +233,27 @@ function indexResort(v: unknown, path: string): IndexResort {
 export function validateIndex(input: unknown): IndexFile {
   const o = obj(input, '');
   if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
-  const resorts = arr(o.resorts, 'resorts').map((x, i) => indexResort(x, `resorts[${i}]`));
-  return {
-    schema_version: 1,
-    generated_at: str(o.generated_at, 'generated_at'),
-    attribution: strList(o.attribution, 'attribution'),
-    resorts,
-  };
+  const generated_at = instant(o.generated_at, 'generated_at');
+  const fetched = o.fetched_at === undefined || o.fetched_at === null ? null : instant(o.fetched_at, 'fetched_at');
+  const attribution = strList(o.attribution, 'attribution');
+  const resorts: IndexResort[] = [];
+  const seen = new Set<string>();
+  let skipped = 0;
+  arr(o.resorts, 'resorts').forEach((x, i) => {
+    // One bad entry must not take the whole site down: drop it, say why in the console, count it.
+    try {
+      const r = indexResort(x, `resorts[${i}]`);
+      if (seen.has(r.id)) fail(`resorts[${i}].id`, `duplicate resort id "${r.id}"`);
+      seen.add(r.id);
+      resorts.push(r);
+    } catch (e) {
+      if (!(e instanceof DataValidationError)) throw e;
+      skipped += 1;
+      console.warn(`powder-atlas: dropped a resort from index.json. ${e.message}`);
+    }
+  });
+  if (resorts.length === 0) fail('resorts', skipped > 0 ? `none of the ${skipped} resorts could be read` : 'the list is empty');
+  return { schema_version: 1, generated_at, ...(fetched ? { fetched_at: fetched } : {}), attribution, resorts, ...(skipped > 0 ? { skipped } : {}) };
 }
 
 // ---- resorts/{id}.json --------------------------------------------------------
@@ -230,10 +290,10 @@ function cell(v: unknown, path: string, expectBand: BandKey, expectAspect: Aspec
     aspect,
     score: s,
     class: oneOf<SnowClass>(o.class, SNOW_CLASSES, `${path}.class`),
-    powder_depth_cm: numOrNull(o.powder_depth_cm ?? null, `${path}.powder_depth_cm`),
-    ...(o.powder_depth_low_cm === undefined ? {} : { powder_depth_low_cm: numOrNull(o.powder_depth_low_cm, `${path}.powder_depth_low_cm`) }),
-    ...(o.powder_depth_high_cm === undefined ? {} : { powder_depth_high_cm: numOrNull(o.powder_depth_high_cm, `${path}.powder_depth_high_cm`) }),
-    surface_density_kg_m3: numOrNull(o.surface_density_kg_m3 ?? null, `${path}.surface_density_kg_m3`),
+    powder_depth_cm: rangedOrNull(o.powder_depth_cm ?? null, `${path}.powder_depth_cm`, 0, 1000),
+    ...(o.powder_depth_low_cm === undefined ? {} : { powder_depth_low_cm: rangedOrNull(o.powder_depth_low_cm, `${path}.powder_depth_low_cm`, 0, 1000) }),
+    ...(o.powder_depth_high_cm === undefined ? {} : { powder_depth_high_cm: rangedOrNull(o.powder_depth_high_cm, `${path}.powder_depth_high_cm`, 0, 1000) }),
+    surface_density_kg_m3: rangedOrNull(o.surface_density_kg_m3 ?? null, `${path}.surface_density_kg_m3`, 0, 1000),
     components,
     flags,
     why,
@@ -242,21 +302,21 @@ function cell(v: unknown, path: string, expectBand: BandKey, expectAspect: Aspec
 
 function bandSummary(v: unknown, path: string): BandSummary {
   const o = obj(v, path);
-  const n = (k: string) => numOrNull(o[k] ?? null, `${path}.${k}`);
+  const n = (k: string, min = -1e6, max = 1e6) => rangedOrNull(o[k] ?? null, `${path}.${k}`, min, max);
   return {
     band: oneOf(o.band, BAND_KEYS, `${path}.band`),
-    new_snow_24h_cm: n('new_snow_24h_cm'),
-    new_snow_72h_cm: n('new_snow_72h_cm'),
-    new_snow_density_kg_m3: n('new_snow_density_kg_m3'),
-    refill_lift_hours_cm: n('refill_lift_hours_cm'),
-    temp_min_c: n('temp_min_c'),
-    temp_max_c: n('temp_max_c'),
-    wet_bulb_max_c: n('wet_bulb_max_c'),
-    wind_max_kmh: n('wind_max_kmh'),
-    wind_dir_deg: n('wind_dir_deg'),
-    rain_mm: n('rain_mm'),
-    freezing_level_m: n('freezing_level_m'),
-    sunshine_h: n('sunshine_h'),
+    new_snow_24h_cm: n('new_snow_24h_cm', 0, 1000),
+    new_snow_72h_cm: n('new_snow_72h_cm', 0, 3000),
+    new_snow_density_kg_m3: n('new_snow_density_kg_m3', 0, 1000),
+    refill_lift_hours_cm: n('refill_lift_hours_cm', 0, 1000),
+    temp_min_c: n('temp_min_c', -90, 60),
+    temp_max_c: n('temp_max_c', -90, 60),
+    wet_bulb_max_c: n('wet_bulb_max_c', -90, 60),
+    wind_max_kmh: n('wind_max_kmh', 0, 500),
+    wind_dir_deg: n('wind_dir_deg', 0, 360),
+    rain_mm: n('rain_mm', 0, 2000),
+    freezing_level_m: n('freezing_level_m', -1000, 12000),
+    sunshine_h: n('sunshine_h', 0, 24),
   };
 }
 
@@ -271,12 +331,14 @@ function day(v: unknown, path: string): Day {
   );
   const bands_summary = arr(o.bands_summary, `${path}.bands_summary`).map((b, i) => bandSummary(b, `${path}.bands_summary[${i}]`));
   for (const k of BAND_KEYS) {
-    if (!bands_summary.some((b) => b.band === k)) fail(`${path}.bands_summary`, `missing band "${k}"`);
+    const count = bands_summary.filter((b) => b.band === k).length;
+    if (count === 0) fail(`${path}.bands_summary`, `missing band "${k}"`);
+    if (count > 1) fail(`${path}.bands_summary`, `band "${k}" appears ${count} times`);
   }
   return {
     date: dateStr(o.date, `${path}.date`),
     kind: oneOf(o.kind, DAY_KINDS, `${path}.kind`),
-    headline: str(o.headline, `${path}.headline`),
+    headline: nonEmpty(o.headline, `${path}.headline`),
     confidence: oneOf(o.confidence, CONFIDENCES, `${path}.confidence`),
     bands_summary,
     cells,
@@ -297,6 +359,9 @@ export function validateHourly(v: unknown, path = 'hourly'): Hourly {
   time.forEach((t, i) => {
     if (!ISO_LOCAL_OFFSET.test(t)) fail(`${path}.time[${i}]`, `expected local time with offset like 2026-11-27T00:00+09:00, got "${t}"`);
   });
+  for (let i = 1; i < time.length; i++) {
+    if (!(Date.parse(time[i] as string) > Date.parse(time[i - 1] as string))) fail(`${path}.time[${i}]`, 'times must be in strictly increasing order');
+  }
   const bandsIn = obj(o.bands, `${path}.bands`);
   const bands = {} as Record<BandKey, HourlyBand>;
   for (const b of BAND_KEYS) {
@@ -317,11 +382,14 @@ function source(v: unknown, path: string): Source {
   const o = obj(v, path);
   const hours = arr(o.hours, `${path}.hours`);
   if (hours.length !== 2) fail(`${path}.hours`, 'expected [from, to]');
+  const from = num(hours[0], `${path}.hours[0]`);
+  const to = num(hours[1], `${path}.hours[1]`);
+  if (from > to) fail(`${path}.hours`, `expected [from, to] with from <= to, got [${from}, ${to}]`);
   return {
     provider: str(o.provider, `${path}.provider`),
     model: str(o.model, `${path}.model`),
     role: str(o.role, `${path}.role`),
-    hours: [num(hours[0], `${path}.hours[0]`), num(hours[1], `${path}.hours[1]`)],
+    hours: [from, to],
     licence: str(o.licence, `${path}.licence`),
   };
 }
@@ -333,7 +401,7 @@ export function validateResortFile(input: unknown): ResortFile {
   checkDayRun(days, 'days');
   const resort = obj(o.resort, 'resort');
   const el = obj(resort.elevation, 'resort.elevation');
-  const id = str(o.id, 'id');
+  const id = idStr(o.id, 'id');
   const avalanche = o.avalanche ?? null;
   if (avalanche !== null) obj(avalanche, 'avalanche');
   return {
@@ -342,21 +410,18 @@ export function validateResortFile(input: unknown): ResortFile {
     ...(o.status === undefined || o.status === null ? {} : { status: oneOf(o.status, RESORT_STATUSES, 'status') }),
     resort: {
       ...resort,
-      id: str(resort.id, 'resort.id'),
-      name: str(resort.name, 'resort.name'),
+      id: idStr(resort.id, 'resort.id'),
+      name: nonEmpty(resort.name, 'resort.name'),
       name_local: strOrNull(resort.name_local, 'resort.name_local'),
       country: str(resort.country, 'resort.country'),
       region: str(resort.region, 'resort.region'),
-      timezone: str(resort.timezone, 'resort.timezone'),
-      lat: num(resort.lat, 'resort.lat'),
-      lon: num(resort.lon, 'resort.lon'),
-      elevation: {
-        base_m: num(el.base_m, 'resort.elevation.base_m'),
-        mid_m: num(el.mid_m, 'resort.elevation.mid_m'),
-        top_m: num(el.top_m, 'resort.elevation.top_m'),
-      },
+      timezone: timeZone(resort.timezone, 'resort.timezone'),
+      lat: ranged(resort.lat, 'resort.lat', -90, 90),
+      lon: ranged(resort.lon, 'resort.lon', -180, 180),
+      elevation: elevation(el, 'resort.elevation'),
     },
-    generated_at: str(o.generated_at, 'generated_at'),
+    generated_at: instant(o.generated_at, 'generated_at'),
+    ...(o.fetched_at === undefined || o.fetched_at === null ? {} : { fetched_at: instant(o.fetched_at, 'fetched_at') }),
     sources: arr(o.sources, 'sources').map((s, i) => source(s, `sources[${i}]`)),
     attribution: strList(o.attribution, 'attribution'),
     bands: arr(o.bands, 'bands').map((b, i) => {
@@ -373,6 +438,23 @@ export function validateResortFile(input: unknown): ResortFile {
 
 // ---- terrain/{id}.json --------------------------------------------------------
 
+/** A LineString: two or more [lon, lat] pairs, all finite and in range. Extra elements (elevation) are dropped. */
+function lineCoordinates(v: unknown, path: string): [number, number][] {
+  const pts = arr(v, path);
+  if (pts.length < 2) fail(path, `expected at least 2 points, got ${pts.length}`);
+  return pts.map((p, i) => {
+    const pair = arr(p, `${path}[${i}]`);
+    if (pair.length < 2) fail(`${path}[${i}]`, 'expected [lon, lat]');
+    return [ranged(pair[0], `${path}[${i}][0]`, -180, 180), ranged(pair[1], `${path}[${i}][1]`, -90, 90)] as [number, number];
+  });
+}
+
+function lineGeometry(v: unknown, path: string): { type: 'LineString'; coordinates: [number, number][] } {
+  const g = obj(v, path);
+  if (g.type !== 'LineString') fail(`${path}.type`, `expected "LineString", got ${JSON.stringify(g.type)}`);
+  return { type: 'LineString', coordinates: lineCoordinates(g.coordinates, `${path}.coordinates`) };
+}
+
 export function validateTerrain(input: unknown): TerrainFile {
   const o = obj(input, '');
   if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
@@ -384,21 +466,20 @@ export function validateTerrain(input: unknown): TerrainFile {
     const pp = `runs.features[${i}].properties`;
     const aspect = p.aspect === null || p.aspect === undefined ? null : oneOf(p.aspect, ASPECTS, `${pp}.aspect`);
     const band = p.band === null || p.band === undefined ? null : oneOf(p.band, BAND_KEYS, `${pp}.band`);
-    const geometry = obj(fo.geometry, `runs.features[${i}].geometry`);
     return {
       type: 'Feature' as const,
-      geometry: { type: 'LineString' as const, coordinates: arr(geometry.coordinates, `runs.features[${i}].geometry.coordinates`) as [number, number][] },
+      geometry: lineGeometry(fo.geometry, `runs.features[${i}].geometry`),
       properties: {
         id: str(p.id, `${pp}.id`),
         name: strOrNull(p.name, `${pp}.name`),
         difficulty: strOrNull(p.difficulty, `${pp}.difficulty`),
         piste_type: strOrNull(p.piste_type, `${pp}.piste_type`),
         grooming: strOrNull(p.grooming, `${pp}.grooming`),
-        length_m: numOrNull(p.length_m ?? null, `${pp}.length_m`),
-        elev_min_m: numOrNull(p.elev_min_m ?? null, `${pp}.elev_min_m`),
-        elev_max_m: numOrNull(p.elev_max_m ?? null, `${pp}.elev_max_m`),
-        slope_mean_deg: numOrNull(p.slope_mean_deg ?? null, `${pp}.slope_mean_deg`),
-        slope_max_deg: numOrNull(p.slope_max_deg ?? null, `${pp}.slope_max_deg`),
+        length_m: rangedOrNull(p.length_m ?? null, `${pp}.length_m`, 0, 1e6),
+        elev_min_m: rangedOrNull(p.elev_min_m ?? null, `${pp}.elev_min_m`, -500, 9000),
+        elev_max_m: rangedOrNull(p.elev_max_m ?? null, `${pp}.elev_max_m`, -500, 9000),
+        slope_mean_deg: rangedOrNull(p.slope_mean_deg ?? null, `${pp}.slope_mean_deg`, 0, 90),
+        slope_max_deg: rangedOrNull(p.slope_max_deg ?? null, `${pp}.slope_max_deg`, 0, 90),
         aspect,
         band,
       },
@@ -407,16 +488,20 @@ export function validateTerrain(input: unknown): TerrainFile {
   const liftFeatures = arr(lifts.features, 'lifts.features').map((f, i) => {
     const fo = obj(f, `lifts.features[${i}]`);
     const p = obj(fo.properties, `lifts.features[${i}].properties`);
-    const geometry = obj(fo.geometry, `lifts.features[${i}].geometry`);
     return {
       type: 'Feature' as const,
-      geometry: { type: 'LineString' as const, coordinates: arr(geometry.coordinates, `lifts.features[${i}].geometry.coordinates`) as [number, number][] },
+      geometry: lineGeometry(fo.geometry, `lifts.features[${i}].geometry`),
       properties: {
         id: str(p.id, `lifts.features[${i}].properties.id`),
         name: strOrNull(p.name, `lifts.features[${i}].properties.name`),
         aerialway: strOrNull(p.aerialway, `lifts.features[${i}].properties.aerialway`),
       },
     };
+  });
+  const runIds = new Set<string>();
+  features.forEach((f, i) => {
+    if (runIds.has(f.properties.id)) fail(`runs.features[${i}].properties.id`, `duplicate run id "${f.properties.id}"`);
+    runIds.add(f.properties.id);
   });
   return {
     schema_version: 1,
@@ -588,13 +673,22 @@ function officialBulletin(v: unknown, path: string): OfficialBulletin {
   const o = obj(v, path);
   const aspects = o.aspects_flagged ?? null;
   const hours = o.hours_since_expiry ?? null;
+  const validFrom = isoWithOffset(o.valid_from, `${path}.valid_from`);
+  const validUntil = isoWithOffset(o.valid_until, `${path}.valid_until`);
+  if (Date.parse(validFrom) > Date.parse(validUntil)) fail(`${path}.valid_from`, 'is after valid_until');
+  const dang = danger(o.danger, `${path}.danger`);
+  if (dang.max !== null) {
+    dang.by_elevation.forEach((r, i) => {
+      if (r.level !== null && r.level > (dang.max as number)) fail(`${path}.danger.by_elevation[${i}].level`, `level ${r.level} is above the published maximum ${dang.max}`);
+    });
+  }
   return {
     issued_at: isoWithOffset(o.issued_at, `${path}.issued_at`),
-    valid_from: isoWithOffset(o.valid_from, `${path}.valid_from`),
-    valid_until: isoWithOffset(o.valid_until, `${path}.valid_until`),
+    valid_from: validFrom,
+    valid_until: validUntil,
     hours_since_expiry: hours === null ? null : num(hours, `${path}.hours_since_expiry`),
     amended: o.amended === true,
-    danger: danger(o.danger, `${path}.danger`),
+    danger: dang,
     aspects_flagged: aspects === null ? null : arr(aspects, `${path}.aspects_flagged`).map((a, i) => oneOf(a, ASPECTS, `${path}.aspects_flagged[${i}]`)),
     aspects_comment_fr: strOrNull(o.aspects_comment_fr, `${path}.aspects_comment_fr`),
     texts_fr: arr(o.texts_fr ?? [], `${path}.texts_fr`).map((t, i) => {
@@ -611,6 +705,11 @@ export function validateAvalancheFile(input: unknown): AvalancheFile {
   const region = obj(o.region ?? {}, 'region');
   const bulletin = o.bulletin ?? null;
   if ((status === 'current' || status === 'expired') && bulletin === null) fail('bulletin', `status "${status}" needs a bulletin`);
+  const officialUrl = httpUrlOrNull(o.official_url, 'official_url');
+  if ((status === 'current' || status === 'expired') && officialUrl === null) fail('official_url', `status "${status}" needs an http or https link to the official bulletin`);
+  const parsed = bulletin === null || (status !== 'current' && status !== 'expired') ? null : officialBulletin(bulletin, 'bulletin');
+  // A current rating with no published maximum cannot be shown whole: treat the file as unreadable.
+  if (status === 'current' && parsed && parsed.danger.max === null) fail('bulletin.danger.max', 'a current bulletin needs its published maximum danger level');
   return {
     schema_version: 1,
     resort_id: str(o.resort_id, 'resort_id'),
@@ -618,10 +717,10 @@ export function validateAvalancheFile(input: unknown): AvalancheFile {
     provider: strOrNull(o.provider, 'provider'),
     region: { id: strOrNull(region.id, 'region.id'), name: strOrNull(region.name, 'region.name') },
     status,
-    official_url: httpUrlOrNull(o.official_url, 'official_url'),
+    official_url: officialUrl,
     official_label: strOrNull(o.official_label, 'official_label'),
     message: str(o.message, 'message'),
-    bulletin: bulletin === null || (status !== 'current' && status !== 'expired') ? null : officialBulletin(bulletin, 'bulletin'),
+    bulletin: parsed,
     licence: strOrNull(o.licence, 'licence'),
     attribution: strOrNull(o.attribution, 'attribution'),
     disclaimer: str(o.disclaimer, 'disclaimer'),

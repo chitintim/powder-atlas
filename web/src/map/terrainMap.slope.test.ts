@@ -37,6 +37,10 @@ vi.mock('maplibre-gl', () => {
     getLayer(id: string) {
       return this.layers.find((l) => l.spec.id === id)?.spec;
     }
+    filters = new Map<string, unknown>();
+    setFilter(id: string, f: unknown) {
+      this.filters.set(id, f);
+    }
     setTerrain() {}
     setSky() {}
     getCanvas() {
@@ -54,12 +58,13 @@ interface Fake {
   sources: Map<string, Record<string, unknown>>;
   layers: { spec: Record<string, unknown>; before: string | undefined }[];
   handlers: Map<string, () => void>;
+  filters: Map<string, unknown>;
 }
 
 const SPEC: SlopeOverlaySpec = { url: 'http://localhost/terrain/slope/kiroro.png', coordinates: [[1, 2], [3, 2], [3, 0], [1, 0]] };
 const empty = { type: 'FeatureCollection', features: [] };
 
-async function create() {
+async function create(load = true) {
   const { createTerrainMap } = await import('./terrainMap');
   const opts = {
     runs: empty,
@@ -72,7 +77,7 @@ async function create() {
   } as unknown as TerrainMapOptions;
   const handle = createTerrainMap(document.createElement('div'), opts);
   const fake = state.instance as Fake;
-  fake.handlers.get('load')?.();
+  if (load) fake.handlers.get('load')?.();
   return { handle, fake };
 }
 
@@ -96,5 +101,22 @@ describe('slope layer on the terrain map', () => {
     handle.setSlopeOverlay(SPEC);
     handle.setSlopeOverlay(SPEC);
     expect(fake.layers.filter((x) => x.spec.id === 'slope-overlay')).toHaveLength(1);
+  });
+});
+
+describe('selection on the terrain map', () => {
+  it('a run selected before the style loads is highlighted once it has', async () => {
+    const { handle, fake } = await create(false);
+    handle.setSelected('run-7');
+    expect(fake.filters.size).toBe(0);
+    fake.handlers.get('load')?.();
+    for (const l of ['runs-sel-halo', 'runs-sel-casing', 'runs-sel-line']) expect(fake.filters.get(l)).toEqual(['==', ['get', 'id'], 'run-7']);
+  });
+  it('selecting after load updates the filter, null clears it', async () => {
+    const { handle, fake } = await create();
+    handle.setSelected('a');
+    expect(fake.filters.get('runs-sel-line')).toEqual(['==', ['get', 'id'], 'a']);
+    handle.setSelected(null);
+    expect(fake.filters.get('runs-sel-line')).toEqual(['==', ['get', 'id'], '']);
   });
 });

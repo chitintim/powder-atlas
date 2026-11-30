@@ -6,7 +6,9 @@ import type { ImageCorners, SlopeClass, SlopeEntry } from '../data/types';
 
 export const SLOPE_TOGGLE_LABEL = 'Slope angle (30° and steeper)';
 export const SLOPE_UNAVAILABLE = 'Slope overlay not available for this resort.';
-export const SLOPE_LEGEND_TITLE = 'Slope angle';
+export const SLOPE_LEGEND_TITLE = 'Terrain steepness. Not a hazard rating.'
+/** Shown beside the toggle whether it is on or off. */
+export const SLOPE_NOTE = 'Shows terrain steepness only, not a hazard rating. Terrain outside the steep areas shown can still avalanche.';
 export const SLOPE_LAYER_OPACITY = 0.8;
 
 /** The slope layer on a map: the image URL and where its four corners sit. */
@@ -72,7 +74,7 @@ export function resolutionMetres(entry: Pick<SlopeEntry, 'ground_resolution_m'>)
 
 /** The caveat printed beside the legend. Wording is fixed on purpose; only the number changes. */
 export function slopeCaveat(entry: Pick<SlopeEntry, 'ground_resolution_m'>): string {
-  return `Slope angle is computed from a digital elevation model with about ${resolutionMetres(entry)} m resolution. Short steep rolls, cliffs and gullies smaller than that are smoothed out, so real slopes can be steeper than shown. This layer is terrain information only. It is not an avalanche forecast.`;
+  return `Slope angle is computed from a digital elevation model with about ${resolutionMetres(entry)} m resolution. Short steep rolls, cliffs and gullies smaller than that are smoothed out, so real slopes can be steeper than shown. This layer is terrain information only. It is not an avalanche forecast. Terrain outside the steep areas shown can still avalanche.`;
 }
 
 /** Swatch colour as the map shows it: the class colour at its PNG alpha times the layer opacity. */

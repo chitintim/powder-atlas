@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { buildHash, parseHash } from './router';
 
 describe('router', () => {
+  it('treats a bare fragment as an in-page anchor, not a route', () => {
+    expect(parseHash('#main')).toEqual({ name: 'anchor', id: 'main' });
+    expect(parseHash('#avalanche-heading')).toEqual({ name: 'anchor', id: 'avalanche-heading' });
+    expect(parseHash('#/nope')).toEqual({ name: 'notfound', path: '/nope' });
+  });
   it('parses the three pages', () => {
     expect(parseHash('')).toEqual({ name: 'home', region: null, day: null });
     expect(parseHash('#/')).toEqual({ name: 'home', region: null, day: null });

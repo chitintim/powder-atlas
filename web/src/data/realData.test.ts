@@ -4,11 +4,16 @@
  * Every failure names the file and the JSON path, e.g. "resorts/kiroro.json: days[3].cells[5].score: ...".
  */
 import { describe, expect, it } from 'vitest';
-import { checkDayRun, validateAvalancheFile, validateIndex, validateResortFile } from './validate';
+import { checkDayRun, validateAvalancheFile, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
 
 const files = import.meta.glob('../../public/data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const named = new Map(Object.entries(files).map(([k, v]) => [k.slice(k.indexOf('/data/') + 6), v]));
 const index = named.get('index.json');
+if (index === undefined) console.warn('validate-data: web/public/data/index.json is missing, so no pipeline data was checked. Run the pipeline first.');
+
+const terrainFiles = import.meta.glob('../../public/terrain/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
+const terrainNamed = new Map(Object.entries(terrainFiles).map(([k, v]) => [k.slice(k.indexOf('/terrain/') + 9), v]));
+const slopeFiles = import.meta.glob('../../public/terrain/slope/index.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
 function check(name: string, fn: () => void): void {
   try {
@@ -36,6 +41,12 @@ describe.skipIf(index === undefined)('real pipeline data in public/data', () => 
       expect(entry).toBeDefined();
       // Contract: the index outlook has the same dates, order and kinds as the resort file.
       expect(entry?.outlook.map((o) => `${o.date} ${o.kind}`)).toEqual(file.days.map((d) => `${d.date} ${d.kind}`));
+      // The index summary must agree with the resort file it summarises.
+      entry?.outlook.forEach((o, i) => {
+        const day = file.days[i];
+        const best = Math.max(...(day?.cells.map((c) => c.score) ?? [0]));
+        expect(o.best_score, `${id} outlook[${i}].best_score`).toBe(best);
+      });
       checkDayRun(file.days, 'days');
     });
   });
@@ -47,5 +58,22 @@ describe.skipIf(index === undefined)('real pipeline data in public/data', () => 
       const file = validateAvalancheFile(raw);
       expect(file.resort_id).toBe(id);
     });
+  });
+});
+
+describe('terrain files in public/terrain', () => {
+  it('terrain/index.json validates', () => {
+    const raw = terrainNamed.get('index.json');
+    expect(raw).toBeDefined();
+    check('terrain/index.json', () => validateTerrainIndex(raw));
+  });
+  const ids = [...terrainNamed.keys()].filter((k) => k !== 'index.json').map((k) => k.replace(/\.json$/, ''));
+  it.each(ids)('terrain/%s.json validates', (id) => {
+    check(`terrain/${id}.json`, () => expect(validateTerrain(terrainNamed.get(`${id}.json`)).id).toBe(id));
+  });
+  it('terrain/slope/index.json validates', () => {
+    const raw = Object.values(slopeFiles)[0];
+    expect(raw).toBeDefined();
+    check('terrain/slope/index.json', () => validateSlopeIndex(raw));
   });
 });

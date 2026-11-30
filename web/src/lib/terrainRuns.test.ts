@@ -10,6 +10,8 @@ import {
   groomingLabel,
   initialCamera,
   isGroomed,
+  nameLang,
+  runKind,
   lineBearing,
   lineBounds,
   liftCollection,
@@ -87,14 +89,32 @@ describe('filters', () => {
     expect(difficultiesPresent(runs)).toEqual(['easy', 'advanced', 'expert', 'freeride', 'unknown']);
   });
   it('hides unchecked difficulties', () => {
-    expect(filterRuns(runs, { ...NO_FILTERS, hiddenDifficulties: new Set(['easy', 'unknown']) }).map((r) => r.properties.id)).toEqual(['2', '3', '5']);
+    expect(filterRuns(runs, { hiddenDifficulties: new Set(['easy', 'unknown']), showBackcountry: true }).map((r) => r.properties.id)).toEqual(['2', '3', '5']);
   });
-  it('"hide groomed pistes" keeps ungroomed, mogul and unknown grooming', () => {
-    expect(filterRuns(runs, { ...NO_FILTERS, hideGroomed: true }).map((r) => r.properties.id)).toEqual(['2', '3', '4']);
+  it('by default only marked downhill pistes pass; backcountry grooming and freeride difficulty are held back', () => {
+    expect(filterRuns(runs, NO_FILTERS).map((r) => r.properties.id)).toEqual(['1', '4', '5']);
   });
-  it('both filters combine; no filters keeps everything', () => {
-    expect(filterRuns(runs, { hiddenDifficulties: new Set(['advanced']), hideGroomed: true }).map((r) => r.properties.id)).toEqual(['3', '4']);
-    expect(filterRuns(runs, NO_FILTERS)).toHaveLength(5);
+  it('the switch adds backcountry routes; excluded types never pass', () => {
+    const all = [...runs, run('6', { piste_type: 'skitour' }), run('7', { piste_type: 'hike' }), run('8', { piste_type: 'skitour_skin' }), run('9', { piste_type: 'nordic' })];
+    expect(filterRuns(all, NO_FILTERS).map((r) => r.properties.id)).toEqual(['1', '4', '5']);
+    expect(filterRuns(all, { ...NO_FILTERS, showBackcountry: true }).map((r) => r.properties.id)).toEqual(['1', '2', '3', '4', '5', '6']);
+  });
+  it('classifies runs the way the real data occurs', () => {
+    expect(runKind({ piste_type: 'downhill', grooming: 'classic', difficulty: 'easy' })).toBe('piste');
+    expect(runKind({ piste_type: 'downhill', grooming: null, difficulty: 'advanced' })).toBe('piste');
+    expect(runKind({ piste_type: 'downhill', grooming: 'mogul', difficulty: 'advanced' })).toBe('piste');
+    expect(runKind({ piste_type: 'downhill', grooming: 'backcountry', difficulty: 'expert' })).toBe('backcountry');
+    expect(runKind({ piste_type: 'skitour', grooming: null, difficulty: null })).toBe('backcountry');
+    expect(runKind({ piste_type: 'skitour', grooming: 'backcountry', difficulty: null })).toBe('backcountry');
+    expect(runKind({ piste_type: 'skitour_skin', grooming: null, difficulty: null })).toBe('excluded');
+  });
+  it('difficulty filters combine with the backcountry switch', () => {
+    expect(filterRuns(runs, { hiddenDifficulties: new Set(['advanced']), showBackcountry: true }).map((r) => r.properties.id)).toEqual(['1', '3', '4', '5']);
+  });
+  it('nameLang marks Japanese names', () => {
+    expect(nameLang('パノラマ林道')).toBe('ja');
+    expect(nameLang('Piste Bleue')).toBeNull();
+    expect(nameLang(null)).toBeNull();
   });
   it('knows which grooming values are prepared', () => {
     expect([isGroomed('classic'), isGroomed('backcountry'), isGroomed('mogul'), isGroomed(null)]).toEqual([true, false, false, false]);

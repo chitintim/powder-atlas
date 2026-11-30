@@ -46,7 +46,7 @@ export function createAboutView(): View {
         h('li', null, 'Terrain tiles: Mapterhorn, with AWS Terrain Tiles as a fallback. Check each provider for its own terms.'),
         h('li', null, 'Runs and lifts: OpenStreetMap and OpenSkiMap contributors (ODbL).'),
       ),
-      h('p', null, 'The app needs no account or key, and has no analytics or tracking.'),
+      h('p', null, 'The app needs no account or key, and has no analytics, cookies or tracking of its own. The maps load tiles from OpenFreeMap, Mapterhorn and AWS Terrain Tiles, and those hosts can see your IP address and the area you view, as with any web map.'),
     ),
     h('section', { 'aria-labelledby': 'about-ava' },
       h('h2', { id: 'about-ava' }, 'Avalanches'),

@@ -3,7 +3,8 @@ import { loadAvalanche, type FetchLike } from '../data/load';
 import type { AvalancheFile, Day } from '../data/types';
 import { validateAvalancheFile } from '../data/validate';
 import { rawAvalanche, sampleAvalanche, sampleResort } from '../testing/sampleFixtures';
-import { createAvalancheSection, LOAD_FAILED, RECENT_TITLE, STANDING_LINE } from './avalancheSection';
+import { createAvalancheSection, LOAD_FAILED, RECENT_CAVEAT, RECENT_TITLE, STANDING_LINE } from './avalancheSection';
+import { STANDING_DISCLAIMER } from '../config/disclaimer';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z'); // before the sample "current" bulletin runs out (2026-12-01 18:00 +01:00)
 const day = (): Day => sampleResort('val-disere').days[3] as Day;
@@ -58,7 +59,7 @@ describe('current', () => {
     const rows = [...el.querySelectorAll('.av-danger dt')].map((n) => n.textContent);
     expect(rows).toContain('Above 2200 m');
     expect(rows).toContain('Below 2200 m');
-    const levels = file.bulletin?.danger.by_elevation.map((r) => r.level);
+    const levels = [...(file.bulletin?.danger.by_elevation.map((r) => r.level) ?? []), file.bulletin?.danger.max];
     expect([...el.querySelectorAll('.av-danger dd[data-level]')].map((n) => Number(n.getAttribute('data-level')))).toEqual(levels);
     expect(t).toContain('Aspects flagged in the bulletin: N, NE, E.');
     const svg = el.querySelector('svg.av-aspects');
@@ -87,7 +88,8 @@ describe('current', () => {
     const el = await mountId('val-disere', Date.parse('2026-12-02T00:00:00Z'));
     expect(el.querySelector('.av-danger')?.closest('details')).not.toBeNull();
     expect(outsideDetails(el)).not.toMatch(/considerable|moderate/);
-    expect(text(el)).toContain('Its ratings no longer apply');
+    expect(text(el)).toContain('This is not today\'s bulletin');
+    expect(text(el)).toContain('No current official bulletin is loaded here.');
   });
 });
 
@@ -98,12 +100,14 @@ describe('expired', () => {
     const first = el.querySelector('a[href], button, summary, input, select, textarea') as HTMLElement;
     expect(first.tagName).toBe('A');
     expect(first.getAttribute('href')).toBe(file.official_url);
-    expect(first.textContent).toBe(file.official_label);
+    expect(first.textContent).toBe('Open today\u2019s official bulletin (Météo-France)');
     expect(text(el)).toContain(file.message);
+    expect(el.querySelector('h3')?.textContent).toBe('No current official bulletin is loaded here.');
     const det = el.querySelector('details') as HTMLDetailsElement;
     expect(det.open).toBe(false);
     expect(el.querySelectorAll('details')).toHaveLength(1);
-    expect(det.querySelector('summary')?.textContent).toBe('Expired bulletin issued 28 Nov 16:00, valid until 29 Nov 18:00 — for reference only');
+    expect(det.querySelector('summary')?.textContent).toBe('For reference only: last bulletin we could load (issued 28 Nov 16:00, expired 29 Nov 18:00, UTC+01:00)');
+    expect(det.textContent).toContain('Expired. This is not today\u2019s bulletin. Do not use it to plan.');
     // link and message precede the details in document order
     expect(first.compareDocumentPosition(det) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -114,7 +118,7 @@ describe('expired', () => {
     // sample levels are 3 and 2 (evolution 4); no standalone 1-5 digit may appear outside
     expect(out).not.toMatch(/(?<![\w.:+-])[1-5](?![\w.:%-])/);
     expect(out).not.toMatch(/low|moderate|considerable|very high|level \d/i);
-    expect(el.querySelectorAll('[data-level]')).toHaveLength(2);
+    expect(el.querySelectorAll('[data-level]')).toHaveLength(3);
     for (const n of el.querySelectorAll('[data-level]')) expect(n.closest('details')).not.toBeNull();
     expect(file.bulletin?.danger.by_elevation.map((r) => r.level)).toEqual([3, 2]);
   });
@@ -159,24 +163,34 @@ describe('other statuses', () => {
   });
 });
 
-describe('recent loading', () => {
-  it('is a separate labelled block with our numbers and the wind-loaded aspects of the top band', async () => {
+describe('recent snow and wind', () => {
+  it('is a separate labelled block with new snow and the maximum wind, the design caveat, and no wind-loaded line', async () => {
     const d = structuredClone(day());
-    for (const c of d.cells) c.flags = c.flags.filter((f) => f !== 'wind_loaded');
-    for (const c of d.cells.filter((x) => x.band === 'top' && (x.aspect === 'NE' || x.aspect === 'W'))) c.flags.push('wind_loaded');
-    const mid = d.cells.find((c) => c.band === 'mid');
-    mid?.flags.push('wind_loaded'); // not top: must not be listed
-    const sec = createAvalancheSection({ avalanche: Promise.resolve(sampleAvalanche('hakuba')), now: () => NOW });
+    for (const c of d.cells.filter((x) => x.band === 'top' && x.aspect === 'NE')) c.flags.push('wind_loaded');
+    const sec = createAvalancheSection({ avalanche: Promise.resolve(sampleAvalanche('hakuba')), now: () => NOW, modelRun: '2026-11-30T16:00:00Z' });
     sec.setDay(d);
     await sec.ready;
     const block = sec.el.querySelector('.av-recent') as HTMLElement;
-    expect(block.querySelector('h3')?.textContent).toBe(RECENT_TITLE);
-    expect(text(block)).toContain("weather-model numbers");
-    expect(text(block)).toContain('not a danger rating');
-    expect(text(block.querySelector('.av-windloaded') as HTMLElement)).toBe('Top band, aspects where the model flags wind-loaded snow: NE, W.');
+    expect(block.querySelector('h3')?.textContent).toBe('Recent snow and wind (our weather-model numbers)');
+    expect(RECENT_TITLE).toBe('Recent snow and wind (our weather-model numbers)');
+    expect(text(block)).toContain('weather-model numbers');
+    expect(text(block)).toContain('model run 30 Nov 2026, 16:00 UTC');
+    expect(text(block)).toContain(RECENT_CAVEAT);
+    expect(RECENT_CAVEAT).toBe('Might be wrong by tens of cm in complex terrain. How much new snow matters depends on weak layers and wind, which no model here knows. Read the official bulletin.');
     expect(block.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(text(block)).toMatch(/km\/h from [A-Z]+/);
+    expect([...block.querySelectorAll('thead th')].map((n) => n.textContent)).toEqual(['Band', 'New snow 24 h', 'New snow 72 h']);
+    expect(text(block.querySelector('.av-wind') as HTMLElement)).toMatch(/Maximum wind in the day: about \d+ km\/h from the [A-Z]+/);
+    // neither the positive nor the negative form of a wind-loaded statement
+    expect(text(block)).not.toMatch(/wind-loaded|loaded|flags no aspect|aspects where/i);
+    expect(block.querySelector('.av-windloaded')).toBeNull();
     expect(block.querySelector('.av-danger')).toBeNull();
+  });
+  it('uses none of the avalanche-forecast words for our own numbers', async () => {
+    const sec = createAvalancheSection({ avalanche: Promise.resolve(sampleAvalanche('hakuba')), now: () => NOW });
+    sec.setDay(day());
+    await sec.ready;
+    const block = sec.el.querySelector('.av-recent') as HTMLElement;
+    expect(text(block)).not.toMatch(/\b(loading|danger(ous)?|rating|risks?|safe|safety|stable|slabs?)\b/i);
   });
   it('follows the selected day', async () => {
     const sec = createAvalancheSection({ avalanche: Promise.resolve(sampleAvalanche('hakuba')), now: () => NOW });
@@ -245,5 +259,79 @@ describe('loading and validation', () => {
     const b = rawAvalanche('hakuba') as Record<string, unknown>;
     b.official_url = 'javascript:alert(1)';
     expect(() => validateAvalancheFile(b)).toThrow(/http/);
+  });
+});
+
+describe('standing disclaimer, load failure and unreadable bulletins', () => {
+  it('shows the design 06 section 1 disclaimer word for word in every state', async () => {
+    expect(STANDING_LINE).toBe(STANDING_DISCLAIMER);
+    for (const id of ['val-disere', 'chamonix', 'hakuba', 'kiroro']) expect(text(await mountId(id))).toContain(STANDING_DISCLAIMER);
+    expect(STANDING_DISCLAIMER).toContain('Carry rescue equipment, and do not travel in avalanche terrain without training. A high powder score is never a reason to go.');
+  });
+  it('always shows the published maximum, also when there is only one elevation row', async () => {
+    const raw = rawAvalanche('val-disere') as { bulletin: { danger: { max: number; by_elevation: unknown[] } } };
+    raw.bulletin.danger.max = 3;
+    raw.bulletin.danger.by_elevation = [raw.bulletin.danger.by_elevation[1]];
+    const el = await mount(Promise.resolve(validateAvalancheFile(raw)));
+    const max = el.querySelector('.av-danger dd.av-max');
+    expect(max?.textContent).toBe('3 considerable');
+    expect(max?.previousElementSibling?.textContent).toBe('Highest level');
+  });
+  it('a current bulletin with no published maximum is unreadable: failure state, official link, no rating', async () => {
+    const raw = rawAvalanche('val-disere') as { bulletin: { danger: { max: number | null } } };
+    raw.bulletin.danger.max = null;
+    expect(() => validateAvalancheFile(raw)).toThrow(/maximum/);
+    const el = await mount(loadAvalanche('val-disere', false, async () => new Response(JSON.stringify(raw), { status: 200, headers: { 'content-type': 'application/json' } })), NOW);
+    expect(text(el)).toContain(LOAD_FAILED);
+    expect(el.querySelector('.av-danger')).toBeNull();
+  });
+  it('a level above the published maximum is unreadable too', async () => {
+    const raw = rawAvalanche('val-disere') as { bulletin: { danger: { max: number } } };
+    raw.bulletin.danger.max = 1;
+    expect(() => validateAvalancheFile(raw)).toThrow();
+  });
+  it('failure: says it does not mean there is none, links the official page for French resorts, offers a retry', async () => {
+    let calls = 0;
+    const retry = async () => {
+      calls += 1;
+      return sampleAvalanche('hakuba');
+    };
+    const sec = createAvalancheSection({ avalanche: Promise.reject(new Error('x')), now: () => NOW, region: 'french-alps', retry });
+    await sec.ready;
+    const t = text(sec.el);
+    expect(t).toContain('That does not mean there is none.');
+    expect(sec.el.querySelector('[role=alert]')).not.toBeNull();
+    expect(sec.el.querySelector('a.av-link-main')?.getAttribute('href')).toBe('https://meteofrance.com/meteo-montagne');
+    (sec.el.querySelector('button.av-retry') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toBe(1);
+    expect(sec.el.querySelector('.av-load-failed')).toBeNull();
+    expect(sec.el.querySelector('.av-message')).not.toBeNull();
+  });
+  it('failure without a known official page says so instead of inventing a link', async () => {
+    const el = await mount(Promise.reject(new Error('x')));
+    expect(el.querySelector('a')).toBeNull();
+    expect(text(el)).toContain('Check local sources before you go.');
+  });
+  it('re-checks when the bulletin runs out while the tab stays open', async () => {
+    let now = NOW;
+    const sec = createAvalancheSection({ avalanche: Promise.resolve(sampleAvalanche('val-disere')), now: () => now });
+    await sec.ready;
+    expect(text(sec.el)).toContain('considerable');
+    now = Date.parse('2026-12-02T00:00:00Z');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(outsideDetails(sec.el)).not.toMatch(/considerable/);
+    expect(text(sec.el)).toContain('No current official bulletin is loaded here.');
+    sec.destroy();
+  });
+  it('heading levels step down one at a time', async () => {
+    for (const id of ['val-disere', 'chamonix']) {
+      const el = await mountId(id);
+      const levels = [...el.querySelectorAll('h2, h3, h4, h5')].map((n) => Number(n.tagName[1]));
+      levels.reduce((prev, l) => {
+        expect(l - prev).toBeLessThanOrEqual(1);
+        return l;
+      }, 2);
+    }
   });
 });

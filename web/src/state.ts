@@ -4,6 +4,8 @@ import type { AvalancheFile, IndexFile, ResortFile, SlopeIndex, TerrainFile, Ter
 /** Everything the views read. Resort and terrain files are fetched on demand and cached. */
 export interface Store {
   readonly sample: boolean;
+  /** Resorts dropped from index.json because they were malformed. */
+  readonly skipped: number;
   readonly index: IndexFile;
   getResort(id: string): Promise<ResortFile>;
   getTerrain(id: string): Promise<TerrainFile | null>;
@@ -30,6 +32,7 @@ export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoa
   let slopeIndex: Promise<SlopeIndex | null> | undefined;
   return {
     sample,
+    skipped: index.skipped ?? 0,
     index,
     getResort(id) {
       let p = resorts.get(id);
@@ -63,8 +66,8 @@ export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoa
   };
 }
 
-export async function loadStore(fetchFn?: FetchLike): Promise<Store> {
-  const { index, sample } = await loadIndex(fetchFn);
+export async function loadStore(fetchFn?: FetchLike, allowSample?: boolean): Promise<Store> {
+  const { index, sample } = await loadIndex(fetchFn, allowSample);
   return createStore(index, sample, {}, fetchFn);
 }
 

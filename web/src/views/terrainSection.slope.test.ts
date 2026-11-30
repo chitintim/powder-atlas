@@ -101,7 +101,7 @@ describe('slope overlay toggle', () => {
     const legend = [...t.section.el.querySelectorAll('.slope-legend li')].map((li) => li.textContent);
     expect(legend).toEqual(['30 to 35 degrees (30–35°)', '35 to 40 degrees (35–40°)', '40 to 45 degrees (40–45°)', 'Over 45 degrees (over 45°)']);
     expect(t.section.el.querySelector('.slope-caveat')?.textContent).toBe(
-      'Slope angle is computed from a digital elevation model with about 14 m resolution. Short steep rolls, cliffs and gullies smaller than that are smoothed out, so real slopes can be steeper than shown. This layer is terrain information only. It is not an avalanche forecast.',
+      'Slope angle is computed from a digital elevation model with about 14 m resolution. Short steep rolls, cliffs and gullies smaller than that are smoothed out, so real slopes can be steeper than shown. This layer is terrain information only. It is not an avalanche forecast. Terrain outside the steep areas shown can still avalanche.',
     );
     expect(t.section.el.querySelector('[data-slope-panel]')?.textContent).toContain('Elevation: © Mapterhorn');
   });

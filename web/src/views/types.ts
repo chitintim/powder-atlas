@@ -5,6 +5,8 @@ export interface ViewContext {
   session: Session;
   /** Update the address bar without re-rendering (used for day and region changes). */
   replaceHash(hash: string): void;
+  /** Clock for data-age notices; tests replace it. */
+  now?: () => number;
 }
 
 export interface View {

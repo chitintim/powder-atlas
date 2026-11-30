@@ -1,5 +1,6 @@
 import type { IndexResort, OutlookDay } from '../data/types';
-import { CLASS_LABELS, confidenceText, regionLabel } from '../lib/classes';
+import { SCORE_CAPTION, confidenceText, readScore, regionLabel } from '../lib/classes';
+import { dataInstant } from '../lib/dataAge';
 import { capitalise, formatOffset, OFFSETS, offsetPhrase, offsetWord, outlookAt, parseOffset } from '../lib/days';
 import { dayParts, fmtNum } from '../lib/format';
 import { SCORE_STEPS, scoreStep, stepRange } from '../lib/scoreScale';
@@ -8,6 +9,8 @@ import { presentRegions } from '../lib/regions';
 import { h, setChildren } from '../ui/dom';
 import { createDayStrip } from '../ui/dayStrip';
 import { scoreChip } from '../ui/scoreChip';
+import { NOTICE_TEXT } from './avalancheSection';
+import { renderDataAge } from './dataAge';
 import type { View, ViewContext } from './types';
 import type { HomeMap } from '../map/homeMap';
 
@@ -49,6 +52,8 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   const listHeading = h('h2', { id: 'list-heading' });
   const list = h('ol', { class: 'rank-list', 'aria-labelledby': 'list-heading' });
   const mapEl = h('div', { class: 'map', id: 'map' });
+  const status = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
+  let firstPaint = true;
   const mapNote = h('p', { class: 'note', role: 'status', hidden: true });
   let map: HomeMap | null = null;
   let destroyed = false;
@@ -82,6 +87,9 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     const offset = session.day;
     const ranked = rankResorts(store.index.resorts, offset, session.region);
     setChildren(listHeading, `Resorts ranked for ${offsetPhrase(offset)}`);
+    // Announce a change the visitor made (day or region), not the first paint.
+    setChildren(status, firstPaint ? null : `${listHeading.textContent ?? ''}${session.region ? `, ${regionLabel(session.region)}` : ''}.`);
+    firstPaint = false;
     if (ranked.length === 0) {
       setChildren(list, h('li', { class: 'empty' }, 'No resorts in this region.'));
       return;
@@ -100,6 +108,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
           );
         }
         const step = scoreStep(outlook.best_score);
+        const reading = readScore(outlook.class, step.label, outlook.new_snow_24h_cm);
         const snow = outlook.new_snow_24h_cm === null ? 'new snow unknown' : `${fmtNum(outlook.new_snow_24h_cm)} cm new snow in 24 h`;
         return h(
           'li',
@@ -107,13 +116,13 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
           h(
             'a',
             { href, class: 'rank-link' },
-            scoreChip(outlook.best_score, 'score-chip score-chip-lg'),
+            scoreChip(reading.kind === 'unknown' ? null : outlook.best_score, 'score-chip score-chip-lg'),
             h(
               'span',
               { class: 'rank-main' },
               name,
               h('span', { class: 'rank-date' }, `${dayParts(outlook.date).long} (local date)`),
-              h('span', { class: 'rank-class' }, `${CLASS_LABELS[outlook.class]}, ${step.label}`),
+              h('span', { class: 'rank-class' }, reading.text),
               h('span', { class: 'rank-meta' }, `${snow}. Best: ${outlook.best_cell.band} ${outlook.best_cell.aspect}.`),
               h('span', { class: 'rank-headline' }, outlook.headline),
               outlook.confidence || stale
@@ -161,15 +170,19 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     }),
   );
 
+  const age = renderDataAge(dataInstant(store.index), (ctx.now ?? Date.now)());
   const el = h(
     'div',
-    { class: 'home' },
+    { class: `home${age.level === 'outdated' ? ' is-outdated' : ''}` },
+    ...(age.notice ? [age.notice] : []),
     h(
       'div',
       { class: 'page-head' },
       heading,
       h('p', { class: 'lede' }, 'The best powder score at each resort for the day you pick, from soft snow depth, density, wind, surface, layering and what is underneath. Pick a resort for the reasons.'),
       h('p', { class: 'small' }, 'Days count from each resort\u2019s own local today, so the date shown on each row can differ between Japan and France.'),
+      age.line,
+      store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
     ),
     h('div', { class: 'controls' }, strip.el, h('label', { class: 'field', for: 'region-select' }, h('span', { class: 'field-label' }, 'Region'), regionSel)),
     h(
@@ -183,8 +196,16 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
         mapEl,
         mapNote,
         legend,
+        h('p', { class: 'score-caption' }, SCORE_CAPTION),
       ),
-      h('section', { class: 'list-pane', 'aria-labelledby': 'list-heading' }, listHeading, list),
+      h(
+        'section',
+        { class: 'list-pane', 'aria-labelledby': 'list-heading' },
+        listHeading,
+        h('p', { class: 'home-notice av-notice' }, NOTICE_TEXT, ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
+        status,
+        list,
+      ),
     ),
   );
 

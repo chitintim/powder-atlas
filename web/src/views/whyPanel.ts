@@ -1,5 +1,5 @@
 import { COMPONENT_KEYS, type Cell } from '../data/types';
-import { BAND_LABELS, CLASS_HELP, CLASS_LABELS, COMPONENT_INFO, FLAG_LABELS } from '../lib/classes';
+import { BAND_LABELS, CLASS_HELP, COMPONENT_INFO, FLAG_LABELS, readScore } from '../lib/classes';
 import { depthText, fmtNum } from '../lib/format';
 import { scoreStep } from '../lib/scoreScale';
 import { h, setChildren } from '../ui/dom';
@@ -9,9 +9,20 @@ const ASPECT_WORD: Record<string, string> = {
   N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west',
 };
 
-/** Renders the why panel for one cell into `container`. The container is an aria-live region. */
+/** The one short line a screen reader gets when a cell is chosen: "Top, north. 78, very good. Cold powder." */
+export function announceText(cell: Cell): string {
+  const step = scoreStep(cell.score);
+  const r = readScore(cell.class, step.label, cell.powder_depth_cm);
+  const where = `${BAND_LABELS[cell.band]}, ${ASPECT_WORD[cell.aspect] ?? cell.aspect}`;
+  if (r.kind === 'unknown') return `${where}. ${r.text}.`;
+  if (r.kind === 'dry') return `${where}. ${r.className}.`;
+  return `${where}. ${cell.score}, ${step.label}. ${r.className}.`;
+}
+
+/** Renders the why panel for one cell into `container`. It is not a live region: the rose announces the short line instead. */
 export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number | null): void {
   const step = scoreStep(cell.score);
+  const reading = readScore(cell.class, step.label, cell.powder_depth_cm);
   const where = `${BAND_LABELS[cell.band]}${elevationM ? ` (${elevationM} m)` : ''}, ${ASPECT_WORD[cell.aspect] ?? cell.aspect}-facing`;
   setChildren(
     container,
@@ -19,14 +30,16 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
     h(
       'p',
       { class: 'why-score' },
-      scoreChip(cell.score, 'score-chip score-chip-xl'),
-      h('span', { class: 'why-class' }, h('strong', null, CLASS_LABELS[cell.class]), h('span', null, ` · ${step.label}. ${CLASS_HELP[cell.class]}`)),
+      scoreChip(reading.kind === 'unknown' ? null : cell.score, 'score-chip score-chip-xl'),
+      reading.kind === 'normal'
+        ? h('span', { class: 'why-class' }, h('strong', null, reading.className), h('span', null, ` · ${step.label}. ${CLASS_HELP[cell.class]}`))
+        : h('span', { class: 'why-class' }, h('strong', null, reading.kind === 'dry' ? 'No fresh snow' : reading.text), reading.kind === 'dry' ? h('span', null, ` · ${reading.text}`) : null),
     ),
     h(
       'dl',
       { class: 'stats' },
       h('div', null, h('dt', null, 'Skiable powder depth'), h('dd', null, depthText(cell.powder_depth_cm, cell.powder_depth_low_cm, cell.powder_depth_high_cm))),
-      h('div', null, h('dt', null, 'Surface density'), h('dd', null, cell.surface_density_kg_m3 === null ? '–' : `${fmtNum(cell.surface_density_kg_m3)} kg/m³`)),
+      h('div', null, h('dt', null, 'Surface density'), h('dd', null, cell.surface_density_kg_m3 === null ? '–' : `about ${fmtNum(cell.surface_density_kg_m3)} kg/m³`)),
     ),
     h('h4', { class: 'sub' }, 'Why'),
     h('ul', { class: 'why-list' }, cell.why.map((t) => h('li', null, t))),

@@ -64,6 +64,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   let runs = opts.runs;
   let beforeId: string | undefined;
   let slope: SlopeOverlaySpec | null = null;
+  let selectedId: string | null = null;
+  let destroyed = false;
+  let errorTimer: ReturnType<typeof setTimeout> | null = null;
 
   const say = (s: MapStatus) => opts.onStatus(s);
 
@@ -81,6 +84,11 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       layer({ id: 'slope-overlay', type: 'raster', source: 'slope', paint: { 'raster-opacity': SLOPE_LAYER_OPACITY, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }),
       map.getLayer('lifts-casing') ? 'lifts-casing' : beforeId,
     );
+  }
+
+  /** Point the selection layers at `selectedId`. Safe to call only once the layers exist. */
+  function applySelected(): void {
+    for (const l of SELECTED_LAYERS) if (map.getLayer(l)) map.setFilter(l, expr(['==', ['get', 'id'], selectedId ?? '']));
   }
 
   function setup(): void {
@@ -144,6 +152,8 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     );
 
     syncSlope();
+    // A run picked before the style finished loading.
+    applySelected();
 
     map.on('click', (e) => {
       const pad = 9;
@@ -195,8 +205,10 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     }
     if (!loaded) {
       // A missing glyph or sprite also lands here, so wait before calling it fatal.
-      setTimeout(() => {
-        if (!loaded) say({ kind: 'error', message: 'The map style could not be loaded. Check your connection.' });
+      if (errorTimer) clearTimeout(errorTimer);
+      errorTimer = setTimeout(() => {
+        errorTimer = null;
+        if (!loaded && !destroyed) say({ kind: 'error', message: 'The map style could not be loaded. Check your connection.' });
       }, 8000);
     }
   });
@@ -211,8 +223,8 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       (map.getSource('runs') as GeoJSONSource | undefined)?.setData(next as never);
     },
     setSelected(id) {
-      if (!loaded) return;
-      for (const l of SELECTED_LAYERS) map.setFilter(l, expr(['==', ['get', 'id'], id ?? '']));
+      selectedId = id;
+      if (loaded) applySelected();
     },
     focusRun(bounds, bearing) {
       if (!loaded) return;
@@ -235,6 +247,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       else map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: cam.pitch, bearing: 0, ...(opts.reducedMotion ? { duration: 0 } : { duration: 900 }) });
     },
     destroy() {
+      destroyed = true;
+      if (errorTimer) clearTimeout(errorTimer);
+      errorTimer = null;
       map.remove();
     },
   };

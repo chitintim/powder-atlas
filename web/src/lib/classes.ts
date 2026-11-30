@@ -76,3 +76,29 @@ export const BAND_LABELS = { base: 'Base', mid: 'Mid', top: 'Top' } as const;
 export function regionLabel(id: string): string {
   return REGION_LABELS[id] ?? id;
 }
+
+/** Design 04 section 2: shown wherever a score leads. */
+export const SCORE_CAPTION = 'Powder quality for skiing. Not a safety rating. Not lift status.';
+/** What the model leaves out, kept next to the rose. */
+export const LIMITS_LINE =
+  'The model does not know track-out, lift status or base depth. Snowfall comes from one forecast grid cell and is the same at every height. Terrain shading shows sun direction, not shadows cast by other mountains.';
+export const DRY_TEXT = 'No fresh snow in the last days. We do not know the state of the old snow.';
+export const NO_DATA_CLASS_TEXT = 'No fresh snow data';
+
+export interface ScoreReading {
+  kind: 'normal' | 'dry' | 'unknown';
+  /** One phrase for the class and scale step; never a positive scale word for a dry or unknown cell. */
+  text: string;
+  /** Short form for the class name alone. */
+  className: string;
+}
+
+/**
+ * How a class and score read together (design 04 section 2). `freshCm` is the new snow behind the cell:
+ * a firm cell with none is a dry spell, and an unknown cell has no score to speak of, so neither carries the scale word.
+ */
+export function readScore(cls: SnowClass, stepLabel: string, freshCm: number | null | undefined): ScoreReading {
+  if (cls === 'unknown') return { kind: 'unknown', text: NO_DATA_CLASS_TEXT, className: NO_DATA_CLASS_TEXT };
+  if (cls === 'firm' && (freshCm ?? 0) <= 0) return { kind: 'dry', text: DRY_TEXT, className: 'No fresh snow' };
+  return { kind: 'normal', text: `${CLASS_LABELS[cls]}, ${stepLabel}`, className: CLASS_LABELS[cls] };
+}

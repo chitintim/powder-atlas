@@ -101,6 +101,7 @@ jobs:
         working-directory: web
 
       - run: npm run build
+      - run: npm run check-dist
         working-directory: web
 
       # Plain artifact: download it from the run page to inspect the site.

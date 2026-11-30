@@ -1,5 +1,5 @@
 import { ASPECTS, BAND_KEYS, type Aspect, type BandKey, type Cell } from '../data/types';
-import { BAND_LABELS, CLASS_LABELS } from '../lib/classes';
+import { BAND_LABELS, readScore } from '../lib/classes';
 import { ROSE_CENTRE, ROSE_HOLE, ROSE_RING_WIDTH, ROSE_SIZE, cellCentre, cellPath, polar, roseNeighbour, type RoseCoord } from '../lib/rose';
 import { scoreStep } from '../lib/scoreScale';
 import { h, s } from '../ui/dom';
@@ -19,7 +19,10 @@ export interface Rose {
 
 export function cellName(c: Cell, elevation?: number): string {
   const band = `${BAND_LABELS[c.band]}${elevation ? ` ${elevation} m` : ''}`;
-  return `${band}, ${c.aspect} facing: score ${c.score}, ${CLASS_LABELS[c.class].toLowerCase()}`;
+  const r = readScore(c.class, scoreStep(c.score).label, c.powder_depth_cm);
+  if (r.kind === 'unknown') return `${band}, ${c.aspect} facing: ${r.text.toLowerCase()}`;
+  if (r.kind === 'dry') return `${band}, ${c.aspect} facing: score ${c.score}, no fresh snow`;
+  return `${band}, ${c.aspect} facing: score ${c.score}, ${r.className.toLowerCase()}`;
 }
 
 const key = (c: RoseCoord) => `${c.band}/${c.aspect}`;
@@ -44,18 +47,18 @@ export function createRose(opts: RoseOptions): Rose {
       const c = cellCentre(band, aspect);
       const text = s('text', { x: c.x, y: c.y, class: 'rose-num', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'aria-hidden': 'true' });
       const g = s('g', { class: 'rose-cell', role: 'button', tabindex: '-1', 'data-band': band, 'data-aspect': aspect, 'aria-pressed': 'false' }, path, text);
-      g.addEventListener('click', () => choose({ band, aspect }, false));
+      g.addEventListener('click', () => choose({ band, aspect }));
       g.addEventListener('keydown', (ev) => {
         const e = ev as KeyboardEvent;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          choose({ band, aspect }, false);
+          choose({ band, aspect });
           return;
         }
         const next = roseNeighbour(e.key, { band, aspect });
         if (!next) return;
         e.preventDefault();
-        choose(next, true);
+        choose(next);
       });
       groups.set(key({ band, aspect }), g);
       paths.set(key({ band, aspect }), path);
@@ -63,6 +66,9 @@ export function createRose(opts: RoseOptions): Rose {
       svg.append(g);
     }
   }
+
+  // Selection outline: one overlay path on top, so no cell node ever moves (moving a node drops keyboard focus).
+  const overlay = s('path', { class: 'rose-selection', d: cellPath(selected.band, selected.aspect), 'aria-hidden': 'true' });
 
   // Aspect letters around the outside, and a key in the hole.
   const outer = ROSE_HOLE + BAND_KEYS.length * ROSE_RING_WIDTH;
@@ -73,6 +79,10 @@ export function createRose(opts: RoseOptions): Rose {
   ['outer: top', 'middle: mid', 'inner: base'].forEach((t, i) => {
     svg.append(s('text', { x: ROSE_CENTRE, y: ROSE_CENTRE + (i - 1) * 15, class: 'rose-key', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'aria-hidden': 'true' }, t));
   });
+
+  svg.append(overlay);
+  svg.addEventListener('focusin', () => overlay.classList.add('is-focus'));
+  svg.addEventListener('focusout', () => overlay.classList.remove('is-focus'));
 
   function paint(): void {
     for (const c of cells) {
@@ -93,15 +103,14 @@ export function createRose(opts: RoseOptions): Rose {
       g.setAttribute('aria-pressed', String(on));
       g.setAttribute('tabindex', on ? '0' : '-1');
     }
-    // Keep the selected group painted last so its outline is not covered by neighbours.
-    const g = groups.get(key(selected));
-    if (g && g.parentNode === svg) svg.append(g);
+    overlay.setAttribute('d', cellPath(selected.band, selected.aspect));
   }
 
-  function choose(coord: RoseCoord, focus: boolean): void {
+  function choose(coord: RoseCoord): void {
     selected = coord;
     paint();
-    if (focus) groups.get(key(coord))?.focus();
+    // Enter, Space and click keep focus on the activated cell; arrows move it to the next one.
+    groups.get(key(coord))?.focus();
     opts.onSelect(coord);
   }
 

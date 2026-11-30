@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { rawSample, rawTerrain } from '../testing/sampleFixtures';
 import { COMPONENT_KEYS } from './types';
 import { DataValidationError, validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from './validate';
@@ -17,6 +17,19 @@ function expectError(fn: () => unknown, fragment: string): void {
     return;
   }
   throw new Error('expected a DataValidationError');
+}
+
+/** validateIndex drops a bad resort instead of throwing: check that it did, and that the warning names the path. */
+function expectDropped(raw: Json, fragment: string, kept: number): void {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  try {
+    const idx = validateIndex(raw);
+    expect(idx.resorts).toHaveLength(kept);
+    expect(idx.skipped).toBe(1);
+    expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toContain(fragment);
+  } finally {
+    warn.mockRestore();
+  }
 }
 
 describe('sample data is accepted', () => {
@@ -114,7 +127,7 @@ describe('terrain files', () => {
     runs: {
       type: 'FeatureCollection',
       features: [
-        { type: 'Feature', geometry: { type: 'LineString', coordinates: [[140.9, 43.0]] }, properties: { id: 'way/1', name: 'A', difficulty: 'advanced', piste_type: 'downhill', grooming: null, length_m: 100, elev_min_m: 1, elev_max_m: 2, slope_mean_deg: 20, slope_max_deg: 30, aspect: 'NE', band: 'mid' } },
+        { type: 'Feature', geometry: { type: 'LineString', coordinates: [[140.9, 43.0], [140.91, 43.01]] }, properties: { id: 'way/1', name: 'A', difficulty: 'advanced', piste_type: 'downhill', grooming: null, length_m: 100, elev_min_m: 1, elev_max_m: 2, slope_mean_deg: 20, slope_max_deg: 30, aspect: 'NE', band: 'mid' } },
       ],
     },
     lifts: { type: 'FeatureCollection', features: [] },
@@ -136,7 +149,7 @@ describe('contract catch-up', () => {
     const idx = validateIndex(raw);
     expect(idx.resorts[0]?.outlook[3]?.kind).toBe('today');
     delete raw.resorts[0].outlook[2].kind;
-    expectError(() => validateIndex(raw), 'outlook[2].kind');
+    expectDropped(raw, 'outlook[2].kind', 3);
   });
   it('accepts resorts whose local dates differ (time zones) and a resort with fewer forecast days', () => {
     const raw = rawSample('index.json') as Json;
@@ -148,19 +161,19 @@ describe('contract catch-up', () => {
   it('checks each resort: one today, past before it, forecast after it, one day apart', () => {
     const noToday = rawSample('index.json') as Json;
     noToday.resorts[1].outlook[4].kind = 'today';
-    expectError(() => validateIndex(noToday), 'resorts[1].outlook: expected exactly one day with kind "today", got 2');
+    expectDropped(noToday, 'resorts[1].outlook: expected exactly one day with kind "today", got 2', 3);
     const none = rawSample('index.json') as Json;
     none.resorts[0].outlook.splice(3, 1);
-    expectError(() => validateIndex(none), 'exactly one day with kind "today"');
+    expectDropped(none, 'exactly one day with kind "today"', 3);
     const gap = rawSample('index.json') as Json;
     gap.resorts[2].outlook[5].date = '2026-12-09';
-    expectError(() => validateIndex(gap), 'resorts[2].outlook[5].date: expected 2026-12-02');
+    expectDropped(gap, 'resorts[2].outlook[5].date: expected 2026-12-02', 3);
     const order = rawSample('index.json') as Json;
     order.resorts[0].outlook[0].kind = 'forecast';
-    expectError(() => validateIndex(order), 'outlook[0].kind');
+    expectDropped(order, 'outlook[0].kind', 3);
     const raw2 = rawSample('index.json') as Json;
     raw2.resorts[0].outlook[0].kind = 'yesterday';
-    expectError(() => validateIndex(raw2), 'outlook[0].kind');
+    expectDropped(raw2, 'outlook[0].kind', 3);
   });
   it('sample components have at most 3 decimals and score is exactly round(100 x product)', () => {
     for (const id of IDS) {
@@ -235,6 +248,122 @@ describe('optional contract fields', () => {
     expectError(() => validateResortFile(bad), 'status');
     const bad2 = rawSample('index.json') as Json;
     bad2.resorts[0].outlook[0].confidence = 'certain';
-    expectError(() => validateIndex(bad2), 'outlook[0].confidence');
+    expectDropped(bad2, 'outlook[0].confidence', 3);
+  });
+});
+
+describe('malformed values (review finding 14)', () => {
+  const idx = () => rawSample('index.json') as Json;
+  it('rejects an invalid IANA time zone in the index and the resort file', () => {
+    const raw = idx();
+    raw.resorts[0].timezone = 'Mars/Base';
+    expectDropped(raw, 'resorts[0].timezone', 3);
+    const f = resort();
+    f.resort.timezone = 'Mars/Base';
+    expectError(() => validateResortFile(f), 'resort.timezone');
+  });
+  it('rejects out-of-range coordinates', () => {
+    const raw = idx();
+    raw.resorts[1].lat = 999;
+    expectDropped(raw, 'resorts[1].lat', 3);
+    const f = resort();
+    f.resort.lon = -400;
+    expectError(() => validateResortFile(f), 'resort.lon');
+  });
+  it('drops duplicate resort ids and bad id text, and reports how many were skipped', () => {
+    const dup = idx();
+    dup.resorts[1].id = dup.resorts[0].id;
+    expectDropped(dup, 'duplicate resort id', 3);
+    const odd = idx();
+    odd.resorts[2].id = '../x';
+    expectDropped(odd, 'resorts[2].id', 3);
+  });
+  it('keeps the site up when only one resort is bad, but fails when none is usable', () => {
+    const raw = idx();
+    raw.resorts[0] = { nonsense: true };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(validateIndex(raw).resorts.map((r) => r.id)).toEqual(['hakuba', 'val-disere', 'chamonix']);
+    const all = idx();
+    all.resorts = [{}, {}];
+    expectError(() => validateIndex(all), 'none of the 2 resorts');
+    const empty = idx();
+    empty.resorts = [];
+    expectError(() => validateIndex(empty), 'resorts');
+    warn.mockRestore();
+  });
+  it('rejects non-numeric elevations and base above top', () => {
+    const raw = idx();
+    raw.resorts[0].elevation = { base_m: 2000, mid_m: 1500, top_m: 1000 };
+    expectDropped(raw, 'base_m <= mid_m <= top_m', 3);
+  });
+  it('rejects negative or absurd depths, densities and slopes', () => {
+    const a = resort();
+    a.days[0].cells[0].powder_depth_cm = -5;
+    expectError(() => validateResortFile(a), 'powder_depth_cm');
+    const b = resort();
+    b.days[0].cells[0].surface_density_kg_m3 = 1e9;
+    expectError(() => validateResortFile(b), 'surface_density_kg_m3');
+    const c = resort();
+    c.days[0].bands_summary[0].wind_max_kmh = -3;
+    expectError(() => validateResortFile(c), 'wind_max_kmh');
+  });
+  it('rejects duplicate band summaries, empty headlines, unordered hourly times and reversed hours', () => {
+    const a = resort();
+    a.days[0].bands_summary[1] = structuredClone(a.days[0].bands_summary[0]);
+    expectError(() => validateResortFile(a), 'bands_summary');
+    const b = resort();
+    b.days[0].headline = '  ';
+    expectError(() => validateResortFile(b), 'headline');
+    const c = resort();
+    [c.hourly.time[1], c.hourly.time[2]] = [c.hourly.time[2], c.hourly.time[1]];
+    expectError(() => validateResortFile(c), 'hourly.time[');
+    const d = resort();
+    d.sources[0].hours = [78, 0];
+    expectError(() => validateResortFile(d), 'sources[0].hours');
+  });
+  it('rejects non-finite values written as strings or NaN-like', () => {
+    const a = resort();
+    a.days[0].bands_summary[0].temp_max_c = 'warm';
+    expectError(() => validateResortFile(a), 'temp_max_c');
+  });
+});
+
+describe('terrain geometry (review finding 14)', () => {
+  const feature = (id: string, coordinates: unknown, type = 'LineString') => ({
+    type: 'Feature',
+    geometry: { type, coordinates },
+    properties: { id, name: 'A', difficulty: null, piste_type: 'downhill', grooming: null, length_m: 100, elev_min_m: 1, elev_max_m: 2, slope_mean_deg: 20, slope_max_deg: 30, aspect: 'NE', band: 'mid' },
+  });
+  const file = (runs: unknown[], lifts: unknown[] = []) => ({
+    schema_version: 1,
+    id: 'x',
+    attribution: [],
+    runs: { type: 'FeatureCollection', features: runs },
+    lifts: { type: 'FeatureCollection', features: lifts },
+  });
+  const ok = [[140.9, 43], [140.91, 43.01]];
+  it('accepts a proper line', () => {
+    expect(validateTerrain(file([feature('a', ok)])).runs.features).toHaveLength(1);
+  });
+  it.each([
+    ['strings', [['a', 'b'], ['c', 'd']]],
+    ['empty', []],
+    ['one point', [[140.9, 43]]],
+    ['out of range', [[140.9, 43], [400, 99]]],
+    ['not a list of pairs', [1, 2]],
+  ])('rejects run coordinates that are %s', (_n, coords) => {
+    expectError(() => validateTerrain(file([feature('a', coords)])), 'geometry.coordinates');
+  });
+  it('rejects a geometry that is not a LineString', () => {
+    expectError(() => validateTerrain(file([feature('a', ok, 'Polygon')])), 'geometry.type');
+  });
+  it('rejects duplicate run ids', () => {
+    expectError(() => validateTerrain(file([feature('a', ok), feature('a', ok)])), 'duplicate run id');
+  });
+  it('rejects a slope above 90 degrees and bad lift geometry', () => {
+    const bad = feature('a', ok);
+    bad.properties.slope_max_deg = 500;
+    expectError(() => validateTerrain(file([bad])), 'slope_max_deg');
+    expectError(() => validateTerrain(file([], [feature('l', [[1, 2]])])), 'lifts.features[0].geometry');
   });
 });

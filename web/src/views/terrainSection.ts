@@ -12,10 +12,11 @@
  */
 import { ASPECTS, type BandKey, type Cell, type RunFeature, type SlopeEntry, type SlopeIndex, type TerrainFile, type TerrainIndex, type TerrainIndexEntry } from '../data/types';
 import { BAND_LABELS, CLASS_LABELS } from '../lib/classes';
+import { STANDING_DISCLAIMER } from '../config/disclaimer';
 import { fmtNum } from '../lib/format';
 import { prefersReducedMotion } from '../lib/motion';
 import { rankRuns, type RankedRun } from '../lib/rankRuns';
-import { SLOPE_LEGEND_TITLE, SLOPE_TOGGLE_LABEL, SLOPE_UNAVAILABLE, slopeCaveat, slopeLegend, slopeSpec, slopeSwatchCss } from '../lib/slopeOverlay';
+import { SLOPE_LEGEND_TITLE, SLOPE_NOTE, SLOPE_TOGGLE_LABEL, SLOPE_UNAVAILABLE, slopeCaveat, slopeLegend, slopeSpec, slopeSwatchCss } from '../lib/slopeOverlay';
 import { SCORE_STEPS, stepRange } from '../lib/scoreScale';
 import {
   clockText,
@@ -30,6 +31,9 @@ import {
   type SunPosition,
 } from '../lib/solar';
 import {
+  BACKCOUNTRY_NOTE,
+  BACKCOUNTRY_TAG,
+  BACKCOUNTRY_TOGGLE_LABEL,
   cellFor,
   difficultiesPresent,
   difficultyLabel,
@@ -57,6 +61,7 @@ export const NO_WEBGL_MESSAGE =
   'The 3D map needs WebGL 2, which this browser or device does not offer. Everything else on this page, including the ranked run list, works without it.';
 export const MAP_FAILED_MESSAGE = 'The 3D map could not be started. The ranked run list below still works.';
 export const SUN_CAVEAT = 'This looks at slope direction only: no cast shadows from surrounding terrain yet, so a slope marked sunny can still be shaded by a ridge.';
+export const RANK_CAPTION = 'Ranked by modelled snow quality only. It does not say whether a run is open, groomed, patrolled or safe. Map data can be wrong.';
 const LIST_LIMIT = 10;
 
 export interface TerrainResortInfo {
@@ -104,14 +109,14 @@ export interface TerrainSection {
 const cap = (t: string | null) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '–');
 
 /** The ranked list. The run name is a button: pressing it selects the run (and moves the 3D camera). */
-export function renderRunsTable(runs: readonly RankedRun[], selectedId: string | null = null): HTMLElement {
+export function renderRunsTable(runs: readonly RankedRun[], selectedId: string | null = null, caption = 'Runs ranked by the score of their band and aspect for this day'): HTMLElement {
   return h(
     'div',
     { class: 'table-wrap' },
     h(
       'table',
       { class: 'data-table runs-table' },
-      h('caption', null, 'Runs ranked by the score of their band and aspect for this day'),
+      h('caption', null, caption),
       h('thead', null, h('tr', null, ['Run', 'Difficulty', 'Faces', 'Band', 'Slope (mean / max)', 'Score'].map((t) => h('th', { scope: 'col' }, t)))),
       h(
         'tbody',
@@ -120,7 +125,12 @@ export function renderRunsTable(runs: readonly RankedRun[], selectedId: string |
           h(
             'tr',
             { class: r.id === selectedId ? 'is-selected' : null },
-            h('th', { scope: 'row' }, h('button', { type: 'button', class: 'run-pick', 'data-run-id': r.id, 'aria-pressed': r.id === selectedId ? 'true' : 'false' }, r.name)),
+            h(
+              'th',
+              { scope: 'row' },
+              h('button', { type: 'button', class: 'run-pick', 'data-run-id': r.id, 'aria-pressed': r.id === selectedId ? 'true' : 'false', lang: r.lang }, r.name),
+              r.backcountry ? h('span', { class: 'run-tag' }, BACKCOUNTRY_TAG) : null,
+            ),
             h('td', null, cap(r.difficulty)),
             h('td', null, r.aspect),
             h('td', null, BAND_LABELS[r.band]),
@@ -179,17 +189,19 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
 
   // ---- elements -------------------------------------------------------------------
   const mount3d = h('div', { id: 'terrain-3d-mount', class: 'terrain-3d-mount', 'data-terrain-mount': '' });
-  const body = h('div', { class: 'terrain-body', 'aria-live': 'polite' }, h('p', { class: 'note' }, 'Loading run data…'));
+  const body = h('div', { class: 'terrain-body' }, h('p', { class: 'note' }, 'Loading run data…'));
   const slopeHost = h('div', { class: 'slope-panel', 'data-slope-panel': '' });
   const mapNote = h('p', { class: 'note terrain-map-note', role: 'status', hidden: true });
-  const detailHost = h('div', { class: 'run-detail why-panel', 'aria-live': 'polite', 'aria-atomic': 'true' });
+  const detailHost = h('div', { class: 'run-detail why-panel' });
+  /** One short polite announcement when a run is picked; the detail panel itself is not live. */
+  const runStatus = h('p', { class: 'visually-hidden', role: 'status' });
   const filterHost = h('div', { class: 'terrain-filters-host' });
   const listHost = h('div', { class: 'terrain-list-host' });
   const legendHost = h('ul', { class: 'legend terrain-legend', 'aria-label': 'Map legend' });
   const sunId = nextId('sun-time');
   const sunInput = h('input', { type: 'range', id: sunId, class: 'sun-range', min: SUN_FIRST_MIN, max: SUN_LAST_MIN, step: SUN_STEP_MIN, value: sunMin });
   const sunOut = h('output', { class: 'sun-out', for: sunId });
-  const sunText = h('div', { class: 'sun-text', 'aria-live': 'polite' });
+  const sunText = h('div', { class: 'sun-text' });
 
   // ---- sun --------------------------------------------------------------------------
   function sunNow(): SunPosition {
@@ -233,6 +245,16 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     setChildren(detailHost, ...renderRunDetail(runDetailModel(run, cellFor(run.properties, cells), resort.elevations)));
   }
 
+  function announceRun(): void {
+    const run = selectedId ? runIndex.get(selectedId) : undefined;
+    if (!run) {
+      setChildren(runStatus, '');
+      return;
+    }
+    const cell = cellFor(run.properties, cells);
+    setChildren(runStatus, `Selected run: ${run.properties.name?.trim() || 'Unnamed run'}${cell ? `, score ${cell.score}` : ', no score'}.`);
+  }
+
   function paintList(): void {
     if (!file || file.runs.features.length === 0) {
       setChildren(listHost);
@@ -243,29 +265,36 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       setChildren(listHost, h('p', { class: 'note' }, file.runs.features.length > 0 && visibleRuns().length === 0 ? 'No runs match the filters.' : 'No runs have a band and aspect to rank.'));
       return;
     }
-    const shown = showAll ? all : all.slice(0, LIST_LIMIT);
+    const pistes = all.filter((r) => !r.backcountry);
+    const backcountry = all.filter((r) => r.backcountry);
+    const shown = showAll ? pistes : pistes.slice(0, LIST_LIMIT);
     const more =
-      all.length > LIST_LIMIT
+      pistes.length > LIST_LIMIT
         ? h('button', { type: 'button', class: 'btn btn-quiet show-all', 'aria-expanded': showAll ? 'true' : 'false', onClick: () => {
             showAll = !showAll;
             paintList();
-          } }, showAll ? `Show only the top ${LIST_LIMIT}` : `Show all ${all.length} ranked runs`)
+            listHost.querySelector<HTMLElement>('button.show-all')?.focus();
+          } }, showAll ? `Show only the top ${LIST_LIMIT}` : `Show all ${pistes.length} ranked runs`)
         : null;
     setChildren(
       listHost,
-      renderRunsTable(shown, selectedId),
+      h('p', { class: 'small rank-caption' }, RANK_CAPTION),
+      pistes.length > 0 ? renderRunsTable(shown, selectedId) : h('p', { class: 'note' }, 'No marked downhill pistes to rank.'),
       more,
-      h(
-        'p',
-        { class: 'small' },
-        'This ranks snow quality only. It does not say a run is safe, open or groomed, and it knows nothing about avalanche danger. Check the official bulletin and lift status first.',
-      ),
+      backcountry.length > 0
+        ? h('div', { class: 'backcountry-list' }, h('h4', { class: 'sub' }, 'Backcountry routes'), h('p', { class: 'small' }, BACKCOUNTRY_NOTE), renderRunsTable(backcountry, selectedId, 'Backcountry routes ranked by the score of their band and aspect for this day'))
+        : null,
     );
   }
 
   listHost.addEventListener('click', (ev) => {
     const btn = (ev.target as Element).closest<HTMLElement>('button.run-pick');
-    if (btn?.dataset.runId) select(btn.dataset.runId);
+    if (btn?.dataset.runId) {
+      const id = btn.dataset.runId;
+      select(id);
+      // The table was re-drawn: put keyboard focus back on the same run.
+      listHost.querySelector<HTMLElement>(`button.run-pick[data-run-id="${CSS.escape(id)}"]`)?.focus();
+    }
   });
 
   function select(id: string | null): void {
@@ -273,6 +302,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     handle?.setSelected(selectedId);
     paintList();
     paintDetail();
+    announceRun();
     const run = selectedId ? runIndex.get(selectedId) : undefined;
     if (run && handle) {
       const bounds = lineBounds(run.geometry);
@@ -320,12 +350,12 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
         h(
           'div',
           { class: 'filter-row' },
-          box('Hide groomed pistes', filters.hideGroomed, (on) => {
-            filters = { ...filters, hideGroomed: on };
+          box(BACKCOUNTRY_TOGGLE_LABEL, filters.showBackcountry, (on) => {
+            filters = { ...filters, showBackcountry: on };
             apply();
-          }, 'hide-groomed'),
+          }, 'show-backcountry'),
         ),
-        h('p', { class: 'small' }, 'Hiding groomed pistes leaves ungroomed and unmarked lines, which is where most off-piste-style terrain shows up when it is mapped.'),
+        h('p', { class: 'small' }, 'By default the list and the map show marked downhill pistes only. Backcountry routes are listed apart and are not patrolled or controlled.'),
       ),
     );
   }
@@ -372,6 +402,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     setChildren(
       slopeHost,
       h('label', { class: 'check' }, input, h('span', null, SLOPE_TOGGLE_LABEL)),
+      h('p', { class: 'small slope-note' }, SLOPE_NOTE),
       slopeOn
         ? h(
             'div',
@@ -446,10 +477,10 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     try {
       const mod = await deps.loadMap();
       if (ticket !== mapRequested || destroyed) return;
-      const mapEl = h('div', { class: 'terrain-map', role: 'region', 'aria-label': 'Map of runs and lifts in 3D. The ranked run list below is the keyboard route to every run.' });
+      const mapEl = h('div', { class: 'terrain-map', tabindex: '-1', role: 'region', 'aria-label': 'Map of runs and lifts in 3D. The ranked run list below is the keyboard route to every run.' });
       const hide = h('button', { type: 'button', class: 'btn btn-quiet', onClick: () => {
         teardownMap();
-        showButton();
+        showButton().focus();
       } }, HIDE_3D_LABEL);
       const reset = h('button', { type: 'button', class: 'btn btn-quiet', onClick: () => handle?.resetCamera() }, 'Reset view');
       setChildren(mount3d, h('div', { class: 'terrain-toolbar' }, reset, hide), mapEl, slopeHost, mapNote);
@@ -465,10 +496,12 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       if (selectedId) handle.setSelected(selectedId);
       paintSlope();
       loadSlope();
+      // The button that had focus is gone: move focus to the map region.
+      mapEl.focus({ preventScroll: true });
     } catch {
       if (ticket !== mapRequested || destroyed) return;
       handle = null;
-      showButton();
+      showButton().focus();
       showMapNote(MAP_FAILED_MESSAGE);
     }
   }
@@ -524,6 +557,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     h('p', { class: 'small' }, 'Each run takes the score of the band and aspect it sits in, for the day you picked. It is a guide to which side of the mountain is best, not a rating of the run itself.'),
     body,
     mount3d,
+    h('p', { class: 'small av-disclaimer-3d' }, STANDING_DISCLAIMER),
+    runStatus,
     legendHost,
     h('h3', { class: 'sub' }, 'Selected run'),
     detailHost,

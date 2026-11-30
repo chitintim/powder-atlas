@@ -1,11 +1,12 @@
 /**
  * Fetches pipeline files relative to the page. If data/index.json is missing the
- * app falls back to the bundled sample data and says so (sample flag).
+ * development server falls back to the bundled sample data and says so (sample flag). A production
+ * build never does: it throws NoDataPublishedError.
  */
 import type { AvalancheFile, IndexFile, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './types';
 import { validateAvalancheFile, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
 
-export type FetchLike = (url: string) => Promise<Response>;
+export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface LoadedIndex {
   index: IndexFile;
@@ -20,6 +21,21 @@ export class DataLoadError extends Error {
   }
 }
 
+/** data/index.json is missing (or not JSON) in a production build: nothing has been published. Never replaced by sample data. */
+export class NoDataPublishedError extends DataLoadError {
+  constructor() {
+    super('No forecast data has been published yet.');
+    this.name = 'NoDataPublishedError';
+  }
+}
+
+/** The bundled sample data exists in development only. Tests pass true or false to force a mode. */
+export const SAMPLE_ALLOWED: boolean = import.meta.env.DEV;
+
+/** Fetch options for files that must never be replayed from a cache (index and avalanche bulletins). */
+const FRESH: RequestInit = { cache: 'no-cache' };
+const TIMEOUT_MS = 15000;
+
 function resolve(path: string): string {
   const base = typeof document !== 'undefined' ? document.baseURI : 'http://localhost/';
   return new URL(path, base).toString();
@@ -30,12 +46,12 @@ function resolve(path: string): string {
  * is not JSON (a dev server answering a missing file with index.html).
  * Other HTTP errors and broken JSON from a JSON content type throw.
  */
-export async function fetchJsonOrNull(path: string, fetchFn: FetchLike = (u) => fetch(u)): Promise<unknown | null> {
+export async function fetchJsonOrNull(path: string, fetchFn: FetchLike = (u, i) => fetch(u, i), init: RequestInit = {}): Promise<unknown | null> {
   let res: Response;
   try {
-    res = await fetchFn(resolve(path));
+    res = await fetchFn(resolve(path), { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
-    throw new DataLoadError(`Could not reach ${path}. Check your connection.`);
+    throw new DataLoadError(`Could not reach ${path} (no answer, or the connection failed). Check your connection.`);
   }
   if (res.status === 404) return null;
   if (!res.ok) throw new DataLoadError(`Could not load ${path} (HTTP ${res.status}).`);
@@ -49,11 +65,12 @@ export async function fetchJsonOrNull(path: string, fetchFn: FetchLike = (u) => 
   }
 }
 
-export async function loadIndex(fetchFn?: FetchLike): Promise<LoadedIndex> {
-  const real = await fetchJsonOrNull('data/index.json', fetchFn);
+export async function loadIndex(fetchFn?: FetchLike, allowSample: boolean = SAMPLE_ALLOWED): Promise<LoadedIndex> {
+  const real = await fetchJsonOrNull('data/index.json', fetchFn, FRESH);
   if (real !== null) return { index: validateIndex(real), sample: false };
-  const sample = await fetchJsonOrNull('sample-data/index.json', fetchFn);
-  if (sample === null) throw new DataLoadError('No forecast data found, and the bundled sample data is missing.');
+  if (!allowSample) throw new NoDataPublishedError();
+  const sample = await fetchJsonOrNull('sample-data/index.json', fetchFn, FRESH);
+  if (sample === null) throw new NoDataPublishedError();
   return { index: validateIndex(sample), sample: true };
 }
 
@@ -93,7 +110,7 @@ export async function loadSlopeIndex(fetchFn?: FetchLike): Promise<SlopeIndex | 
 export async function loadAvalanche(id: string, sample: boolean, fetchFn?: FetchLike): Promise<AvalancheFile> {
   if (!/^[a-z0-9-]+$/.test(id)) throw new DataLoadError(`"${id}" is not a valid resort id.`);
   const path = sample ? `sample-data/avalanche/${id}.json` : `data/avalanche/${id}.json`;
-  const raw = await fetchJsonOrNull(path, fetchFn);
+  const raw = await fetchJsonOrNull(path, fetchFn, FRESH);
   if (raw === null) throw new DataLoadError(`No avalanche file for "${id}".`);
   const file = validateAvalancheFile(raw);
   if (file.resort_id !== id) throw new DataLoadError(`The avalanche file for "${id}" says it is "${file.resort_id}".`);

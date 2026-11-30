@@ -38,16 +38,50 @@ export function groomingLabel(grooming: string | null): string {
   return grooming;
 }
 
+/** Piste types that are never ranked or drawn as downhill snow (cross-country, sledding, walking, uphill skinning). */
+export const EXCLUDED_TYPES: ReadonlySet<string> = new Set(['nordic', 'sled', 'hike', 'snow_park', 'skitour_skin']);
+/** Piste types that mean a touring or off-piste route, not a marked downhill piste. */
+const BACKCOUNTRY_TYPES: ReadonlySet<string> = new Set(['skitour', 'freeride', 'backcountry', 'off-piste', 'offpiste']);
+
+export const BACKCOUNTRY_TAG = 'Backcountry route: not patrolled or controlled';
+export const BACKCOUNTRY_TOGGLE_LABEL = 'Also show ungroomed and backcountry routes';
+export const BACKCOUNTRY_NOTE = 'Backcountry routes are not patrolled or controlled. The map data may be wrong.';
+
+export type RunKind = 'piste' | 'backcountry' | 'excluded';
+
+/**
+ * What kind of line a run is. 'piste': a marked downhill piste (the default list and map).
+ * 'backcountry': OSM says backcountry grooming, a touring or freeride type, or freeride difficulty.
+ * 'excluded': never shown (cross-country, sled, hiking, park, uphill).
+ */
+export function runKind(p: Pick<RunProperties, 'piste_type' | 'grooming' | 'difficulty'>): RunKind {
+  const type = p.piste_type?.trim().toLowerCase() ?? '';
+  if (EXCLUDED_TYPES.has(type)) return 'excluded';
+  if (BACKCOUNTRY_TYPES.has(type) || p.grooming?.trim().toLowerCase() === 'backcountry' || p.difficulty?.trim().toLowerCase() === 'freeride') return 'backcountry';
+  return 'piste';
+}
+
 export interface RunFilters {
   /** Difficulty keys the user switched off. */
   hiddenDifficulties: ReadonlySet<string>;
-  hideGroomed: boolean;
+  /** Also show backcountry routes (off by default). */
+  showBackcountry: boolean;
 }
 
-export const NO_FILTERS: RunFilters = { hiddenDifficulties: new Set(), hideGroomed: false };
+export const NO_FILTERS: RunFilters = { hiddenDifficulties: new Set(), showBackcountry: false };
 
+/** The runs the list and the map both use: marked pistes, plus backcountry routes only when asked for. */
 export function filterRuns(runs: readonly RunFeature[], f: RunFilters): RunFeature[] {
-  return runs.filter((r) => !f.hiddenDifficulties.has(difficultyKey(r.properties)) && !(f.hideGroomed && isGroomed(r.properties.grooming)));
+  return runs.filter((r) => {
+    const kind = runKind(r.properties);
+    if (kind === 'excluded' || (kind === 'backcountry' && !f.showBackcountry)) return false;
+    return !f.hiddenDifficulties.has(difficultyKey(r.properties));
+  });
+}
+
+/** Japanese names get lang="ja" so screen readers pronounce them; other names carry no attribute. */
+export function nameLang(name: string | null | undefined): 'ja' | null {
+  return name && /[\u3040-\u30ff\u4e00-\u9fff]/.test(name) ? 'ja' : null;
 }
 
 // ---- the join to the day's cells ----------------------------------------------------
@@ -179,6 +213,9 @@ export interface RunDetailModel {
   score: { value: number; stepLabel: string; className: string; why: string[] } | null;
   noScoreReason: string | null;
   caveats: string[];
+  /** Set for backcountry routes. */
+  tag: string | null;
+  lang: 'ja' | null;
 }
 
 const fmt = (n: number | null, unit: string): string => (n === null ? '–' : `${Math.round(n)}${unit}`);
@@ -210,5 +247,7 @@ export function runDetailModel(run: RunFeature, cell: Cell | null, bandElevation
     score,
     noScoreReason: score ? null : p.aspect ? 'No score: the day has no cell for this band and aspect.' : 'No score: the run is flat or its facing direction is unknown.',
     caveats: [ASPECT_CAVEAT, ...(score ? [SCORE_SCOPE] : [])],
+    tag: runKind(p) === 'backcountry' ? BACKCOUNTRY_TAG : null,
+    lang: nameLang(p.name),
   };
 }
