@@ -15,8 +15,10 @@ const BANDS = ['base', 'mid', 'top'];
 const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const BEARING = Object.fromEntries(ASPECTS.map((a, i) => [a, i * 45]));
 const SUN_FACTOR = { N: 0, NE: 0.05, E: 0.35, SE: 0.8, S: 1, SW: 0.8, W: 0.35, NW: 0.05 };
-const GENERATED_AT = '2026-11-30T00:00:00Z';
-const FIRST_DATE = '2026-11-27'; // d = 0; today is d = 3
+const GENERATED_AT = '2026-11-30T16:00:00Z';
+// d = 0 is the first day; today is d = 3. Japan is ahead of France, so its local dates are one day later.
+const FIRST_DATE = '2026-11-27'; // France
+const FIRST_DATE_JP = '2026-11-28'; // Japan: local today is 2026-12-01 when France is still on 2026-11-30
 const NDAYS = 10;
 const TODAY = 3;
 
@@ -34,6 +36,9 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
 const r3 = (x) => Math.round(x * 1000) / 1000;
+// Contract rounding: depths to 1 cm below 20 cm and 5 cm from 20 cm up; densities to 5 kg/m3.
+const rdDepth = (x) => (x < 20 ? Math.round(x) : Math.round(x / 5) * 5);
+const rdRho = (x) => Math.round(x / 5) * 5;
 const pad = (n) => String(n).padStart(2, '0');
 
 function addDays(iso, n) {
@@ -41,7 +46,7 @@ function addDays(iso, n) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
-const dateOf = (d) => addDays(FIRST_DATE, d);
+let dateOf = (d) => addDays(FIRST_DATE, d);
 
 // Day-by-day scenario, indexed by d (d = -2 .. 9). Storm arrives on d = 3 (today).
 const SCEN = {
@@ -265,15 +270,15 @@ function densityWord(rho) {
 
 function makeWhy(cls, soft, rho, comps, flags, aspect, bandKey) {
   const out = [];
-  const cm = Math.round(soft);
+  const cm = rdDepth(soft);
   const lead = {
-    cold_powder: `${cm} cm of loose, cold snow on top.`,
-    powder: `${cm} cm of soft snow on top.`,
-    heavy_powder: `${cm} cm of snow on top, but it is heavy.`,
-    settled_powder: `${cm} cm of snow that has settled since it fell.`,
+    cold_powder: `About ${cm} cm of loose, cold snow on top.`,
+    powder: `About ${cm} cm of soft snow on top.`,
+    heavy_powder: `About ${cm} cm of snow on top, but it is heavy.`,
+    settled_powder: `About ${cm} cm of snow that has settled since it fell.`,
     wind_affected: `Wind has moved the snow around on this slope.`,
-    wind_slab: `Wind has packed a stiff slab onto this slope.`,
-    dust_on_crust: `Only ${cm} cm of new snow lies over an older crust.`,
+    wind_slab: `Wind has packed the snow on this slope into a stiff, hard layer.`,
+    dust_on_crust: `Only about ${cm} cm of new snow lies over an older crust.`,
     sun_crust: `The sun has put a crust on the surface.`,
     melt_freeze_crust: `Melted snow has refrozen into a hard crust.`,
     rain_crust: `Rain has frozen into a crust under or in the snow.`,
@@ -282,13 +287,13 @@ function makeWhy(cls, soft, rho, comps, flags, aspect, bandKey) {
     unknown: `Not enough information to judge the surface here.`,
   }[cls];
   out.push(lead);
-  if (comps.density >= 0.9 && ['cold_powder', 'powder'].includes(cls)) out.push(`Very light snow (${Math.round(rho)} kg/m³), the kind that skis best.`);
-  else if (comps.density < 0.7) out.push(`The snow is dense (${Math.round(rho)} kg/m³), so it skis ${densityWord(rho) === 'heavy' ? 'heavy' : 'thicker'} than fresh powder.`);
-  if (flags.includes('wind_loaded')) out.push(`This slope faces away from the wind, so drifted snow collects here. It is deeper but denser in pockets.`);
+  if (comps.density >= 0.9 && ['cold_powder', 'powder'].includes(cls)) out.push(`Very light snow (about ${rdRho(rho)} kg/m³), the kind that skis best.`);
+  else if (comps.density < 0.7) out.push(`The snow is dense (about ${rdRho(rho)} kg/m³), so it skis ${densityWord(rho) === 'heavy' ? 'heavy' : 'thicker'} than fresh powder.`);
+  if (flags.includes('wind_loaded')) out.push(`This slope faces away from the wind, so wind-drifted snow has collected here. It is deeper but denser in pockets.`);
   if (flags.includes('wind_scoured')) out.push(`This slope faces into the wind, so snow is blown off and the cover is thinner.`);
   if (flags.includes('sun_affected') && !['sun_crust'].includes(cls)) out.push(`Sun on a ${aspect}-facing slope warms the top layer.`);
   if (flags.includes('rain_on_snow')) out.push(`Rain fell on the snow here, which leaves a hard layer when it refreezes.`);
-  if (flags.includes('upside_down')) out.push(`Heavier snow fell on lighter snow, which skis less well and can be less stable.`);
+  if (flags.includes('upside_down')) out.push(`Heavier snow fell on lighter snow, which skis less well.`);
   if (flags.includes('thin_cover_unknown')) out.push(`The cover at ${bandKey} elevation is thin and not well known.`);
   if (out.length < 2) out.push(comps.depth >= 0.9 ? 'Plenty of snow for good turns.' : 'More snow is needed for deep turns.');
   return out.slice(0, 5);
@@ -297,6 +302,7 @@ function makeWhy(cls, soft, rho, comps, flags, aspect, bandKey) {
 function buildResort(id) {
   const res = registry.resorts.find((r) => r.id === id);
   const prof = PROFILES[id];
+  dateOf = (d) => addDays(prof.tz === 9 ? FIRST_DATE_JP : FIRST_DATE, d);
   const hours = buildHourly(res, prof);
   const elev = { base: res.elevation.base_m, mid: res.elevation.mid_m, top: res.elevation.top_m };
 
@@ -344,8 +350,10 @@ function buildResort(id) {
         for (const f of flagList) classSeen.set(`flag:${f}`, (classSeen.get(`flag:${f}`) ?? 0) + 1);
         cells.push({
           band: b, aspect: a, score, class: cls,
-          powder_depth_cm: Math.round(soft),
-          surface_density_kg_m3: Math.round(next.rho),
+          powder_depth_cm: rdDepth(soft),
+          powder_depth_low_cm: rdDepth(soft * 0.75),
+          powder_depth_high_cm: rdDepth(soft * 1.35),
+          surface_density_kg_m3: rdRho(next.rho),
           components: comps, flags: flagList,
           why: makeWhy(cls, soft, next.rho, comps, flagList, a, b),
         });
@@ -406,7 +414,7 @@ function buildResort(id) {
         { provider: 'Open-Meteo', model: 'ecmwf_ifs025', role: 'profile+surface beyond 51 h', hours: [0, 168], licence: 'CC BY 4.0' },
       ];
   const file = {
-    schema_version: 1, id, resort: res, generated_at: GENERATED_AT, sources,
+    schema_version: 1, id, status: id === 'hakuba' ? 'stale' : 'ok', resort: res, generated_at: GENERATED_AT, sources,
     attribution: ['Weather data by Open-Meteo.com (CC BY 4.0)', 'SAMPLE DATA: invented for development, not a forecast'],
     bands: BANDS.map((b) => ({ key: b, elevation_m: elev[b] })),
     aspects: ASPECTS, days, hourly, avalanche: null,
@@ -425,14 +433,14 @@ for (const id of IDS) {
   writeFileSync(join(outDir, 'resorts', `${id}.json`), `${text}\n`);
   const res = file.resort;
   indexResorts.push({
-    id, name: res.name, name_local: res.name_local, country: res.country, region: res.region,
+    id, ...(file.status === 'stale' ? { status: 'stale' } : {}), name: res.name, name_local: res.name_local, country: res.country, region: res.region,
     timezone: res.timezone, lat: res.lat, lon: res.lon, elevation: res.elevation,
     outlook: file.days.map((day) => {
       const best = day.cells.reduce((m, c) => (c.score > m.score ? c : m), day.cells[0]);
       const mid = day.bands_summary.find((x) => x.band === 'mid');
       return {
         date: day.date, kind: day.kind, best_score: best.score, best_cell: { band: best.band, aspect: best.aspect },
-        class: best.class, new_snow_24h_cm: mid.new_snow_24h_cm, headline: day.headline,
+        class: best.class, confidence: day.confidence, new_snow_24h_cm: mid.new_snow_24h_cm, headline: day.headline,
       };
     }),
   });

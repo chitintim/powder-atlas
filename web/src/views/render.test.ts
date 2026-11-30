@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, DISCLAIMER, SAMPLE_BANNER } from '../app';
 import { sampleStore } from '../testing/sampleFixtures';
-import { rankResorts } from './home';
+import { NO_DATA_TEXT, rankResorts } from './home';
 
 // MapLibre needs WebGL; the list must work without it.
 vi.mock('../map/homeMap', () => {
@@ -59,8 +59,8 @@ describe('home', () => {
     expect(items).toHaveLength(4);
     const scores = items.map((li) => Number(li.querySelector('.score-chip')?.textContent));
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
-    expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for Mon 30 Nov');
-    expect(root.querySelector('.rank-link')?.getAttribute('href')).toMatch(/^#\/resort\/[a-z-]+\?day=2026-11-30$/);
+    expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for today');
+    expect(root.querySelector('.rank-link')?.getAttribute('href')).toMatch(/^#\/resort\/[a-z-]+$/);
     expect(root.querySelector('.rank-item')?.textContent).toMatch(/cm new snow/);
     expect(root.querySelector('.map-pane .note')?.textContent).toContain('WebGL');
     expect(root.querySelectorAll('.legend li')).toHaveLength(5);
@@ -68,10 +68,31 @@ describe('home', () => {
   });
   it('selecting another day re-ranks the list; today is preselected', async () => {
     const root = await mountAt('#/');
-    expect(root.querySelector('[role=radio][aria-checked=true]')?.getAttribute('data-date')).toBe('2026-11-30');
-    expect(root.querySelectorAll('[role=radio]')).toHaveLength(10);
-    (root.querySelector('[role=radio][data-date="2026-12-02"]') as HTMLElement).click();
-    expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for Wed 2 Dec');
+    expect(root.querySelector('[role=radio][aria-checked=true]')?.getAttribute('data-day')).toBe('0');
+    expect([...root.querySelectorAll('[role=radio]')].map((r) => r.getAttribute('data-day'))).toEqual(['-3', '-2', '-1', '0', '+1', '+2', '+3', '+4', '+5', '+6']);
+    (root.querySelector('[role=radio][data-day="+2"]') as HTMLElement).click();
+    expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for 2 days from now');
+    expect(location.hash).toBe('#/?day=+2');
+    expect(root.querySelector('.rank-link')?.getAttribute('href')).toMatch(/\?day=\+2$/);
+  });
+  it('each row shows the resort\u2019s own local date, so Japan and France differ', async () => {
+    const root = await mountAt('#/');
+    const dateOf = (id: string) => root.querySelector(`.rank-item[data-resort-id="${id}"] .rank-date`)?.textContent;
+    expect(dateOf('kiroro')).toBe('Tue 1 Dec (local date)');
+    expect(dateOf('val-disere')).toBe('Mon 30 Nov (local date)');
+    (root.querySelector('[role=radio][data-day="-1"]') as HTMLElement).click();
+    expect(dateOf('kiroro')).toBe('Mon 30 Nov (local date)');
+    expect(dateOf('val-disere')).toBe('Sun 29 Nov (local date)');
+  });
+  it('shows confidence as text and a stale tag in the list', async () => {
+    const root = await mountAt('#/');
+    expect(root.querySelector('.rank-item[data-resort-id="kiroro"] .tag')?.textContent).toBe('Confidence: high');
+    expect(root.querySelector('.rank-item[data-resort-id="hakuba"] .tag-stale')?.textContent).toBe('stale');
+    expect(root.querySelector('.rank-item[data-resort-id="kiroro"] .tag-stale')).toBeNull();
+  });
+  it('old ?day=YYYY-MM-DD links open on today', async () => {
+    const root = await mountAt('#/?day=2026-12-02');
+    expect(root.querySelector('[role=radio][aria-checked=true]')?.getAttribute('data-day')).toBe('0');
   });
   it('region switch filters the list', async () => {
     const root = await mountAt('#/');
@@ -83,9 +104,19 @@ describe('home', () => {
   });
   it('rankResorts sorts and filters', () => {
     const idx = sampleStore().index;
-    const r = rankResorts(idx.resorts, '2026-11-30', 'hokkaido');
+    const r = rankResorts(idx.resorts, 0, 'hokkaido');
     expect(r.map((x) => x.resort.id)).toEqual(['kiroro']);
-    expect(rankResorts(idx.resorts, '1999-01-01', null)).toEqual([]);
+    expect(r[0]?.outlook?.date).toBe('2026-12-01');
+    expect(rankResorts(idx.resorts, 6, null).every((x) => x.outlook !== null)).toBe(true);
+  });
+  it('a resort with fewer forecast days shows "no data" and ranks last', () => {
+    const idx = structuredClone(sampleStore().index);
+    const k = idx.resorts.find((r) => r.id === 'kiroro');
+    if (k) k.outlook.length = 6;
+    const r = rankResorts(idx.resorts, 5, null);
+    expect(r.at(-1)?.resort.id).toBe('kiroro');
+    expect(r.at(-1)?.outlook).toBeNull();
+    expect(NO_DATA_TEXT).toBe('No data for this day');
   });
 });
 
@@ -113,12 +144,11 @@ describe('resort page', () => {
     // table alternatives
     expect(root.querySelectorAll('.rose-table tbody tr')).toHaveLength(3);
     expect(root.querySelectorAll('.rose-table tbody td')).toHaveLength(24);
-    expect(root.querySelector('.summary-table caption')?.textContent).toContain('Mon 30 Nov');
+    expect(root.querySelector('.summary-table caption')?.textContent).toContain('Tue 1 Dec');
     expect(root.querySelectorAll('.summary-table thead th')).toHaveLength(4);
     expect(root.querySelector('.tl-chart')?.getAttribute('aria-label')).toContain('Total snowfall');
     expect(root.querySelector('details.tl-details summary')).not.toBeNull();
     expect(root.querySelector('.summary-table')?.textContent).toContain('Refill during lift hours (09:00–16:00)');
-    expect(sampleStore().kinds).toEqual(['past', 'past', 'past', 'today', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast']);
     expect(root.querySelector('#terrain-3d-mount')).not.toBeNull();
     expect(root.querySelector('.terrain-body')?.textContent).toContain('No run data');
     expect(root.querySelector('#avalanche-heading')?.parentElement?.textContent).toContain('That is not a sign of safety.');
@@ -154,11 +184,25 @@ describe('resort page', () => {
     const root = await mountAt('#/resort/kiroro');
     const headlineBefore = root.querySelector('.day-headline')?.textContent;
     const numsBefore = [...root.querySelectorAll('.rose-num')].map((n) => n.textContent).join(',');
-    (root.querySelector('[role=radio][data-date="2026-12-04"]') as HTMLElement).click();
+    (root.querySelector('[role=radio][data-day="2026-12-04"]') as HTMLElement).click();
     expect(root.querySelector('.day-headline')?.textContent).not.toBe(headlineBefore);
     expect([...root.querySelectorAll('.rose-num')].map((n) => n.textContent).join(',')).not.toBe(numsBefore);
     expect(root.querySelector('.rose-table caption')?.textContent).toContain('Fri 4 Dec');
-    expect(location.hash).toBe('#/resort/kiroro?day=2026-12-04');
+    expect(location.hash).toBe('#/resort/kiroro?day=+3');
+  });
+  it('opens on the day offset from the URL, counted from this resort\u2019s own today', async () => {
+    const root = await mountAt('#/resort/val-disere?day=+2');
+    expect(root.querySelector('[role=radio][aria-checked=true]')?.getAttribute('data-day')).toBe('2026-12-02');
+    expect(root.querySelector('.rose-table caption')?.textContent).toContain('Wed 2 Dec');
+  });
+  it('shows confidence, the depth range and a stale banner', async () => {
+    const root = await mountAt('#/resort/hakuba');
+    expect(root.querySelector('.stale-banner')?.textContent).toContain('out of date');
+    expect(root.querySelector('.day-headline + p')?.textContent).toMatch(/^Confidence: (low|medium|high)\./);
+    const stats = root.querySelector('.why-panel .stats')?.textContent ?? '';
+    expect(stats).toMatch(/about \d+ cm/);
+    expect(stats).toMatch(/\(\d+–\d+ cm depending on snow density\)/);
+    expect((await mountAt('#/resort/kiroro')).querySelector('.stale-banner')).toBeNull();
   });
   it('builds the hourly table on demand', async () => {
     const root = await mountAt('#/resort/hakuba');

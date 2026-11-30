@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sample-data": "node scripts/make-sample-data.mjs"
+    "sample-data": "node scripts/make-sample-data.mjs",
+    "validate-data": "vitest run src/data/realData.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

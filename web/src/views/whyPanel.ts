@@ -1,6 +1,6 @@
 import { COMPONENT_KEYS, type Cell } from '../data/types';
 import { BAND_LABELS, CLASS_HELP, CLASS_LABELS, COMPONENT_INFO, FLAG_LABELS } from '../lib/classes';
-import { fmtNum } from '../lib/format';
+import { depthText, fmtNum } from '../lib/format';
 import { scoreStep } from '../lib/scoreScale';
 import { h, setChildren } from '../ui/dom';
 import { scoreChip } from '../ui/scoreChip';
@@ -25,7 +25,7 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
     h(
       'dl',
       { class: 'stats' },
-      h('div', null, h('dt', null, 'Skiable powder depth'), h('dd', null, cell.powder_depth_cm === null ? '–' : `${fmtNum(cell.powder_depth_cm)} cm`)),
+      h('div', null, h('dt', null, 'Skiable powder depth'), h('dd', null, depthText(cell.powder_depth_cm, cell.powder_depth_low_cm, cell.powder_depth_high_cm))),
       h('div', null, h('dt', null, 'Surface density'), h('dd', null, cell.surface_density_kg_m3 === null ? '–' : `${fmtNum(cell.surface_density_kg_m3)} kg/m³`)),
     ),
     h('h4', { class: 'sub' }, 'Why'),

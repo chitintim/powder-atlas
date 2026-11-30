@@ -1,18 +1,21 @@
-/** Hash router: #/ , #/resort/{id} , #/about , with an optional ?day=...&region=... query. */
+/**
+ * Hash router: #/ , #/resort/{id} , #/about , with an optional ?day=+1&region=... query.
+ * `day` is an offset from each resort's own local today (-3 to +6); old ?day=YYYY-MM-DD links read as none (today).
+ */
+import { formatOffset, parseOffset } from './days';
+
 export type Route =
-  | { name: 'home'; region: string | null; day: string | null }
-  | { name: 'resort'; id: string; day: string | null }
+  | { name: 'home'; region: string | null; day: number | null }
+  | { name: 'resort'; id: string; day: number | null }
   | { name: 'about' }
   | { name: 'notfound'; path: string };
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function parseHash(hash: string): Route {
   const raw = hash.startsWith('#') ? hash.slice(1) : hash;
   const [pathPart = '', queryPart = ''] = raw.split('?', 2);
   const params = new URLSearchParams(queryPart);
   const dayParam = params.get('day');
-  const day = dayParam && DATE.test(dayParam) ? dayParam : null;
+  const day = parseOffset(dayParam);
   const path = pathPart.replace(/\/+$/, '') || '/';
   if (path === '/' || path === '') return { name: 'home', region: params.get('region') || null, day };
   if (path === '/about') return { name: 'about' };
@@ -23,16 +26,16 @@ export function parseHash(hash: string): Route {
 
 export function buildHash(route: Route): string {
   const q = (entries: [string, string | null][]) => {
-    const p = new URLSearchParams();
-    for (const [k, v] of entries) if (v) p.set(k, v);
-    const s = p.toString();
+    const s = entries.filter(([, v]) => v).map(([k, v]) => `${k}=${k === 'day' ? v : encodeURIComponent(v as string)}`).join('&');
     return s ? `?${s}` : '';
   };
+  // Offset 0 is the default, so it stays out of the address.
+  const day = (d: number | null): [string, string | null] => ['day', d === null || d === 0 ? null : formatOffset(d)];
   switch (route.name) {
     case 'home':
-      return `#/${q([['region', route.region], ['day', route.day]])}`;
+      return `#/${q([['region', route.region], day(route.day)])}`;
     case 'resort':
-      return `#/resort/${route.id}${q([['day', route.day]])}`;
+      return `#/resort/${route.id}${q([day(route.day)])}`;
     case 'about':
       return '#/about';
     case 'notfound':

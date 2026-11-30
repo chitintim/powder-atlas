@@ -5,13 +5,15 @@
 import { Marker } from 'maplibre-gl';
 import type { IndexFile, IndexResort } from '../data/types';
 import { CLASS_LABELS } from '../lib/classes';
+import { outlookAt } from '../lib/days';
 import { boundsOf } from '../lib/regions';
 import { scoreStep } from '../lib/scoreScale';
 import { createMap } from './createMap';
 
 export interface HomeMapOptions {
   index: IndexFile;
-  date: string;
+  /** Day offset from each resort's own local today. */
+  offset: number;
   onOpen: (resortId: string) => void;
   visible: (r: IndexResort) => boolean;
   /** The pointer or focus moved onto a marker (id) or off it (null). The list uses this to mark its item. */
@@ -19,23 +21,23 @@ export interface HomeMapOptions {
 }
 
 export interface HomeMap {
-  setDate(date: string): void;
+  setOffset(offset: number): void;
   setVisible(visible: (r: IndexResort) => boolean, fit: boolean): void;
   /** Mark one resort's marker (from the list: pointer hover or keyboard focus), or none. */
   highlight(resortId: string | null): void;
   destroy(): void;
 }
 
-export function markerLabel(r: IndexResort, date: string): string {
-  const o = r.outlook.find((x) => x.date === date);
-  if (!o) return r.name;
+export function markerLabel(r: IndexResort, offset: number): string {
+  const o = outlookAt(r.outlook, offset);
+  if (!o) return `${r.name}: no data for this day`;
   const snow = o.new_snow_24h_cm === null ? 'new snow unknown' : `${Math.round(o.new_snow_24h_cm)} cm new snow`;
   return `${r.name}: ${o.best_score}, ${CLASS_LABELS[o.class].toLowerCase()}, ${snow}`;
 }
 
 export function createHomeMap(container: HTMLElement, opts: HomeMapOptions): HomeMap {
   const atlas = createMap(container);
-  let date = opts.date;
+  let offset = opts.offset;
   let visible = opts.visible;
   const markers = new Map<string, { marker: Marker; el: HTMLButtonElement; resort: IndexResort }>();
 
@@ -55,13 +57,19 @@ export function createHomeMap(container: HTMLElement, opts: HomeMapOptions): Hom
 
   function paint(): void {
     for (const { el, resort } of markers.values()) {
-      const o = resort.outlook.find((x) => x.date === date);
-      const score = o?.best_score ?? 0;
-      const step = scoreStep(score);
-      el.textContent = String(score);
-      el.style.background = step.fill;
-      el.style.color = step.ink;
-      el.setAttribute('aria-label', markerLabel(resort, date));
+      const o = outlookAt(resort.outlook, offset);
+      el.classList.toggle('is-nodata', o === null);
+      if (o) {
+        const step = scoreStep(o.best_score);
+        el.textContent = String(o.best_score);
+        el.style.background = step.fill;
+        el.style.color = step.ink;
+      } else {
+        el.textContent = '–';
+        el.style.background = '';
+        el.style.color = '';
+      }
+      el.setAttribute('aria-label', markerLabel(resort, offset));
       el.hidden = !visible(resort);
       el.style.display = visible(resort) ? '' : 'none';
     }
@@ -78,8 +86,8 @@ export function createHomeMap(container: HTMLElement, opts: HomeMapOptions): Hom
   fit(true);
 
   return {
-    setDate(d) {
-      date = d;
+    setOffset(o) {
+      offset = o;
       paint();
     },
     setVisible(v, doFit) {

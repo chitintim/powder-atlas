@@ -1,5 +1,5 @@
 import { COMPONENT_KEYS } from '../data/types';
-import { COMPONENT_INFO } from '../lib/classes';
+import { COMPONENT_INFO, CONFIDENCE_HELP } from '../lib/classes';
 import { SCORE_STEPS, stepRange } from '../lib/scoreScale';
 import { h } from '../ui/dom';
 import { AVALANCHE_RULE } from './avalancheSection';
@@ -24,10 +24,16 @@ export function createAboutView(): View {
       h('ul', null, SCORE_STEPS.map((st) => h('li', null, `${stepRange(st)}: ${st.label}`))),
       h('p', null, 'Every score comes with a short plain-English reason, most limiting factor first. The formulas and the numbers that are rules of thumb are written in the project documentation.'),
     ),
+    h('section', { 'aria-labelledby': 'about-days' },
+      h('h2', { id: 'about-days' }, 'Days, dates and confidence'),
+      h('p', null, 'Resorts sit in different time zones, so "today" is a different date in Japan and France. The day strip on the home page counts from each resort\u2019s own local today (3 days ago to 6 days ahead), and every row shows that resort\u2019s own local date.'),
+      h('p', { id: 'about-confidence' }, CONFIDENCE_HELP),
+      h('p', null, 'Skiable powder depth is shown as "about" a number of centimetres. When the data has a range, it is given too, because the same snowfall makes deeper or shallower snow depending on how dense it is.'),
+    ),
     h('section', { 'aria-labelledby': 'about-not' },
       h('h2', { id: 'about-not' }, 'What the score is not'),
       h('ul', null,
-        h('li', null, 'It is not a safety rating. A high score says nothing about avalanche danger.'),
+        h('li', null, 'It is not an avalanche forecast, and it does not tell you whether to go. A high score says nothing about avalanche conditions.'),
         h('li', null, 'It is a model of weather data, not an observation. It can be wrong, especially several days ahead.'),
         NOT_MODELLED.map((n) => h('li', null, `It does not model this. ${n}`)),
       ),

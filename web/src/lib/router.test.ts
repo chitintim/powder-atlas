@@ -8,10 +8,20 @@ describe('router', () => {
     expect(parseHash('#/about')).toEqual({ name: 'about' });
     expect(parseHash('#/resort/val-disere')).toEqual({ name: 'resort', id: 'val-disere', day: null });
   });
-  it('parses query values and ignores bad dates', () => {
-    expect(parseHash('#/?region=hokkaido&day=2026-12-01')).toEqual({ name: 'home', region: 'hokkaido', day: '2026-12-01' });
-    expect(parseHash('#/resort/kiroro?day=2026-12-01')).toEqual({ name: 'resort', id: 'kiroro', day: '2026-12-01' });
+  it('parses day offsets; old date links and bad values fall back to today', () => {
+    expect(parseHash('#/?region=hokkaido&day=+1')).toEqual({ name: 'home', region: 'hokkaido', day: 1 });
+    expect(parseHash('#/?day=%2B2')).toEqual({ name: 'home', region: null, day: 2 });
+    expect(parseHash('#/resort/kiroro?day=-3')).toEqual({ name: 'resort', id: 'kiroro', day: -3 });
+    expect(parseHash('#/resort/kiroro?day=0')).toEqual({ name: 'resort', id: 'kiroro', day: 0 });
+    expect(parseHash('#/resort/kiroro?day=2026-12-01')).toEqual({ name: 'resort', id: 'kiroro', day: null });
+    expect(parseHash('#/?day=7')).toEqual({ name: 'home', region: null, day: null });
+    expect(parseHash('#/?day=-4')).toEqual({ name: 'home', region: null, day: null });
     expect(parseHash('#/resort/kiroro?day=tomorrow')).toEqual({ name: 'resort', id: 'kiroro', day: null });
+  });
+  it('writes the offset as ?day=+1 and leaves today out', () => {
+    expect(buildHash({ name: 'home', region: null, day: 1 })).toBe('#/?day=+1');
+    expect(buildHash({ name: 'home', region: 'hokkaido', day: -2 })).toBe('#/?region=hokkaido&day=-2');
+    expect(buildHash({ name: 'resort', id: 'kiroro', day: 0 })).toBe('#/resort/kiroro');
   });
   it('tolerates a trailing slash', () => {
     expect(parseHash('#/about/')).toEqual({ name: 'about' });
@@ -22,7 +32,7 @@ describe('router', () => {
     expect(parseHash('#/nope')).toEqual({ name: 'notfound', path: '/nope' });
   });
   it('round-trips', () => {
-    for (const h of ['#/', '#/about', '#/resort/kiroro', '#/resort/kiroro?day=2026-12-01', '#/?region=french-alps&day=2026-11-30']) {
+    for (const h of ['#/', '#/about', '#/resort/kiroro', '#/resort/kiroro?day=+1', '#/?region=french-alps&day=-3']) {
       expect(buildHash(parseHash(h))).toBe(h);
     }
   });

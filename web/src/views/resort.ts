@@ -1,9 +1,9 @@
 import { ASPECTS, BAND_KEYS, type BandKey, type Cell, type Day, type ResortFile } from '../data/types';
-import { BAND_LABELS, CLASS_LABELS, regionLabel } from '../lib/classes';
+import { BAND_LABELS, CLASS_LABELS, confidenceText, regionLabel } from '../lib/classes';
+import { offsetOf } from '../lib/days';
 import { dayParts } from '../lib/format';
 import { buildHash } from '../lib/router';
 import type { RoseCoord } from '../lib/rose';
-import { resolveDate } from '../state';
 import { clear, h, setChildren } from '../ui/dom';
 import { createDayStrip, type DayStrip } from '../ui/dayStrip';
 import { scoreChip } from '../ui/scoreChip';
@@ -54,13 +54,21 @@ export function renderRoseTable(day: Day, elevations: Record<BandKey, number>, s
   );
 }
 
-export function createResortView(ctx: ViewContext, id: string, dayParam: string | null): View {
+export const STALE_TEXT = 'This forecast is out of date. The latest update did not arrive, so the numbers below may no longer match the weather.';
+
+/** The day to open: the one at `offset` from this file's own today, or today when the file has no such day. */
+export function pickDate(days: readonly Day[], offset: number): string {
+  const t = Math.max(0, days.findIndex((d) => d.kind === 'today'));
+  return (days[t + offset] ?? days[t])?.date ?? '';
+}
+
+export function createResortView(ctx: ViewContext, id: string, dayParam: number | null): View {
   const { store, session } = ctx;
   const entry = store.index.resorts.find((r) => r.id === id);
   const root = h('div', { class: 'resort' });
   const view: View = { el: root, title: entry ? entry.name : 'Resort not found' };
 
-  const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Back' }, h('a', { href: buildHash({ name: 'home', region: session.region, day: session.date }) }, '← All resorts'));
+  const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Back' }, h('a', { href: buildHash({ name: 'home', region: session.region, day: session.day }) }, '← All resorts'));
 
   if (!entry) {
     root.append(
@@ -71,7 +79,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
     return view;
   }
 
-  session.date = resolveDate(store.dates, store.kinds, dayParam ?? session.date);
+  session.day = dayParam ?? session.day;
 
   const el = entry.elevation;
   const elevations: Record<BandKey, number> = { base: el.base_m, mid: el.mid_m, top: el.top_m };
@@ -101,12 +109,8 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
 
   function build(file: ResortFile): void {
     const dayByDate = new Map(file.days.map((d) => [d.date, d]));
-    let date = resolveDate(
-      file.days.map((d) => d.date),
-      file.days.map((d) => d.kind),
-      session.date,
-    );
-    session.date = date;
+    const todayIdx = Math.max(0, file.days.findIndex((d) => d.kind === 'today'));
+    let date = pickDate(file.days, session.day);
     let userPicked = false;
     let selected: RoseCoord = (() => {
       const b = bestCell(dayByDate.get(date) as Day);
@@ -156,7 +160,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
         selected = { band: b.band, aspect: b.aspect };
       }
       setChildren(headline, d.headline);
-      setChildren(confidence, `Confidence: ${d.confidence}. ${d.kind === 'past' ? 'This day is in the past (model analysis).' : d.kind === 'today' ? 'Snapshot at 09:00 local time, first lifts.' : 'Forecast; confidence falls with lead time.'}`);
+      setChildren(confidence, `${confidenceText(d.confidence)}. ${d.kind === 'past' ? 'This day is in the past (model analysis).' : d.kind === 'today' ? 'Snapshot at 09:00 local time, first lifts.' : 'Forecast; confidence falls with lead time.'}`);
       setChildren(heading3, `Powder on ${dayParts(d.date).long}`);
       rose.setCells(d.cells);
       rose.select(selected);
@@ -168,19 +172,23 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
     }
 
     const strip: DayStrip = createDayStrip({
-      items: file.days.map((d) => ({ date: d.date, kind: d.kind, badge: String(bestCell(d).score) })),
+      items: file.days.map((d) => {
+        const p = dayParts(d.date);
+        return { key: d.date, kind: d.kind, primary: p.weekday, secondary: `${p.day} ${p.month}`, name: p.long, badge: String(bestCell(d).score) };
+      }),
       selected: date,
-      label: 'Day',
+      label: 'Day (dates are local to this resort)',
       onSelect(next) {
         date = next;
-        session.date = next;
-        ctx.replaceHash(buildHash({ name: 'resort', id, day: next }));
+        session.day = offsetOf(file.days.findIndex((d) => d.date === next), todayIdx);
+        ctx.replaceHash(buildHash({ name: 'resort', id, day: session.day }));
         paintDay();
       },
     });
 
     clear(body);
     body.append(
+      ...(file.status === 'stale' ? [h('p', { class: 'stale-banner', role: 'status' }, h('strong', null, 'Stale data. '), STALE_TEXT)] : []),
       h('div', { class: 'controls' }, strip.el),
       headline,
       confidence,

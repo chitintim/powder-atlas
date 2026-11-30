@@ -57,3 +57,16 @@ export function fmtInstant(iso: string): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
 }
+
+/**
+ * Skiable powder depth for people: "about 30 cm", plus the range when the file has one that differs:
+ * "about 30 cm (25–45 cm depending on snow density)".
+ */
+export function depthText(depth: number | null, low?: number | null, high?: number | null): string {
+  if (depth === null || !Number.isFinite(depth)) return '–';
+  const main = depth <= 0 ? '0 cm' : `about ${fmtNum(depth)} cm`;
+  if (typeof low === 'number' && typeof high === 'number' && Number.isFinite(low) && Number.isFinite(high) && fmtNum(low) !== fmtNum(high)) {
+    return `${main} (${fmtNum(Math.min(low, high))}–${fmtNum(Math.max(low, high))} cm depending on snow density)`;
+  }
+  return main;
+}

@@ -3,7 +3,9 @@ import { nextDayIndex } from '../lib/dayStripKeys';
 import { createDayStrip } from './dayStrip';
 
 const items = ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01'].map((date, i) => ({
-  date,
+  key: date,
+  primary: date.slice(8),
+  name: date,
   kind: (i < 3 ? 'past' : i === 3 ? 'today' : 'forecast') as 'past' | 'today' | 'forecast',
 }));
 

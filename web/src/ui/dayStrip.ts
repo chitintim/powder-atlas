@@ -1,11 +1,19 @@
 import type { DayKind } from '../data/types';
-import { dayParts } from '../lib/format';
 import { nextDayIndex } from '../lib/dayStripKeys';
 import { h, nextId } from './dom';
 
 export interface DayItem {
-  date: string;
+  /** Identifies the day to the caller: a date, or a day offset such as "+1". */
+  key: string;
   kind: DayKind;
+  /** Main text on the button, e.g. "Mon" or "Tomorrow". */
+  primary: string;
+  /** Second line, e.g. "30 Nov". */
+  secondary?: string;
+  /** Spoken name, e.g. "Mon 30 Nov". The kind and badge are added to it. */
+  name: string;
+  /** Show the Past / Today / Forecast line (default true). */
+  showKind?: boolean;
   /** Optional short text under the date, e.g. the day's best score. */
   badge?: string | null;
 }
@@ -14,12 +22,12 @@ export interface DayStripOptions {
   items: readonly DayItem[];
   selected: string;
   label: string;
-  onSelect: (date: string) => void;
+  onSelect: (key: string) => void;
 }
 
 export interface DayStrip {
   el: HTMLElement;
-  select(date: string): void;
+  select(key: string): void;
 }
 
 const KIND_TEXT: Record<DayKind, string> = { past: 'Past', today: 'Today', forecast: 'Forecast' };
@@ -34,8 +42,7 @@ export function createDayStrip(opts: DayStripOptions): DayStrip {
   const heading = h('span', { id: labelId, class: 'visually-hidden' }, opts.label);
 
   opts.items.forEach((item, i) => {
-    const p = dayParts(item.date);
-    const name = [p.long, KIND_TEXT[item.kind].toLowerCase(), item.badge ? `best ${item.badge}` : null].filter(Boolean).join(', ');
+    const name = [item.name, KIND_TEXT[item.kind].toLowerCase(), item.badge ? `best ${item.badge}` : null].filter(Boolean).join(', ');
     const btn = h(
       'button',
       {
@@ -44,13 +51,13 @@ export function createDayStrip(opts: DayStripOptions): DayStrip {
         role: 'radio',
         'aria-checked': 'false',
         'aria-label': name,
-        'data-date': item.date,
+        'data-day': item.key,
         'data-kind': item.kind,
         tabindex: '-1',
       },
-      h('span', { class: 'day-kind', 'aria-hidden': 'true' }, KIND_TEXT[item.kind]),
-      h('span', { class: 'day-wd', 'aria-hidden': 'true' }, p.weekday),
-      h('span', { class: 'day-date', 'aria-hidden': 'true' }, `${p.day} ${p.month}`),
+      item.showKind === false ? null : h('span', { class: 'day-kind', 'aria-hidden': 'true' }, KIND_TEXT[item.kind]),
+      h('span', { class: 'day-wd', 'aria-hidden': 'true' }, item.primary),
+      item.secondary ? h('span', { class: 'day-date', 'aria-hidden': 'true' }, item.secondary) : null,
       item.badge ? h('span', { class: 'day-badge', 'aria-hidden': 'true' }, item.badge) : null,
     );
     btn.addEventListener('click', () => choose(i, false));
@@ -66,7 +73,7 @@ export function createDayStrip(opts: DayStripOptions): DayStrip {
 
   function paint(): void {
     buttons.forEach((b) => {
-      const on = b.dataset.date === selected;
+      const on = b.dataset.day === selected;
       b.setAttribute('aria-checked', String(on));
       b.tabIndex = on ? 0 : -1;
     });
@@ -78,19 +85,19 @@ export function createDayStrip(opts: DayStripOptions): DayStrip {
     const item = opts.items[index];
     const btn = buttons[index];
     if (!item || !btn) return;
-    selected = item.date;
+    selected = item.key;
     paint();
     if (focus) btn.focus();
     if (typeof btn.scrollIntoView === 'function') btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    opts.onSelect(item.date);
+    opts.onSelect(item.key);
   }
 
   paint();
   const el = h('div', { class: 'day-strip-wrap' }, heading, group);
   return {
     el,
-    select(date) {
-      selected = date;
+    select(key) {
+      selected = key;
       paint();
     },
   };

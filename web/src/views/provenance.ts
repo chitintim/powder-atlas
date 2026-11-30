@@ -18,7 +18,7 @@ export function renderProvenance(file: ResortFile, sample: boolean): HTMLElement
     'section',
     { class: 'card', 'aria-labelledby': 'prov-heading' },
     h('h2', { id: 'prov-heading' }, 'Sources and limits'),
-    sample ? h('p', { class: 'note' }, 'This page is showing sample data. The sources below describe real data that is not loaded.') : null,
+    sample ? h('p', { class: 'note' }, 'This page is showing sample data. The sources below describe the real data, which is not in use here.') : null,
     h('h3', null, 'Weather sources'),
     h(
       'div',

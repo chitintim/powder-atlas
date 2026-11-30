@@ -1,10 +1,10 @@
 import type { IndexResort, OutlookDay } from '../data/types';
-import { CLASS_LABELS, regionLabel } from '../lib/classes';
+import { CLASS_LABELS, confidenceText, regionLabel } from '../lib/classes';
+import { capitalise, formatOffset, OFFSETS, offsetPhrase, offsetWord, outlookAt, parseOffset } from '../lib/days';
 import { dayParts, fmtNum } from '../lib/format';
 import { SCORE_STEPS, scoreStep, stepRange } from '../lib/scoreScale';
 import { buildHash } from '../lib/router';
 import { presentRegions } from '../lib/regions';
-import { resolveDate } from '../state';
 import { h, setChildren } from '../ui/dom';
 import { createDayStrip } from '../ui/dayStrip';
 import { scoreChip } from '../ui/scoreChip';
@@ -13,29 +13,35 @@ import type { HomeMap } from '../map/homeMap';
 
 export interface RankedResort {
   resort: IndexResort;
-  outlook: OutlookDay;
+  /** The resort's day at the chosen offset from its own today; null when it has no such day. */
+  outlook: OutlookDay | null;
 }
 
-/** Resorts with data for the date, best score first; ties by new snow, then name. */
-export function rankResorts(resorts: readonly IndexResort[], date: string, region: string | null): RankedResort[] {
+/**
+ * Resorts for a day offset (relative to each resort's own local today), best score first;
+ * ties by new snow, then name. Resorts with no data for that day come last.
+ */
+export function rankResorts(resorts: readonly IndexResort[], offset: number, region: string | null): RankedResort[] {
   const out: RankedResort[] = [];
   for (const resort of resorts) {
     if (region && resort.region !== region) continue;
-    const outlook = resort.outlook.find((o) => o.date === date);
-    if (outlook) out.push({ resort, outlook });
+    out.push({ resort, outlook: outlookAt(resort.outlook, offset) });
   }
   return out.sort(
     (a, b) =>
-      b.outlook.best_score - a.outlook.best_score ||
-      (b.outlook.new_snow_24h_cm ?? 0) - (a.outlook.new_snow_24h_cm ?? 0) ||
+      Number(b.outlook !== null) - Number(a.outlook !== null) ||
+      (b.outlook?.best_score ?? 0) - (a.outlook?.best_score ?? 0) ||
+      (b.outlook?.new_snow_24h_cm ?? 0) - (a.outlook?.new_snow_24h_cm ?? 0) ||
       a.resort.name.localeCompare(b.resort.name),
   );
 }
 
-export function createHomeView(ctx: ViewContext, initial: { region: string | null; day: string | null }): View {
+export const NO_DATA_TEXT = 'No data for this day';
+
+export function createHomeView(ctx: ViewContext, initial: { region: string | null; day: number | null }): View {
   const { store, session } = ctx;
   session.region = initial.region ?? session.region;
-  session.date = resolveDate(store.dates, store.kinds, initial.day ?? session.date);
+  session.day = initial.day ?? session.day;
   const regions = presentRegions(store.index.resorts.map((r) => r.region));
   if (session.region && !regions.includes(session.region)) session.region = null;
 
@@ -53,7 +59,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   regionSel.value = session.region ?? '';
 
   function pushHash(): void {
-    ctx.replaceHash(buildHash({ name: 'home', region: session.region, day: session.date }));
+    ctx.replaceHash(buildHash({ name: 'home', region: session.region, day: session.day }));
   }
 
   function visible(r: IndexResort): boolean {
@@ -73,10 +79,9 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   for (const type of ['focusout', 'mouseout']) list.addEventListener(type, () => map?.highlight(null));
 
   function renderList(): void {
-    const date = session.date as string;
-    const ranked = rankResorts(store.index.resorts, date, session.region);
-    const p = dayParts(date);
-    setChildren(listHeading, `Resorts ranked for ${p.long}`);
+    const offset = session.day;
+    const ranked = rankResorts(store.index.resorts, offset, session.region);
+    setChildren(listHeading, `Resorts ranked for ${offsetPhrase(offset)}`);
     if (ranked.length === 0) {
       setChildren(list, h('li', { class: 'empty' }, 'No resorts in this region.'));
       return;
@@ -84,6 +89,16 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     setChildren(
       list,
       ranked.map(({ resort, outlook }) => {
+        const href = buildHash({ name: 'resort', id: resort.id, day: offset });
+        const name = h('span', { class: 'rank-name' }, resort.name, resort.name_local ? h('span', { class: 'rank-local', lang: 'ja' }, ` ${resort.name_local}`) : null);
+        const stale = resort.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'stale') : null;
+        if (!outlook) {
+          return h(
+            'li',
+            { class: 'rank-item is-nodata', 'data-resort-id': resort.id },
+            h('a', { href, class: 'rank-link' }, scoreChip(null, 'score-chip score-chip-lg'), h('span', { class: 'rank-main' }, name, h('span', { class: 'rank-meta' }, NO_DATA_TEXT), stale)),
+          );
+        }
         const step = scoreStep(outlook.best_score);
         const snow = outlook.new_snow_24h_cm === null ? 'new snow unknown' : `${fmtNum(outlook.new_snow_24h_cm)} cm new snow in 24 h`;
         return h(
@@ -91,15 +106,19 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
           { class: 'rank-item', 'data-resort-id': resort.id },
           h(
             'a',
-            { href: buildHash({ name: 'resort', id: resort.id, day: date }), class: 'rank-link' },
+            { href, class: 'rank-link' },
             scoreChip(outlook.best_score, 'score-chip score-chip-lg'),
             h(
               'span',
               { class: 'rank-main' },
-              h('span', { class: 'rank-name' }, resort.name, resort.name_local ? h('span', { class: 'rank-local', lang: 'ja' }, ` ${resort.name_local}`) : null),
+              name,
+              h('span', { class: 'rank-date' }, `${dayParts(outlook.date).long} (local date)`),
               h('span', { class: 'rank-class' }, `${CLASS_LABELS[outlook.class]}, ${step.label}`),
               h('span', { class: 'rank-meta' }, `${snow}. Best: ${outlook.best_cell.band} ${outlook.best_cell.aspect}.`),
               h('span', { class: 'rank-headline' }, outlook.headline),
+              outlook.confidence || stale
+                ? h('span', { class: 'tags' }, outlook.confidence ? h('span', { class: 'tag' }, confidenceText(outlook.confidence)) : null, stale)
+                : null,
             ),
           ),
         );
@@ -108,13 +127,19 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   }
 
   const strip = createDayStrip({
-    items: store.dates.map((date, i) => ({ date, kind: store.kinds[i] ?? 'forecast' })),
-    selected: session.date,
-    label: 'Day',
-    onSelect(date) {
-      session.date = date;
+    items: OFFSETS.map((o) => ({
+      key: formatOffset(o),
+      kind: o < 0 ? ('past' as const) : o === 0 ? ('today' as const) : ('forecast' as const),
+      primary: capitalise(offsetWord(o)),
+      name: capitalise(offsetWord(o)),
+      showKind: false,
+    })),
+    selected: formatOffset(session.day),
+    label: 'Day, counted from each resort\u2019s own local today',
+    onSelect(key) {
+      session.day = parseOffset(key) ?? 0;
       renderList();
-      map?.setDate(date);
+      map?.setOffset(session.day);
       pushHash();
     },
   });
@@ -144,6 +169,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
       { class: 'page-head' },
       heading,
       h('p', { class: 'lede' }, 'The best powder score at each resort for the day you pick, from soft snow depth, density, wind, surface, layering and what is underneath. Pick a resort for the reasons.'),
+      h('p', { class: 'small' }, 'Days count from each resort\u2019s own local today, so the date shown on each row can differ between Japan and France.'),
     ),
     h('div', { class: 'controls' }, strip.el, h('label', { class: 'field', for: 'region-select' }, h('span', { class: 'field-label' }, 'Region'), regionSel)),
     h(
@@ -170,11 +196,11 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
       if (destroyed) return;
       map = createHomeMap(mapEl, {
         index: store.index,
-        date: session.date as string,
+        offset: session.day,
         visible,
         onHover: (id) => markItem(id),
         onOpen: (id) => {
-          location.hash = buildHash({ name: 'resort', id, day: session.date });
+          location.hash = buildHash({ name: 'resort', id, day: session.day });
         },
       });
     })

@@ -6,7 +6,7 @@ export const CLASS_LABELS: Record<SnowClass, string> = {
   heavy_powder: 'Heavy powder',
   settled_powder: 'Settled powder',
   wind_affected: 'Wind affected',
-  wind_slab: 'Wind slab',
+  wind_slab: 'Wind-packed snow',
   dust_on_crust: 'Dust on crust',
   sun_crust: 'Sun crust',
   melt_freeze_crust: 'Melt-freeze crust',
@@ -34,7 +34,7 @@ export const CLASS_HELP: Record<SnowClass, string> = {
 
 export const FLAG_LABELS: Record<Flag, string> = {
   wind_affected: 'Wind affected',
-  wind_loaded: 'Wind loaded',
+  wind_loaded: 'Wind-drifted snow has collected here',
   wind_scoured: 'Wind scoured',
   sun_affected: 'Sun affected',
   rain_on_snow: 'Rain on snow',
@@ -44,6 +44,14 @@ export const FLAG_LABELS: Record<Flag, string> = {
   thin_cover_unknown: 'Thin cover, unknown',
   rain_snow_line_near: 'Rain-snow line near',
 };
+
+/** Confidence is a text label everywhere it is shown, never colour alone. */
+export const CONFIDENCE_HELP =
+  'Confidence says how far to trust a day. It is based on how far ahead the day is, and on how closely two weather models agree about it. It is not a probability.';
+
+export function confidenceText(c: string): string {
+  return `Confidence: ${c}`;
+}
 
 export const COMPONENT_INFO: Record<ComponentKey, { label: string; help: string }> = {
   depth: { label: 'Depth', help: 'How much soft, skiable snow lies on top. More is better, with diminishing returns.' },

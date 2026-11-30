@@ -9,9 +9,9 @@ import {
   BAND_KEYS,
   COMPONENT_KEYS,
   CONFIDENCES,
-  DAY_COUNT,
   DAY_KINDS,
   FLAGS,
+  RESORT_STATUSES,
   SNOW_CLASSES,
   type Aspect,
   type AvalancheDanger,
@@ -131,15 +131,42 @@ function outlookDay(v: unknown, path: string): OutlookDay {
     class: oneOf(o.class, SNOW_CLASSES, `${path}.class`),
     new_snow_24h_cm: numOrNull(o.new_snow_24h_cm ?? null, `${path}.new_snow_24h_cm`),
     headline: str(o.headline, `${path}.headline`),
+    ...(o.confidence === undefined || o.confidence === null ? {} : { confidence: oneOf(o.confidence, CONFIDENCES, `${path}.confidence`) }),
   };
+}
+
+/**
+ * One resort's days are in its own local time, so dates differ between resorts.
+ * Rules per resort: exactly one "today"; "past" days before it, "forecast" days after it;
+ * dates strictly increasing by one day. Counts may differ (a resort may have fewer forecast days).
+ */
+export function checkDayRun(days: readonly { date: string; kind: string }[], path: string): void {
+  if (days.length === 0) fail(path, 'expected at least one day');
+  const todays = days.filter((d) => d.kind === 'today').length;
+  if (todays !== 1) fail(path, `expected exactly one day with kind "today", got ${todays}`);
+  const t = days.findIndex((d) => d.kind === 'today');
+  days.forEach((d, i) => {
+    const want = i < t ? 'past' : i === t ? 'today' : 'forecast';
+    if (d.kind !== want) fail(`${path}[${i}].kind`, `expected "${want}" here (past days, then today, then forecast days), got "${d.kind}"`);
+    if (i > 0) {
+      const prev = days[i - 1] as { date: string };
+      if (nextDate(prev.date) !== d.date) fail(`${path}[${i}].date`, `expected ${nextDate(prev.date)} (one day after ${prev.date}), got ${d.date}`);
+    }
+  });
+}
+
+function nextDate(iso: string): string {
+  const [y = 0, m = 1, d = 1] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 }
 
 function indexResort(v: unknown, path: string): IndexResort {
   const o = obj(v, path);
   const el = obj(o.elevation, `${path}.elevation`);
   const outlook = arr(o.outlook, `${path}.outlook`).map((x, i) => outlookDay(x, `${path}.outlook[${i}]`));
-  if (outlook.length !== DAY_COUNT) fail(`${path}.outlook`, `expected ${DAY_COUNT} days, got ${outlook.length}`);
+  checkDayRun(outlook, `${path}.outlook`);
   return {
+    ...(o.status === undefined || o.status === null ? {} : { status: oneOf(o.status, RESORT_STATUSES, `${path}.status`) }),
     id: str(o.id, `${path}.id`),
     name: str(o.name, `${path}.name`),
     name_local: strOrNull(o.name_local, `${path}.name_local`),
@@ -161,12 +188,6 @@ export function validateIndex(input: unknown): IndexFile {
   const o = obj(input, '');
   if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
   const resorts = arr(o.resorts, 'resorts').map((x, i) => indexResort(x, `resorts[${i}]`));
-  const dates = resorts[0]?.outlook.map((d) => d.date);
-  const kinds = resorts[0]?.outlook.map((d) => d.kind);
-  resorts.forEach((r, i) => {
-    if (dates && r.outlook.some((d, j) => d.date !== dates[j])) fail(`resorts[${i}].outlook`, 'dates differ from the first resort');
-    if (kinds && r.outlook.some((d, j) => d.kind !== kinds[j])) fail(`resorts[${i}].outlook`, 'kinds differ from the first resort');
-  });
   return {
     schema_version: 1,
     generated_at: str(o.generated_at, 'generated_at'),
@@ -210,6 +231,8 @@ function cell(v: unknown, path: string, expectBand: BandKey, expectAspect: Aspec
     score: s,
     class: oneOf<SnowClass>(o.class, SNOW_CLASSES, `${path}.class`),
     powder_depth_cm: numOrNull(o.powder_depth_cm ?? null, `${path}.powder_depth_cm`),
+    ...(o.powder_depth_low_cm === undefined ? {} : { powder_depth_low_cm: numOrNull(o.powder_depth_low_cm, `${path}.powder_depth_low_cm`) }),
+    ...(o.powder_depth_high_cm === undefined ? {} : { powder_depth_high_cm: numOrNull(o.powder_depth_high_cm, `${path}.powder_depth_high_cm`) }),
     surface_density_kg_m3: numOrNull(o.surface_density_kg_m3 ?? null, `${path}.surface_density_kg_m3`),
     components,
     flags,
@@ -307,8 +330,7 @@ export function validateResortFile(input: unknown): ResortFile {
   const o = obj(input, '');
   if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
   const days = arr(o.days, 'days').map((d, i) => day(d, `days[${i}]`));
-  if (days.length !== DAY_COUNT) fail('days', `expected ${DAY_COUNT} days (3 past, today, 6 forecast), got ${days.length}`);
-  if (days.filter((d) => d.kind === 'today').length !== 1) fail('days', 'expected exactly one day with kind "today"');
+  checkDayRun(days, 'days');
   const resort = obj(o.resort, 'resort');
   const el = obj(resort.elevation, 'resort.elevation');
   const id = str(o.id, 'id');
@@ -317,6 +339,7 @@ export function validateResortFile(input: unknown): ResortFile {
   return {
     schema_version: 1,
     id,
+    ...(o.status === undefined || o.status === null ? {} : { status: oneOf(o.status, RESORT_STATUSES, 'status') }),
     resort: {
       ...resort,
       id: str(resort.id, 'resort.id'),

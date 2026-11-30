@@ -31,7 +31,7 @@ export function renderErrorView(message: string): View {
 }
 
 export function createApp(root: HTMLElement, store: Store | null, loadError: string | null = null): App {
-  const session: Session = { date: null, region: null };
+  const session: Session = { day: 0, region: null };
   let current: View | null = null;
 
   const main = h('main', { id: 'main', class: 'main' });

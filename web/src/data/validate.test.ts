@@ -24,6 +24,8 @@ describe('sample data is accepted', () => {
     const idx = validateIndex(rawSample('index.json'));
     expect(idx.resorts.map((r) => r.id)).toEqual(IDS);
     expect(idx.resorts.every((r) => r.outlook.length === 10)).toBe(true);
+    expect(idx.resorts.find((r) => r.id === 'hakuba')?.status).toBe('stale');
+    expect(idx.resorts[0]?.outlook[3]?.confidence).toBe('high');
   });
   it.each(IDS)('resort file %s', (id) => {
     const f = validateResortFile(resort(id));
@@ -93,11 +95,6 @@ describe('malformed files are rejected with a readable path', () => {
     f.hourly.time[0] = '2026-11-27T00:00';
     expectError(() => validateResortFile(f), 'hourly.time[0]');
   });
-  it('index with 9 outlook days', () => {
-    const i = rawSample('index.json') as Json;
-    i.resorts[0].outlook.pop();
-    expectError(() => validateIndex(i), 'expected 10 days');
-  });
   it('missing values (null) are fine', () => {
     const f = resort();
     f.days[0].bands_summary[0].wind_max_kmh = null;
@@ -141,10 +138,26 @@ describe('contract catch-up', () => {
     delete raw.resorts[0].outlook[2].kind;
     expectError(() => validateIndex(raw), 'outlook[2].kind');
   });
-  it('rejects an unknown kind and kinds that differ between resorts', () => {
+  it('accepts resorts whose local dates differ (time zones) and a resort with fewer forecast days', () => {
     const raw = rawSample('index.json') as Json;
-    raw.resorts[1].outlook[4].kind = 'today';
-    expectError(() => validateIndex(raw), 'kinds differ');
+    const dates = raw.resorts.map((r: Json) => r.outlook[3].date);
+    expect(new Set(dates).size).toBe(2);
+    raw.resorts[0].outlook.length = 7;
+    expect(validateIndex(raw).resorts[0]?.outlook).toHaveLength(7);
+  });
+  it('checks each resort: one today, past before it, forecast after it, one day apart', () => {
+    const noToday = rawSample('index.json') as Json;
+    noToday.resorts[1].outlook[4].kind = 'today';
+    expectError(() => validateIndex(noToday), 'resorts[1].outlook: expected exactly one day with kind "today", got 2');
+    const none = rawSample('index.json') as Json;
+    none.resorts[0].outlook.splice(3, 1);
+    expectError(() => validateIndex(none), 'exactly one day with kind "today"');
+    const gap = rawSample('index.json') as Json;
+    gap.resorts[2].outlook[5].date = '2026-12-09';
+    expectError(() => validateIndex(gap), 'resorts[2].outlook[5].date: expected 2026-12-02');
+    const order = rawSample('index.json') as Json;
+    order.resorts[0].outlook[0].kind = 'forecast';
+    expectError(() => validateIndex(order), 'outlook[0].kind');
     const raw2 = rawSample('index.json') as Json;
     raw2.resorts[0].outlook[0].kind = 'yesterday';
     expectError(() => validateIndex(raw2), 'outlook[0].kind');
@@ -194,5 +207,34 @@ describe('terrain index', () => {
   });
   it('the committed kiroro terrain file validates', () => {
     expect(validateTerrain(rawTerrain('kiroro')).runs.features.length).toBeGreaterThan(10);
+  });
+});
+
+describe('optional contract fields', () => {
+  it('older files without confidence, status or depth ranges still load', () => {
+    const idx = rawSample('index.json') as Json;
+    for (const r of idx.resorts) {
+      delete r.status;
+      for (const o of r.outlook) delete o.confidence;
+    }
+    expect(() => validateIndex(idx)).not.toThrow();
+    const f = resort();
+    delete f.status;
+    for (const d of f.days) for (const c of d.cells) { delete c.powder_depth_low_cm; delete c.powder_depth_high_cm; }
+    const out = validateResortFile(f);
+    expect(out.status).toBeUndefined();
+    expect(out.days[0]?.cells[0]?.powder_depth_low_cm).toBeUndefined();
+  });
+  it('reads the new fields and rejects bad ones', () => {
+    const f = validateResortFile(resort('hakuba'));
+    expect(f.status).toBe('stale');
+    const c = f.days[3]?.cells[0];
+    expect(typeof c?.powder_depth_low_cm).toBe('number');
+    const bad = resort();
+    bad.status = 'old';
+    expectError(() => validateResortFile(bad), 'status');
+    const bad2 = rawSample('index.json') as Json;
+    bad2.resorts[0].outlook[0].confidence = 'certain';
+    expectError(() => validateIndex(bad2), 'outlook[0].confidence');
   });
 });

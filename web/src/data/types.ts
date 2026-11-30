@@ -48,10 +48,11 @@ export type DayKind = (typeof DAY_KINDS)[number];
 export const CONFIDENCES = ['low', 'medium', 'high'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
 
-/** Days in every file: 3 past, today, 6 forecast (contract, "Grid"). */
-export const DAY_COUNT = 10;
-/** Index of "today" in the 10-day list. */
-export const TODAY_INDEX = 3;
+/** Days a full file holds: 3 past, today, 6 forecast (contract, "Grid"). A resort may have fewer; the UI tolerates that. */
+export const PAST_DAYS = 3;
+export const FORECAST_DAYS = 6;
+export const RESORT_STATUSES = ['ok', 'stale'] as const;
+export type ResortStatus = (typeof RESORT_STATUSES)[number];
 
 export interface Elevation {
   base_m: number;
@@ -72,6 +73,8 @@ export interface OutlookDay {
   class: SnowClass;
   new_snow_24h_cm: number | null;
   headline: string;
+  /** Added to the contract later; older files lack it. */
+  confidence?: Confidence;
 }
 
 export interface IndexResort {
@@ -84,6 +87,9 @@ export interface IndexResort {
   lat: number;
   lon: number;
   elevation: Elevation;
+  /** Optional. The contract puts `status` in the resort file; the index may repeat it so the list can tag stale resorts. */
+  status?: ResortStatus;
+  /** Days in this resort's own local time, oldest first, with exactly one `today`. */
   outlook: OutlookDay[];
 }
 
@@ -100,6 +106,9 @@ export interface Cell {
   score: number;
   class: SnowClass;
   powder_depth_cm: number | null;
+  /** Depth with the high and low density members; optional (older files lack them). */
+  powder_depth_low_cm?: number | null;
+  powder_depth_high_cm?: number | null;
   surface_density_kg_m3: number | null;
   components: Components;
   flags: Flag[];
@@ -187,6 +196,8 @@ export interface AvalancheBulletin {
 export interface ResortFile {
   schema_version: 1;
   id: string;
+  /** "stale" when the data is old; absent in older files (treated as "ok"). */
+  status?: ResortStatus;
   resort: RegistryResort;
   generated_at: string;
   sources: Source[];
