@@ -1,0 +1,36 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+web/dist/
+
+# Data caches (keep the repo lean)
+data/cache/
+data/raw/
+*.grib*
+*.nc
+*.tif
+*.tiff
+*.parquet
+*.zarr
+*.hgt
+*.pkl
+*.joblib
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Env files
+.env*
+
