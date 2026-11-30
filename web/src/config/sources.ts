@@ -43,3 +43,21 @@ export const DEM_FALLBACK: DemSource = {
 // TODO confirm
 export const BASEMAP_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+
+/** Footer attribution slots. Plain text and links only; the map's own control shows the live attributions. */
+export interface AttributionLink {
+  readonly label: string;
+  readonly href: string;
+}
+export const FOOTER_ATTRIBUTION: Readonly<Record<'basemap' | 'terrain' | 'weather' | 'osm', readonly AttributionLink[]>> = {
+  basemap: [
+    { label: 'OpenFreeMap', href: 'https://openfreemap.org' },
+    { label: 'OpenMapTiles', href: 'https://www.openmaptiles.org/' },
+  ],
+  terrain: [
+    { label: 'Mapterhorn', href: 'https://mapterhorn.com/attribution' },
+    { label: 'AWS Terrain Tiles', href: 'https://registry.opendata.aws/terrain-tiles/' },
+  ],
+  weather: [{ label: 'Weather data by Open-Meteo.com', href: 'https://open-meteo.com/' }],
+  osm: [{ label: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' }],
+};

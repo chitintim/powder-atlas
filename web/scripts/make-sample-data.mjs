@@ -1,0 +1,443 @@
+// Writes contract-conformant SAMPLE data to public/sample-data/.
+// Plain Node, no dependencies, deterministic (seeded). This is invented data for
+// developing the UI. It is not a forecast and not produced by the real pipeline.
+// Run: npm run sample-data
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const outDir = join(here, '..', 'public', 'sample-data');
+const registry = JSON.parse(readFileSync(join(here, '..', '..', 'registry', 'resorts.json'), 'utf8'));
+
+const IDS = ['kiroro', 'hakuba', 'val-disere', 'chamonix'];
+const BANDS = ['base', 'mid', 'top'];
+const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const BEARING = Object.fromEntries(ASPECTS.map((a, i) => [a, i * 45]));
+const SUN_FACTOR = { N: 0, NE: 0.05, E: 0.35, SE: 0.8, S: 1, SW: 0.8, W: 0.35, NW: 0.05 };
+const GENERATED_AT = '2026-11-30T00:00:00Z';
+const FIRST_DATE = '2026-11-27'; // d = 0; today is d = 3
+const NDAYS = 10;
+const TODAY = 3;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const r1 = (x) => Math.round(x * 10) / 10;
+const r2 = (x) => Math.round(x * 100) / 100;
+const pad = (n) => String(n).padStart(2, '0');
+
+function addDays(iso, n) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const dateOf = (d) => addDays(FIRST_DATE, d);
+
+// Day-by-day scenario, indexed by d (d = -2 .. 9). Storm arrives on d = 3 (today).
+const SCEN = {
+  //            -2    -1    0     1     2     3     4     5     6     7     8     9
+  meanMid: [-8, -8, -7, -7, -7, -7, -6, -9, -9, -1.5, -4, -7],
+  precip: [0, 0, 0, 1, 4, 13, 9, 0, 0, 3, 0, 0], // mm water, centred on 03:00 local
+  sunny: [0.5, 0.5, 0.7, 0.5, 0.2, 0.1, 0.2, 0.9, 0.95, 0.3, 0.6, 0.8],
+  windTop: [15, 15, 10, 18, 35, 52, 30, 14, 12, 28, 22, 15],
+  windDir: [250, 250, 255, 260, 262, 258, 250, 200, 160, 60, 300, 270],
+};
+const si = (d) => d + 2;
+
+const PROFILES = {
+  kiroro: { warm: 0, precipScale: 1.25, rainDay: null, windScale: 1.0, tz: 9, seed: 11, daylight: [8, 15], sunScale: 0.85 },
+  hakuba: { warm: 1.5, precipScale: 1.0, rainDay: 4, windScale: 0.9, tz: 9, seed: 23, daylight: [8, 16], sunScale: 1.0 },
+  'val-disere': { warm: -1.5, precipScale: 0.9, rainDay: null, windScale: 1.15, tz: 1, seed: 37, daylight: [8, 16], sunScale: 1.0 },
+  chamonix: { warm: 0.5, precipScale: 1.0, rainDay: 4, windScale: 1.1, tz: 1, seed: 41, daylight: [8, 16], sunScale: 1.0 },
+};
+
+const DENS_SLOPE = 6.5; // kg/m3 per degC (invented, for sample data only)
+const densityFromTemp = (t) => clamp(60 + DENS_SLOPE * (t + 12) + (t > -5 ? 4 * (t + 5) : 0), 40, 220);
+const snowFraction = (tw) => 1 / (1 + 6.99e-5 * Math.exp(2 * (tw + 3.97))); // Wang et al. 2019
+
+// ---------- hourly forcing --------------------------------------------------
+
+function buildHourly(res, prof) {
+  const rng = mulberry32(prof.seed);
+  const start = -2; // first generated day
+  const nHours = (NDAYS - start) * 24; // d = -2 .. 9
+  const e = res.elevation;
+  const elev = { base: e.base_m, mid: e.mid_m, top: e.top_m };
+  const hours = [];
+  for (let k = 0; k < nHours; k++) {
+    const d = start + Math.floor(k / 24);
+    const h = k % 24;
+    const t = start * 24 + k; // absolute hour index from d=0 00:00
+    // precip as sum of Gaussian bumps centred at 03:00 of each day
+    let p = 0;
+    for (let dd = -2; dd <= 9; dd++) {
+      const c = dd * 24 + 3;
+      p += (SCEN.precip[si(dd)] * prof.precipScale) / (Math.sqrt(2 * Math.PI) * 5) * Math.exp(-((t - c) ** 2) / (2 * 25));
+    }
+    const sunny = SCEN.sunny[si(d)];
+    const cloud = clamp(1 - sunny * (p > 0.05 ? 0.3 : 1) + (rng() - 0.5) * 0.1, 0, 1);
+    let meanMid = SCEN.meanMid[si(d)] + prof.warm;
+    // a warm spell on the rain day (a front passing)
+    let spell = 0;
+    if (prof.rainDay !== null) spell = 6.5 * Math.exp(-((t - (prof.rainDay * 24 + 8)) ** 2) / (2 * 36));
+    const amp = 2.5 + 3 * sunny;
+    const tMid = meanMid + spell + amp * Math.sin((2 * Math.PI * (h - 9)) / 24) + (rng() - 0.5) * 0.4;
+    const windFactor = 0.6 + 0.4 * Math.cos((2 * Math.PI * (h - 14)) / 24);
+    const row = { d, h, t, cloud, tMid, bands: {} };
+    for (const b of BANDS) {
+      const temp = tMid - (6.5 * (elev[b] - elev.mid)) / 1000;
+      const tw = temp - 1.2;
+      const fs = p > 0.02 ? snowFraction(tw) : 1;
+      const rho = densityFromTemp(temp);
+      const snowCm = p > 0.02 ? ((p * fs) / rho) * 100 : 0;
+      const rain = p > 0.02 ? p * (1 - fs) : 0;
+      const bandWind = SCEN.windTop[si(d)] * prof.windScale * (b === 'top' ? 1 : b === 'mid' ? 0.72 : 0.5) * windFactor * (0.9 + 0.2 * rng());
+      row.bands[b] = {
+        temp_c: r1(temp), wet_bulb_c: r1(tw), snowfall_cm: r1(snowCm), rain_mm: r2(rain),
+        wind_kmh: Math.round(bandWind), wind_dir_deg: Math.round(SCEN.windDir[si(d)] + (rng() - 0.5) * 16),
+        new_snow_density_kg_m3: snowCm > 0.05 ? Math.round(rho) : null,
+      };
+    }
+    row.freezing = Math.round(clamp(elev.mid + (tMid / 6.5) * 1000, 0, 5000) / 10) * 10;
+    row.sun = h >= prof.daylight[0] && h < prof.daylight[1] ? r1(clamp(sunny * prof.sunScale * (1 - 0.8 * (p > 0.05 ? 1 : 0)), 0, 1)) : 0;
+    hours.push(row);
+  }
+  return hours;
+}
+
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+
+// ---------- daily summaries and snowpack state -----------------------------
+
+function windowRows(hours, d, from, to) {
+  // hours of local day-relative window [from, to) in hours since d 00:00
+  return hours.filter((r) => r.t >= d * 24 + from && r.t < d * 24 + to);
+}
+
+function bandDay(hours, b, d) {
+  const w24 = windowRows(hours, d, 9 - 24, 9);
+  const w72 = windowRows(hours, d, 9 - 72, 9);
+  const cal = windowRows(hours, d, 0, 24);
+  const day = windowRows(hours, d, 9, 17);
+  const snow24 = sum(w24.map((r) => r.bands[b].snowfall_cm));
+  const snow72 = sum(w72.map((r) => r.bands[b].snowfall_cm));
+  const rho = (() => {
+    const s = w24.filter((r) => r.bands[b].snowfall_cm > 0.05);
+    const tot = sum(s.map((r) => r.bands[b].snowfall_cm));
+    return tot > 0.5 ? Math.round(sum(s.map((r) => r.bands[b].snowfall_cm * r.bands[b].new_snow_density_kg_m3)) / tot) : null;
+  })();
+  const temps = cal.map((r) => r.bands[b].temp_c);
+  const peak = cal.reduce((m, r) => (r.bands[b].wind_kmh > m.bands[b].wind_kmh ? r : m), cal[0]);
+  return {
+    snow24, snow72, rho,
+    refill: sum(day.map((r) => r.bands[b].snowfall_cm)),
+    tmin: Math.min(...temps), tmax: Math.max(...temps),
+    wbMax: Math.max(...cal.map((r) => r.bands[b].wet_bulb_c)),
+    windMax: Math.max(...cal.map((r) => r.bands[b].wind_kmh)),
+    windDir: peak.bands[b].wind_dir_deg,
+    rain: sum(cal.map((r) => r.bands[b].rain_mm)),
+    rain24: sum(w24.map((r) => r.bands[b].rain_mm)),
+    sun: sum(cal.map((r) => r.sun)),
+    sunPrev: sum(windowRows(hours, d - 1, 0, 24).map((r) => r.sun)),
+    tmaxPrev: Math.max(...w24.map((r) => r.bands[b].temp_c)),
+    tminPrev: Math.min(...w24.map((r) => r.bands[b].temp_c)),
+    t9: windowRows(hours, d, 9, 10)[0].bands[b].temp_c,
+    freezing: windowRows(hours, d, 9, 10)[0].freezing,
+    // peak wind in the 24 h before the snapshot, used for wind transport
+    windPrev: Math.max(...w24.map((r) => r.bands[b].wind_kmh)),
+    windDirPrev: w24.reduce((m, r) => (r.bands[b].wind_kmh > m.bands[b].wind_kmh ? r : m), w24[0]).bands[b].wind_dir_deg,
+  };
+}
+
+function liPomeroyKmh(tC) {
+  return (9.43 + 0.18 * tC + 0.0033 * tC * tC) * 3.6;
+}
+
+function stepCell(st, bd, aspect, bandKey) {
+  // st: {soft, rho, surface, crustUnder, rainAge, snowAge}
+  const next = { ...st };
+  const flags = new Set();
+  const f = SUN_FACTOR[aspect];
+  const effSun = bd.sunPrev * f;
+  // new snow
+  if (bd.snow24 >= 1.5) {
+    const lighter = bd.rho !== null && bd.rho < st.rho - 20 && st.soft > 3;
+    const heavier = bd.rho !== null && bd.rho > st.rho + 30 && st.soft > 3;
+    const buried = bd.snow24 >= 8;
+    if (st.surface !== 'none' && !buried) next.crustUnder = true;
+    else if (buried) next.crustUnder = st.surface !== 'none' ? true : st.crustUnder && st.soft < 3;
+    next.soft = (st.surface !== 'none' && !buried ? 0 : st.soft * 0.9) + bd.snow24;
+    next.rho = bd.rho ?? st.rho;
+    next.surface = 'none';
+    next.snowAge = 0;
+    if (lighter) flags.add('right_side_up');
+    if (heavier) flags.add('upside_down');
+  } else {
+    next.soft = st.soft * 0.93;
+    next.rho = Math.min(300, st.rho + 12);
+    next.snowAge = st.snowAge + 1;
+  }
+  // rain
+  if (bd.rain24 >= 1.0) {
+    next.surface = 'rain_crust';
+    next.soft = Math.min(next.soft, bd.snow24 > 3 ? next.soft : 2);
+    next.rainAge = 0;
+    next.crustUnder = true;
+    flags.add('rain_on_snow');
+  } else {
+    next.rainAge = st.rainAge + 1;
+    if (next.rainAge <= 3 && st.surface === 'rain_crust') flags.add('rain_on_snow');
+  }
+  if (bd.rain24 >= 1.0 || (bd.rain24 < 1 && bd.wbMaxPrev > 0.2)) flags.add('rain_snow_line_near');
+  // warm / wet snow
+  if (bd.t9 > 0.3 && bd.snow24 < 1.5) next.surface = 'wet_snow';
+  else if (bd.tmaxPrev > 1.2 && bd.tminPrev < -1 && bd.snow24 < 1.5 && bd.rain24 < 1) {
+    next.surface = 'melt_freeze';
+    flags.add('refrozen');
+  } else if (effSun >= 3.5 && bd.tmaxPrev > -8 && bd.snow24 < 1.5 && bd.rain24 < 1 && st.surface !== 'rain_crust') {
+    next.surface = 'sun_crust';
+    flags.add('sun_affected');
+  } else if (effSun >= 2.2 && bd.snow24 < 1.5) {
+    flags.add('sun_affected');
+  }
+  if (st.surface !== 'none' && bd.snow24 < 1.5 && next.surface === 'none') next.surface = st.surface === 'wet_snow' ? 'melt_freeze' : st.surface;
+  // wind
+  let wind = 1;
+  const ut = liPomeroyKmh(bd.t9);
+  let slab = false;
+  if (bd.windPrev >= ut * 0.8 && next.soft > 1) {
+    const lee = Math.cos(((BEARING[aspect] - ((bd.windDirPrev + 180) % 360)) * Math.PI) / 180);
+    if (lee > 0.35) {
+      flags.add('wind_loaded');
+      next.soft *= 1 + 0.35 * lee;
+      wind = 0.72;
+      if (bd.windPrev > ut * 1.2 && lee > 0.6) {
+        slab = true;
+        wind = 0.45;
+      }
+    } else if (lee < -0.35) {
+      flags.add('wind_scoured');
+      next.soft *= 0.55;
+      wind = 0.55;
+    } else {
+      flags.add('wind_affected');
+      wind = 0.85;
+    }
+  }
+  if (bandKey === 'top' && bd.windPrev >= ut * 0.8) flags.add('wind_affected');
+  return { next, flags, wind, slab, effSun };
+}
+
+function classify(c) {
+  const { next, slab, flags, bandKey, newCm } = c;
+  const soft = next.soft;
+  if (bandKey === 'base' && soft < 4 && next.surface === 'none') return 'unknown';
+  if (next.surface === 'rain_crust') return 'rain_crust';
+  if (next.surface === 'wet_snow') return 'wet_snow';
+  if (next.surface === 'melt_freeze') return 'melt_freeze_crust';
+  if (next.surface === 'sun_crust') return 'sun_crust';
+  if (next.crustUnder && soft >= 2 && soft < 10 && next.surface === 'none') return 'dust_on_crust';
+  if (slab) return 'wind_slab';
+  if (soft < 2) return 'firm';
+  if (flags.has('wind_scoured') || flags.has('wind_loaded') || (flags.has('wind_affected') && bandKey === 'top' && soft < 25)) return 'wind_affected';
+  if (next.snowAge >= 2 && soft >= 6) return 'settled_powder';
+  if (next.rho >= 112) return 'heavy_powder';
+  if (next.rho < 90 && newCm >= 0) return 'cold_powder';
+  return 'powder';
+}
+
+function densityWord(rho) {
+  if (rho < 70) return 'very light';
+  if (rho < 100) return 'light';
+  if (rho < 150) return 'medium';
+  return 'heavy';
+}
+
+function makeWhy(cls, soft, rho, comps, flags, aspect, bandKey) {
+  const out = [];
+  const cm = Math.round(soft);
+  const lead = {
+    cold_powder: `${cm} cm of loose, cold snow on top.`,
+    powder: `${cm} cm of soft snow on top.`,
+    heavy_powder: `${cm} cm of snow on top, but it is heavy.`,
+    settled_powder: `${cm} cm of snow that has settled since it fell.`,
+    wind_affected: `Wind has moved the snow around on this slope.`,
+    wind_slab: `Wind has packed a stiff slab onto this slope.`,
+    dust_on_crust: `Only ${cm} cm of new snow lies over an older crust.`,
+    sun_crust: `The sun has put a crust on the surface.`,
+    melt_freeze_crust: `Melted snow has refrozen into a hard crust.`,
+    rain_crust: `Rain has frozen into a crust under or in the snow.`,
+    wet_snow: `The surface is wet and heavy.`,
+    firm: `Very little loose snow is left on top.`,
+    unknown: `Not enough information to judge the surface here.`,
+  }[cls];
+  out.push(lead);
+  if (comps.density >= 0.9 && ['cold_powder', 'powder'].includes(cls)) out.push(`Very light snow (${Math.round(rho)} kg/m³), the kind that skis best.`);
+  else if (comps.density < 0.7) out.push(`The snow is dense (${Math.round(rho)} kg/m³), so it skis ${densityWord(rho) === 'heavy' ? 'heavy' : 'thicker'} than fresh powder.`);
+  if (flags.includes('wind_loaded')) out.push(`This slope faces away from the wind, so drifted snow collects here. It is deeper but denser in pockets.`);
+  if (flags.includes('wind_scoured')) out.push(`This slope faces into the wind, so snow is blown off and the cover is thinner.`);
+  if (flags.includes('sun_affected') && !['sun_crust'].includes(cls)) out.push(`Sun on a ${aspect}-facing slope warms the top layer.`);
+  if (flags.includes('rain_on_snow')) out.push(`Rain fell on the snow here, which leaves a hard layer when it refreezes.`);
+  if (flags.includes('upside_down')) out.push(`Heavier snow fell on lighter snow, which skis less well and can be less stable.`);
+  if (flags.includes('thin_cover_unknown')) out.push(`The cover at ${bandKey} elevation is thin and not well known.`);
+  if (out.length < 2) out.push(comps.depth >= 0.9 ? 'Plenty of snow for good turns.' : 'More snow is needed for deep turns.');
+  return out.slice(0, 5);
+}
+
+function buildResort(id) {
+  const res = registry.resorts.find((r) => r.id === id);
+  const prof = PROFILES[id];
+  const hours = buildHourly(res, prof);
+  const elev = { base: res.elevation.base_m, mid: res.elevation.mid_m, top: res.elevation.top_m };
+
+  // pre-compute band-day aggregates for d = -1 .. 9
+  const agg = {};
+  for (const b of BANDS) {
+    agg[b] = {};
+    for (let d = -1; d < NDAYS; d++) agg[b][d] = bandDay(hours, b, d);
+    for (let d = -1; d < NDAYS; d++) agg[b][d].wbMaxPrev = d >= -1 ? Math.max(...windowRows(hours, d, -15, 9).map((r) => r.bands[b].wet_bulb_c)) : -9;
+  }
+
+  const days = [];
+  const state = {};
+  for (const b of BANDS) for (const a of ASPECTS) state[`${b}/${a}`] = { soft: 14, rho: 85, surface: 'none', crustUnder: false, rainAge: 9, snowAge: 3 };
+  const classSeen = new Map();
+  for (let d = -1; d < NDAYS; d++) {
+    const cells = [];
+    for (const b of BANDS) {
+      for (const a of ASPECTS) {
+        const key = `${b}/${a}`;
+        const bd = agg[b][d];
+        const { next, flags, wind, slab } = stepCell(state[key], bd, a, b);
+        state[key] = next;
+        if (d < 0) continue;
+        const fl = new Set(flags);
+        if (b === 'base' && next.soft < 12 && !next.crustUnder && elev.base < 1000) fl.add('thin_cover_unknown');
+        if (b === 'base' && next.soft < 12 && elev.base < 1000 && next.surface === 'none' && !fl.has('rain_on_snow')) fl.add('thin_cover_unknown');
+        const cls = classify({ next, slab, flags: fl, bandKey: b, newCm: bd.snow24 });
+        const surfaceComp = { none: 1, sun_crust: 0.35, rain_crust: 0.15, melt_freeze: 0.4, wet_snow: 0.25 }[next.surface];
+        const soft = next.soft;
+        const comps = {
+          depth: r2(clamp(Math.pow(soft / 28, 0.75), 0.04, 1)),
+          density: r2(clamp(1 - (next.rho - 70) / 170, 0.15, 1)),
+          wind: r2(wind),
+          surface: r2(cls === 'dust_on_crust' ? 0.6 : surfaceComp),
+          layering: fl.has('upside_down') ? 0.7 : fl.has('rain_on_snow') ? 0.75 : 1,
+          underneath: fl.has('thin_cover_unknown') ? 0.6 : next.crustUnder ? 0.85 : 0.95,
+        };
+        if (cls === 'unknown') comps.depth = 0.1;
+        const product = Object.values(comps).reduce((p, x) => p * x, 1);
+        const score = Math.round(100 * product);
+        const flagList = [...fl];
+        classSeen.set(cls, (classSeen.get(cls) ?? 0) + 1);
+        for (const f of flagList) classSeen.set(`flag:${f}`, (classSeen.get(`flag:${f}`) ?? 0) + 1);
+        cells.push({
+          band: b, aspect: a, score, class: cls,
+          powder_depth_cm: Math.round(soft),
+          surface_density_kg_m3: Math.round(next.rho),
+          components: comps, flags: flagList,
+          why: makeWhy(cls, soft, next.rho, comps, flagList, a, b),
+        });
+      }
+    }
+    if (d < 0) continue;
+    const kind = d < TODAY ? 'past' : d === TODAY ? 'today' : 'forecast';
+    const best = cells.reduce((m, c) => (c.score > m.score ? c : m), cells[0]);
+    const mid = agg.mid[d];
+    const wbands = BANDS.map((b) => ({ b, ...agg[b][d] }));
+    const bands_summary = ['top', 'mid', 'base'].map((b) => {
+      const x = agg[b][d];
+      return {
+        band: b,
+        new_snow_24h_cm: Math.round(x.snow24),
+        new_snow_72h_cm: Math.round(x.snow72),
+        new_snow_density_kg_m3: x.rho,
+        refill_lift_hours_cm: Math.round(x.refill),
+        temp_min_c: r1(x.tmin), temp_max_c: r1(x.tmax), wet_bulb_max_c: r1(x.wbMax),
+        wind_max_kmh: x.windMax, wind_dir_deg: x.windDir,
+        rain_mm: r1(x.rain), freezing_level_m: x.freezing, sunshine_h: r1(x.sun),
+      };
+    });
+    const aspWord = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' }[best.aspect];
+    const nm = Math.round(mid.snow24);
+    const head = nm >= 3
+      ? `${nm} cm of new snow at mid elevation; the best snow is on ${aspWord}-facing slopes at ${best.band} elevation.`
+      : best.score >= 50
+        ? `No new snow, but ${aspWord}-facing slopes at ${best.band} elevation still hold good snow.`
+        : `Little new snow and a hard surface in many places; the best snow is on ${aspWord} slopes at ${best.band} elevation.`;
+    const headline = wbands.some((x) => x.rain24 >= 1) ? `${head} Rain fell at low elevation.` : head;
+    days.push({
+      date: dateOf(d), kind, headline,
+      confidence: d <= TODAY + 1 ? 'high' : d <= TODAY + 3 ? 'medium' : 'low',
+      bands_summary, cells,
+    });
+  }
+
+  const emit = hours.filter((r) => r.d >= 0);
+  const hourly = {
+    time: emit.map((r) => `${dateOf(r.d)}T${pad(r.h)}:00${prof.tz >= 0 ? '+' : '-'}${pad(Math.abs(prof.tz))}:00`),
+    freezing_level_m: emit.map((r) => r.freezing),
+    cloud_cover_pct: emit.map((r) => Math.round(r.cloud * 100)),
+    bands: {},
+  };
+  for (const b of BANDS) {
+    hourly.bands[b] = {};
+    for (const k of ['temp_c', 'wet_bulb_c', 'snowfall_cm', 'rain_mm', 'wind_kmh', 'wind_dir_deg', 'new_snow_density_kg_m3']) hourly.bands[b][k] = emit.map((r) => r.bands[b][k]);
+  }
+  const japan = res.country === 'JP';
+  const sources = japan
+    ? [
+        { provider: 'Open-Meteo', model: 'jma_msm', role: 'surface+profile', hours: [0, 78], licence: 'CC BY 4.0' },
+        { provider: 'Open-Meteo', model: 'ecmwf_ifs025', role: 'profile+surface beyond 78 h', hours: [0, 168], licence: 'CC BY 4.0' },
+      ]
+    : [
+        { provider: 'Open-Meteo', model: 'meteofrance_arome_france', role: 'surface', hours: [0, 51], licence: 'CC BY 4.0' },
+        { provider: 'Open-Meteo', model: 'ecmwf_ifs025', role: 'profile+surface beyond 51 h', hours: [0, 168], licence: 'CC BY 4.0' },
+      ];
+  const file = {
+    schema_version: 1, id, resort: res, generated_at: GENERATED_AT, sources,
+    attribution: ['Weather data by Open-Meteo.com (CC BY 4.0)', 'SAMPLE DATA: invented for development, not a forecast'],
+    bands: BANDS.map((b) => ({ key: b, elevation_m: elev[b] })),
+    aspects: ASPECTS, days, hourly, avalanche: null,
+    notes: ['Sample data for development. All values are invented.', 'Precipitation comes from one model grid cell and is the same for all bands.'],
+  };
+  return { file, classSeen };
+}
+
+mkdirSync(join(outDir, 'resorts'), { recursive: true });
+const indexResorts = [];
+const coverage = new Map();
+for (const id of IDS) {
+  const { file, classSeen } = buildResort(id);
+  for (const [k, v] of classSeen) coverage.set(k, (coverage.get(k) ?? 0) + v);
+  const text = JSON.stringify(file);
+  writeFileSync(join(outDir, 'resorts', `${id}.json`), `${text}\n`);
+  const res = file.resort;
+  indexResorts.push({
+    id, name: res.name, name_local: res.name_local, country: res.country, region: res.region,
+    timezone: res.timezone, lat: res.lat, lon: res.lon, elevation: res.elevation,
+    outlook: file.days.map((day) => {
+      const best = day.cells.reduce((m, c) => (c.score > m.score ? c : m), day.cells[0]);
+      const mid = day.bands_summary.find((x) => x.band === 'mid');
+      return {
+        date: day.date, best_score: best.score, best_cell: { band: best.band, aspect: best.aspect },
+        class: best.class, new_snow_24h_cm: mid.new_snow_24h_cm, headline: day.headline,
+      };
+    }),
+  });
+  console.log(`${id}: ${(text.length / 1024).toFixed(1)} kB`);
+}
+writeFileSync(
+  join(outDir, 'index.json'),
+  `${JSON.stringify({ schema_version: 1, generated_at: GENERATED_AT, attribution: ['Weather data by Open-Meteo.com (CC BY 4.0)', 'SAMPLE DATA: invented for development, not a forecast'], resorts: indexResorts })}\n`,
+);
+console.log('coverage:', Object.fromEntries([...coverage].sort()));

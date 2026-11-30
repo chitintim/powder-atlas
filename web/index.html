@@ -12,19 +12,8 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <a class="skip-link" href="#panel">Skip to details</a>
-    <header class="site-header">
-      <h1>powder-atlas</h1>
-    </header>
-    <main class="layout">
-      <div id="map" role="region" aria-label="Map"></div>
-      <aside id="panel" class="panel" aria-label="Resort details" tabindex="-1"></aside>
-    </main>
-    <footer class="site-footer">
-      <p id="attribution">
-        Forecasts are experimental and not a safety product. Always check the official avalanche bulletin.
-      </p>
-    </footer>
+    <div id="app"><p class="boot">Loading powder-atlas…</p></div>
+    <noscript><p class="boot">powder-atlas needs JavaScript to draw its maps and charts.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

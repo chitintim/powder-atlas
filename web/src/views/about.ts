@@ -1,0 +1,56 @@
+import { COMPONENT_KEYS } from '../data/types';
+import { COMPONENT_INFO } from '../lib/classes';
+import { SCORE_STEPS, stepRange } from '../lib/scoreScale';
+import { h } from '../ui/dom';
+import { AVALANCHE_RULE } from './avalancheSection';
+import { NOT_MODELLED } from './provenance';
+import type { View } from './types';
+
+export const REPO_URL = 'https://github.com/chitintim/powder-atlas';
+
+const link = (href: string, text: string) => h('a', { href, rel: 'noopener', target: '_blank' }, text);
+
+export function createAboutView(): View {
+  const el = h(
+    'div',
+    { class: 'about prose' },
+    h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'About powder-atlas')),
+    h('section', { 'aria-labelledby': 'about-score' },
+      h('h2', { id: 'about-score' }, 'What the score is'),
+      h('p', null, 'Each combination of resort, elevation band (base, mid, top) and aspect (the way a slope faces) gets a powder score from 0 to 100. It answers one question: how good is the snow surface likely to feel for skiing at first lifts?'),
+      h('p', null, 'The score is the product of six parts, each between 0 and 1, multiplied by 100 and rounded. Because they are multiplied, one weak part pulls the whole score down. Great depth does not rescue a rain crust.'),
+      h('ul', null, COMPONENT_KEYS.map((k) => h('li', null, h('strong', null, COMPONENT_INFO[k].label), `: ${COMPONENT_INFO[k].help}`))),
+      h('p', null, 'The colour scale has five steps. The number is always shown, so colour is never the only signal.'),
+      h('ul', null, SCORE_STEPS.map((st) => h('li', null, `${stepRange(st)}: ${st.label}`))),
+      h('p', null, 'Every score comes with a short plain-English reason, most limiting factor first. The formulas and the numbers that are rules of thumb are written in the project documentation.'),
+    ),
+    h('section', { 'aria-labelledby': 'about-not' },
+      h('h2', { id: 'about-not' }, 'What the score is not'),
+      h('ul', null,
+        h('li', null, 'It is not a safety rating. A high score says nothing about avalanche danger.'),
+        h('li', null, 'It is a model of weather data, not an observation. It can be wrong, especially several days ahead.'),
+        NOT_MODELLED.map((n) => h('li', null, `It does not model this. ${n}`)),
+      ),
+    ),
+    h('section', { 'aria-labelledby': 'about-data' },
+      h('h2', { id: 'about-data' }, 'Data sources and licences'),
+      h('ul', null,
+        h('li', null, 'Weather: ', link('https://open-meteo.com/', 'Open-Meteo'), ' (CC BY 4.0, free for non-commercial use). Weather data by Open-Meteo.com.'),
+        h('li', null, 'Basemap: ', link('https://openfreemap.org/', 'OpenFreeMap'), ' with OpenMapTiles and data from OpenStreetMap contributors (ODbL).'),
+        h('li', null, 'Terrain tiles: Mapterhorn, with AWS Terrain Tiles as a fallback. Check each provider for its own terms.'),
+        h('li', null, 'Runs and lifts: OpenStreetMap and OpenSkiMap contributors (ODbL).'),
+      ),
+      h('p', null, 'The app needs no account or key, and has no analytics or tracking.'),
+    ),
+    h('section', { 'aria-labelledby': 'about-ava' },
+      h('h2', { id: 'about-ava' }, 'Avalanches'),
+      h('p', { class: 'rule' }, AVALANCHE_RULE),
+      h('p', null, 'Mountain conditions change fast. Where an official bulletin exists, this app links to it. Where none exists, that is not a sign of safety.'),
+    ),
+    h('section', { 'aria-labelledby': 'about-code' },
+      h('h2', { id: 'about-code' }, 'Open source'),
+      h('p', null, 'The code, the data contract and the research notes are open: ', link(REPO_URL, REPO_URL), '.'),
+    ),
+  );
+  return { el, title: 'About' };
+}

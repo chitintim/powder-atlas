@@ -30,7 +30,7 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
       "lat": 43.07, "lon": 140.98,
       "elevation": {"base_m": 570, "mid_m": 875, "top_m": 1180},
       "outlook": [
-        {"date": "2026-11-30", "best_score": 78,
+        {"date": "2026-11-30", "kind": "today", "best_score": 78,
          "best_cell": {"band": "top", "aspect": "N"},
          "class": "cold_powder", "new_snow_24h_cm": 22, "headline": "…"}
       ]
@@ -39,7 +39,8 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
 }
 ```
 
-`outlook` has one entry per day, same dates and order as the resort file.
+`outlook` has one entry per day, same dates, order and `kind` (`past`,
+`today`, `forecast`) as the resort file.
 `new_snow_24h_cm` is for the `mid` band, in the 24 h before the snapshot.
 
 ### `resorts/{id}.json` — everything for one resort page
@@ -97,8 +98,11 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
 
 Rules:
 
-- `score` is an integer 0–100. It is the product of the six `components`
-  (each 0–1) times 100, rounded. The front end may rely on that.
+- `score` is an integer 0–100. Components are written with 3 decimals, and
+  `score = round(100 × product of the six written components)`. The front end
+  may rely on that, within ±1.
+- `refill_lift_hours_cm` is new snow between 09:00 and 16:00 local time on
+  that date.
 - `class` is one of: `cold_powder`, `powder`, `heavy_powder`, `settled_powder`,
   `wind_affected`, `wind_slab`, `dust_on_crust`, `sun_crust`,
   `melt_freeze_crust`, `rain_crust`, `wet_snow`, `firm`, `unknown`.

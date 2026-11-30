@@ -1,0 +1,196 @@
+import { ASPECTS, BAND_KEYS, type BandKey, type Cell, type Day, type ResortFile } from '../data/types';
+import { BAND_LABELS, CLASS_LABELS, regionLabel } from '../lib/classes';
+import { dayParts } from '../lib/format';
+import { buildHash } from '../lib/router';
+import type { RoseCoord } from '../lib/rose';
+import { resolveDate } from '../state';
+import { clear, h, setChildren } from '../ui/dom';
+import { createDayStrip, type DayStrip } from '../ui/dayStrip';
+import { scoreChip } from '../ui/scoreChip';
+import { renderAvalancheSection } from './avalancheSection';
+import { renderBandSummary } from './bandSummary';
+import { renderProvenance } from './provenance';
+import { createRose, type Rose } from './roseView';
+import { createTerrainSection, type TerrainSection } from './terrainSection';
+import { createTimeline } from './timeline';
+import type { View, ViewContext } from './types';
+import { renderWhy } from './whyPanel';
+
+const COUNTRY: Record<string, string> = { JP: 'Japan', FR: 'France', US: 'United States', CH: 'Switzerland', AT: 'Austria', IT: 'Italy' };
+
+export function bestCell(day: Day): Cell {
+  return day.cells.reduce((m, c) => (c.score > m.score ? c : m), day.cells[0] as Cell);
+}
+
+/** The rose as a real table: rows are bands (top first), columns are aspects. */
+export function renderRoseTable(day: Day, elevations: Record<BandKey, number>, selected: RoseCoord): HTMLElement {
+  const byKey = new Map(day.cells.map((c) => [`${c.band}/${c.aspect}`, c]));
+  return h(
+    'div',
+    { class: 'table-wrap' },
+    h(
+      'table',
+      { class: 'data-table rose-table' },
+      h('caption', null, `Score and class by band and aspect, ${dayParts(day.date).long}`),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Band'), ASPECTS.map((a) => h('th', { scope: 'col' }, a)))),
+      h(
+        'tbody',
+        null,
+        [...BAND_KEYS].reverse().map((b) =>
+          h(
+            'tr',
+            null,
+            h('th', { scope: 'row' }, `${BAND_LABELS[b]} ${elevations[b]} m`),
+            ASPECTS.map((a) => {
+              const c = byKey.get(`${b}/${a}`);
+              if (!c) return h('td', null, '–');
+              const on = selected.band === b && selected.aspect === a;
+              return h('td', { class: on ? 'is-selected' : null }, scoreChip(c.score), h('span', { class: 'cell-class' }, CLASS_LABELS[c.class]));
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+export function createResortView(ctx: ViewContext, id: string, dayParam: string | null): View {
+  const { store, session } = ctx;
+  const entry = store.index.resorts.find((r) => r.id === id);
+  const root = h('div', { class: 'resort' });
+  const view: View = { el: root, title: entry ? entry.name : 'Resort not found' };
+
+  const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Back' }, h('a', { href: buildHash({ name: 'home', region: session.region, day: session.date }) }, '← All resorts'));
+
+  if (!entry) {
+    root.append(
+      crumbs,
+      h('h1', { id: 'page-heading', tabindex: '-1' }, 'Resort not found'),
+      h('p', null, `There is no resort called "${id}" in the data.`),
+    );
+    return view;
+  }
+
+  session.date = resolveDate(store.dates, store.kinds, dayParam ?? session.date);
+
+  const el = entry.elevation;
+  const elevations: Record<BandKey, number> = { base: el.base_m, mid: el.mid_m, top: el.top_m };
+  const head = h(
+    'header',
+    { class: 'page-head' },
+    h('h1', { id: 'page-heading', tabindex: '-1' }, entry.name, entry.name_local ? h('span', { class: 'local-name', lang: 'ja' }, ` ${entry.name_local}`) : null),
+    h(
+      'p',
+      { class: 'meta' },
+      `${COUNTRY[entry.country] ?? entry.country} · ${regionLabel(entry.region)} · base ${el.base_m} m, mid ${el.mid_m} m, top ${el.top_m} m`,
+    ),
+  );
+  const body = h('div', { class: 'resort-body' }, h('p', { class: 'note', role: 'status' }, 'Loading resort data…'));
+  root.append(crumbs, head, body);
+
+  view.ready = store
+    .getResort(id)
+    .then((file) => {
+      build(file);
+    })
+    .catch((e: unknown) => {
+      setChildren(body, h('p', { class: 'error', role: 'alert' }, `Could not load this resort. ${e instanceof Error ? e.message : ''}`));
+    });
+
+  function build(file: ResortFile): void {
+    const dayByDate = new Map(file.days.map((d) => [d.date, d]));
+    let date = resolveDate(
+      file.days.map((d) => d.date),
+      file.days.map((d) => d.kind),
+      session.date,
+    );
+    session.date = date;
+    let userPicked = false;
+    let selected: RoseCoord = (() => {
+      const b = bestCell(dayByDate.get(date) as Day);
+      return { band: b.band, aspect: b.aspect };
+    })();
+    const currentDay = () => dayByDate.get(date) as Day;
+    const cellAt = (c: RoseCoord) => currentDay().cells.find((x) => x.band === c.band && x.aspect === c.aspect) as Cell;
+
+    const headline = h('p', { class: 'day-headline' });
+    const confidence = h('p', { class: 'small' });
+    const whyPanel = h('div', { class: 'why-panel', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    const tableHost = h('div', {});
+    const summaryHost = h('div', {});
+    const heading3 = h('h3', { class: 'sub' });
+
+    const rose: Rose = createRose({
+      cells: currentDay().cells,
+      elevations,
+      selected,
+      onSelect(c) {
+        userPicked = true;
+        selected = c;
+        renderWhy(whyPanel, cellAt(c), elevations[c.band]);
+        paintTable();
+      },
+    });
+
+    const terrain: TerrainSection = createTerrainSection(store.getTerrain(id), currentDay().cells);
+    const timeline = createTimeline(file.hourly);
+
+    function paintTable(): void {
+      setChildren(tableHost, renderRoseTable(currentDay(), elevations, selected));
+    }
+
+    function paintDay(): void {
+      const d = currentDay();
+      if (!userPicked) {
+        const b = bestCell(d);
+        selected = { band: b.band, aspect: b.aspect };
+      }
+      setChildren(headline, d.headline);
+      setChildren(confidence, `Confidence: ${d.confidence}. ${d.kind === 'past' ? 'This day is in the past (model analysis).' : d.kind === 'today' ? 'Snapshot at 09:00 local time, first lifts.' : 'Forecast; confidence falls with lead time.'}`);
+      setChildren(heading3, `Powder on ${dayParts(d.date).long}`);
+      rose.setCells(d.cells);
+      rose.select(selected);
+      renderWhy(whyPanel, cellAt(selected), elevations[selected.band]);
+      paintTable();
+      setChildren(summaryHost, renderBandSummary(d, elevations));
+      terrain.setDay(d.cells);
+    }
+
+    const strip: DayStrip = createDayStrip({
+      items: file.days.map((d) => ({ date: d.date, kind: d.kind, badge: String(bestCell(d).score) })),
+      selected: date,
+      label: 'Day',
+      onSelect(next) {
+        date = next;
+        session.date = next;
+        ctx.replaceHash(buildHash({ name: 'resort', id, day: next }));
+        paintDay();
+      },
+    });
+
+    clear(body);
+    body.append(
+      h('div', { class: 'controls' }, strip.el),
+      headline,
+      confidence,
+      h(
+        'section',
+        { class: 'card', 'aria-labelledby': 'rose-heading' },
+        h('h2', { id: 'rose-heading' }, 'Powder by aspect and elevation'),
+        heading3,
+        h('div', { class: 'rose-layout' }, rose.el, h('div', { class: 'why-wrap' }, h('h3', { class: 'visually-hidden' }, 'Why this score'), whyPanel)),
+        h('h3', { class: 'sub' }, 'The same scores as a table'),
+        tableHost,
+      ),
+      h('section', { class: 'card', 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), summaryHost),
+      h('section', { class: 'card', 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), timeline.el),
+      terrain.el,
+      renderAvalancheSection(file.avalanche),
+      renderProvenance(file, store.sample),
+    );
+    paintDay();
+    timeline.reveal();
+  }
+
+  return view;
+}

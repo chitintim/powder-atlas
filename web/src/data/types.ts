@@ -1,0 +1,251 @@
+/**
+ * Types mirroring docs/design/00_contract_v0.md. Change them only together with the contract.
+ */
+
+export const BAND_KEYS = ['base', 'mid', 'top'] as const;
+export type BandKey = (typeof BAND_KEYS)[number];
+
+export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+export type Aspect = (typeof ASPECTS)[number];
+
+export const SNOW_CLASSES = [
+  'cold_powder',
+  'powder',
+  'heavy_powder',
+  'settled_powder',
+  'wind_affected',
+  'wind_slab',
+  'dust_on_crust',
+  'sun_crust',
+  'melt_freeze_crust',
+  'rain_crust',
+  'wet_snow',
+  'firm',
+  'unknown',
+] as const;
+export type SnowClass = (typeof SNOW_CLASSES)[number];
+
+export const FLAGS = [
+  'wind_affected',
+  'wind_loaded',
+  'wind_scoured',
+  'sun_affected',
+  'rain_on_snow',
+  'refrozen',
+  'upside_down',
+  'right_side_up',
+  'thin_cover_unknown',
+  'rain_snow_line_near',
+] as const;
+export type Flag = (typeof FLAGS)[number];
+
+export const COMPONENT_KEYS = ['depth', 'density', 'wind', 'surface', 'layering', 'underneath'] as const;
+export type ComponentKey = (typeof COMPONENT_KEYS)[number];
+export type Components = Record<ComponentKey, number>;
+
+export const DAY_KINDS = ['past', 'today', 'forecast'] as const;
+export type DayKind = (typeof DAY_KINDS)[number];
+export const CONFIDENCES = ['low', 'medium', 'high'] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+
+/** Days in every file: 3 past, today, 6 forecast (contract, "Grid"). */
+export const DAY_COUNT = 10;
+/** Index of "today" in the 10-day list. */
+export const TODAY_INDEX = 3;
+
+export interface Elevation {
+  base_m: number;
+  mid_m: number;
+  top_m: number;
+}
+
+export interface CellRef {
+  band: BandKey;
+  aspect: Aspect;
+}
+
+export interface OutlookDay {
+  date: string;
+  best_score: number;
+  best_cell: CellRef;
+  class: SnowClass;
+  new_snow_24h_cm: number | null;
+  headline: string;
+}
+
+export interface IndexResort {
+  id: string;
+  name: string;
+  name_local: string | null;
+  country: string;
+  region: string;
+  timezone: string;
+  lat: number;
+  lon: number;
+  elevation: Elevation;
+  outlook: OutlookDay[];
+}
+
+export interface IndexFile {
+  schema_version: 1;
+  generated_at: string;
+  attribution: string[];
+  resorts: IndexResort[];
+}
+
+export interface Cell {
+  band: BandKey;
+  aspect: Aspect;
+  score: number;
+  class: SnowClass;
+  powder_depth_cm: number | null;
+  surface_density_kg_m3: number | null;
+  components: Components;
+  flags: Flag[];
+  why: string[];
+}
+
+export interface BandSummary {
+  band: BandKey;
+  new_snow_24h_cm: number | null;
+  new_snow_72h_cm: number | null;
+  new_snow_density_kg_m3: number | null;
+  refill_lift_hours_cm: number | null;
+  temp_min_c: number | null;
+  temp_max_c: number | null;
+  wet_bulb_max_c: number | null;
+  wind_max_kmh: number | null;
+  wind_dir_deg: number | null;
+  rain_mm: number | null;
+  freezing_level_m: number | null;
+  sunshine_h: number | null;
+}
+
+export interface Day {
+  date: string;
+  kind: DayKind;
+  headline: string;
+  confidence: Confidence;
+  bands_summary: BandSummary[];
+  cells: Cell[];
+}
+
+export interface HourlyBand {
+  temp_c: (number | null)[];
+  wet_bulb_c: (number | null)[];
+  snowfall_cm: (number | null)[];
+  rain_mm: (number | null)[];
+  wind_kmh: (number | null)[];
+  wind_dir_deg: (number | null)[];
+  new_snow_density_kg_m3: (number | null)[];
+}
+
+export interface Hourly {
+  time: string[];
+  freezing_level_m: (number | null)[];
+  cloud_cover_pct: (number | null)[];
+  bands: Record<BandKey, HourlyBand>;
+}
+
+export interface Source {
+  provider: string;
+  model: string;
+  role: string;
+  hours: [number, number];
+  licence: string;
+}
+
+/** The registry entry, verbatim. Only the fields the UI reads are typed. */
+export interface RegistryResort {
+  id: string;
+  name: string;
+  name_local: string | null;
+  country: string;
+  region: string;
+  admin?: string;
+  timezone: string;
+  lat: number;
+  lon: number;
+  elevation: Elevation;
+  notes?: string;
+  [extra: string]: unknown;
+}
+
+/**
+ * Placeholder for the avalanche stage (D10). A later agent replaces this with the real shape.
+ * The UI treats any non-null value as "data present" and shows only the fields below.
+ */
+export interface AvalancheBulletin {
+  source: string;
+  url: string | null;
+  issued_at: string | null;
+  valid_until: string | null;
+  [extra: string]: unknown;
+}
+
+export interface ResortFile {
+  schema_version: 1;
+  id: string;
+  resort: RegistryResort;
+  generated_at: string;
+  sources: Source[];
+  attribution: string[];
+  bands: { key: BandKey; elevation_m: number }[];
+  aspects: Aspect[];
+  days: Day[];
+  hourly: Hourly;
+  avalanche: AvalancheBulletin | null;
+  notes: string[];
+}
+
+// ---- terrain (web/public/terrain/{id}.json) ---------------------------------
+
+export type Position = [number, number] | [number, number, number];
+
+export interface LineStringGeometry {
+  type: 'LineString';
+  coordinates: Position[];
+}
+
+export interface RunProperties {
+  id: string;
+  name: string | null;
+  difficulty: string | null;
+  piste_type: string | null;
+  grooming: string | null;
+  length_m: number | null;
+  elev_min_m: number | null;
+  elev_max_m: number | null;
+  slope_mean_deg: number | null;
+  slope_max_deg: number | null;
+  aspect: Aspect | null;
+  band: BandKey | null;
+}
+
+export interface LiftProperties {
+  id: string;
+  name: string | null;
+  aerialway: string | null;
+}
+
+export interface Feature<G, P> {
+  type: 'Feature';
+  geometry: G;
+  properties: P;
+}
+
+export interface FeatureCollection<F> {
+  type: 'FeatureCollection';
+  features: F[];
+}
+
+export type RunFeature = Feature<LineStringGeometry, RunProperties>;
+export type LiftFeature = Feature<LineStringGeometry, LiftProperties>;
+
+export interface TerrainFile {
+  schema_version: 1;
+  id: string;
+  attribution: string[];
+  runs: FeatureCollection<RunFeature>;
+  lifts: FeatureCollection<LiftFeature>;
+}

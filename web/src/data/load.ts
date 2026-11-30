@@ -1,0 +1,75 @@
+/**
+ * Fetches pipeline files relative to the page. If data/index.json is missing the
+ * app falls back to the bundled sample data and says so (sample flag).
+ */
+import type { IndexFile, ResortFile, TerrainFile } from './types';
+import { validateIndex, validateResortFile, validateTerrain } from './validate';
+
+export type FetchLike = (url: string) => Promise<Response>;
+
+export interface LoadedIndex {
+  index: IndexFile;
+  /** True when the real data was missing and the bundled sample is shown. */
+  sample: boolean;
+}
+
+export class DataLoadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DataLoadError';
+  }
+}
+
+function resolve(path: string): string {
+  const base = typeof document !== 'undefined' ? document.baseURI : 'http://localhost/';
+  return new URL(path, base).toString();
+}
+
+/**
+ * Returns parsed JSON, or null when the file is "not there": HTTP 404, or a 200 that
+ * is not JSON (a dev server answering a missing file with index.html).
+ * Other HTTP errors and broken JSON from a JSON content type throw.
+ */
+export async function fetchJsonOrNull(path: string, fetchFn: FetchLike = (u) => fetch(u)): Promise<unknown | null> {
+  let res: Response;
+  try {
+    res = await fetchFn(resolve(path));
+  } catch {
+    throw new DataLoadError(`Could not reach ${path}. Check your connection.`);
+  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new DataLoadError(`Could not load ${path} (HTTP ${res.status}).`);
+  const text = await res.text();
+  const type = res.headers.get('content-type') ?? '';
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    if (type.includes('text/html') || /^\s*</.test(text)) return null;
+    throw new DataLoadError(`${path} is not valid JSON.`);
+  }
+}
+
+export async function loadIndex(fetchFn?: FetchLike): Promise<LoadedIndex> {
+  const real = await fetchJsonOrNull('data/index.json', fetchFn);
+  if (real !== null) return { index: validateIndex(real), sample: false };
+  const sample = await fetchJsonOrNull('sample-data/index.json', fetchFn);
+  if (sample === null) throw new DataLoadError('No forecast data found, and the bundled sample data is missing.');
+  return { index: validateIndex(sample), sample: true };
+}
+
+export async function loadResort(id: string, sample: boolean, fetchFn?: FetchLike): Promise<ResortFile> {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new DataLoadError(`"${id}" is not a valid resort id.`);
+  const path = sample ? `sample-data/resorts/${id}.json` : `data/resorts/${id}.json`;
+  const raw = await fetchJsonOrNull(path, fetchFn);
+  if (raw === null) throw new DataLoadError(`No data file for "${id}".`);
+  const file = validateResortFile(raw);
+  if (file.id !== id) throw new DataLoadError(`The file for "${id}" says it is "${file.id}".`);
+  return file;
+}
+
+/** Terrain is optional: returns null when there is no file for this resort. */
+export async function loadTerrain(id: string, fetchFn?: FetchLike): Promise<TerrainFile | null> {
+  if (!/^[a-z0-9-]+$/.test(id)) return null;
+  const raw = await fetchJsonOrNull(`terrain/${id}.json`, fetchFn);
+  return raw === null ? null : validateTerrain(raw);
+}
