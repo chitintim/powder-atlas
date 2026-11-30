@@ -190,3 +190,46 @@ def test_write_resort(tmp_path, ht_xml):
     p = write_resort(doc, tmp_path)
     assert p.name == "val-disere.json"
     assert json.loads(p.read_text(encoding="utf-8"))["resort_id"] == "val-disere"
+
+
+def _run_with(monkeypatch, tmp_path, ht_xml, *, fetch):
+    template = parse_bra(ht_xml, "https://src/x.xml")
+    monkeypatch.setattr(
+        run_mod,
+        "find_latest",
+        lambda names, today, offline: ({n: f"https://src/{n}.xml" for n in names}, today),
+    )
+    monkeypatch.setattr(run_mod, "fetch_bulletin", lambda url, offline: fetch(url, template))
+    return run_mod.main(
+        ["--offline", "--now", "2026-11-29T12:00:00Z", "--out", str(tmp_path)],
+    )
+
+
+def test_run_exits_nonzero_when_a_listed_bulletin_cannot_be_fetched(
+    tmp_path, monkeypatch, ht_xml, capsys
+):
+    def fetch(url, template):
+        if url.endswith("Vanoise.xml"):
+            raise RuntimeError("live request cap (80) reached")
+        return template.model_copy(update={"massif_name": url.rsplit("/", 1)[1][:-4]})
+
+    assert _run_with(monkeypatch, tmp_path, ht_xml, fetch=fetch) == 1
+    assert "FAILED" in capsys.readouterr().err
+    docs = [ResortAvalanche.model_validate_json(p.read_text("utf-8")) for p in tmp_path.glob("*")]
+    assert {d.status for d in docs if d.region.name == "Vanoise"} == {"link_only"}
+    assert all(d.bulletin is None for d in docs if d.status == "link_only")
+
+
+def test_run_turns_unreadable_bulletin_into_link_only(tmp_path, monkeypatch, ht_xml):
+    def fetch(url, template):
+        return parse_bra(ht_xml.replace('RISQUEMAXI="2"', 'RISQUEMAXI="1"'), url)
+
+    assert _run_with(monkeypatch, tmp_path, ht_xml, fetch=fetch) == 1
+    docs = [ResortAvalanche.model_validate_json(p.read_text("utf-8")) for p in tmp_path.glob("*")]
+    mf = [d for d in docs if d.provider == "meteo-france"]
+    assert mf and all(d.status == "link_only" and d.bulletin is None for d in mf)
+    assert "could not be read" in mf[0].message
+
+
+def test_run_exits_zero_when_all_fetched(tmp_path, monkeypatch, ht_xml):
+    assert _run_with(monkeypatch, tmp_path, ht_xml, fetch=lambda u, t: t) == 0

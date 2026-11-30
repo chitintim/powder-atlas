@@ -55,7 +55,10 @@ BBOX_PAD_DEG = 0.005  # for features that list no ski area
 
 def _coords3(geom: dict):
     c = np.asarray(geom["coordinates"], dtype=float)
-    if c.ndim != 2 or c.shape[1] < 3 or len(c) < 2:
+    if c.ndim != 2 or c.shape[1] < 3:
+        return None
+    c = c[np.isfinite(c[:, :3]).all(axis=1)]  # drop points with a NaN/inf coordinate or height
+    if len(c) < 2:
         return None
     return c[:, 0], c[:, 1], c[:, 2]
 
@@ -106,6 +109,16 @@ def _short_id(props: dict) -> str:
     return str(props["id"])[:12]
 
 
+def _flat_coords(geom: dict) -> np.ndarray:
+    """Positions of a geometry as an (n, >=2) array: a line, or the outer ring(s) of a polygon."""
+    t, c = geom["type"], geom["coordinates"]
+    if t == "Polygon":
+        c = c[0]
+    elif t == "MultiPolygon":
+        c = [pt for poly in c for pt in poly[0]]
+    return np.asarray(c, dtype=float)
+
+
 def claim_resorts(feature: dict, resorts, in_ids: dict[str, set[str]]) -> str | None:
     """Pick the single resort that owns a feature, or None.
 
@@ -115,7 +128,7 @@ def claim_resorts(feature: dict, resorts, in_ids: dict[str, set[str]]) -> str | 
     With several claimants the nearest registry point to the feature's mean position wins.
     """
     props = feature["properties"]
-    coords = np.asarray(feature["geometry"]["coordinates"], dtype=float)
+    coords = _flat_coords(feature["geometry"])
     mlon, mlat = float(coords[:, 0].mean()), float(coords[:, 1].mean())
     listed = {a["properties"]["id"] for a in props.get("skiAreas", [])}
     claim = [r for r in resorts if listed & in_ids[r.id]]
@@ -134,17 +147,31 @@ def claim_resorts(feature: dict, resorts, in_ids: dict[str, set[str]]) -> str | 
     return best.id
 
 
-def collect(resorts, cache_dir: Path = CACHE_DIR):
-    """Assign cached runs and lifts to resorts. Returns (runs_by_id, lifts_by_id, skipped)."""
+def collect(resorts, cache_dir: Path = CACHE_DIR, polygons: Counter | None = None):
+    """Assign cached runs and lifts to resorts. Returns (runs_by_id, lifts_by_id, skipped).
+
+    Operating ski runs mapped as areas (Polygon) are not drawn; they are counted per resort
+    into ``polygons`` when given.
+    """
     in_ids = {r.id: set(r.ids.openskimap) for r in resorts}
     runs: dict[str, list[dict]] = {r.id: [] for r in resorts}
     lifts: dict[str, list[dict]] = {r.id: [] for r in resorts}
     skipped: Counter = Counter()
+    polygons = Counter() if polygons is None else polygons
     for kind, sink in (("runs", runs), ("lifts", lifts)):
         for f in read_cached(kind, cache_dir):
             p = f["properties"]
             if f["geometry"]["type"] != "LineString":
                 skipped[f"{kind}:not_line"] += 1
+                if (
+                    kind == "runs"
+                    and f["geometry"]["type"] in ("Polygon", "MultiPolygon")
+                    and p.get("status") == "operating"
+                    and _piste_type(p.get("uses", [])) is not None
+                ):
+                    rid = claim_resorts(f, resorts, in_ids)
+                    if rid is not None:
+                        polygons[rid] += 1
                 continue
             if p.get("status") != "operating":
                 skipped[f"{kind}:not_operating"] += 1
@@ -209,12 +236,10 @@ def build_resort(resort, raw_runs, raw_lifts, tol_m: float = BASE_TOL_M, generat
         )
     for f in raw_lifts:
         p = f["properties"]
-        c = _coords3(f["geometry"])
         arr = np.asarray(f["geometry"]["coordinates"], dtype=float)
         lon, lat = arr[:, 0], arr[:, 1]
         if len(lon) < 2 or float(g.path_lengths_m(lon, lat).sum()) < 30:
             continue
-        del c
         idx = g.simplify_indices(lon, lat, tol_m)
         lift_feats.append(
             {
@@ -241,22 +266,20 @@ def build_resort(resort, raw_runs, raw_lifts, tol_m: float = BASE_TOL_M, generat
 
 
 def dumps(doc: dict) -> str:
-    return json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
 def build_sized(resort, raw_runs, raw_lifts, generated_at):
-    """Build with the base tolerance; raise it for mega-resorts that are too big."""
-    tol = BASE_TOL_M
+    """Build with the base tolerance; raise it for mega-resorts until under the hard limit."""
+    size = 0
     for tol in (BASE_TOL_M, 10.0, 12.0, 15.0, 20.0, 25.0):
         doc, dropped = build_resort(resort, raw_runs, raw_lifts, tol, generated_at)
         size = len(dumps(doc).encode())
-        if size <= SOFT_LIMIT_BYTES and tol == BASE_TOL_M:
-            break
-        if size <= HARD_LIMIT_BYTES and tol >= 10.0:
-            break
-        if tol == BASE_TOL_M and size <= HARD_LIMIT_BYTES:
-            break
-    return doc, dropped, size
+        if size <= HARD_LIMIT_BYTES:
+            if size > SOFT_LIMIT_BYTES:
+                print(f"{resort.id}: {size} B is over the soft limit (tolerance {tol} m)")
+            return doc, dropped, size
+    raise ValueError(f"{resort.id}: {size} B at 25 m tolerance, over {HARD_LIMIT_BYTES} B")
 
 
 def camera_for(resort, runs: list[dict], hints: dict[str, dict]) -> dict:
@@ -305,7 +328,7 @@ def load_hints() -> dict[str, dict]:
     }
 
 
-def index_entry(resort, doc: dict, hints: dict) -> dict:
+def index_entry(resort, doc: dict, hints: dict, polygon_runs_skipped: int = 0) -> dict:
     feats = doc["runs"]["features"]
     by_aspect = Counter(f["properties"]["aspect"] or "flat" for f in feats)
     by_band = Counter(f["properties"]["band"] for f in feats)
@@ -319,6 +342,7 @@ def index_entry(resort, doc: dict, hints: dict) -> dict:
         "bbox": list(resort.bbox),
         "camera": camera_for(resort, feats, hints),
         "bytes": len(dumps(doc).encode()),
+        "polygon_runs_skipped": polygon_runs_skipped,
     }
     entry["coverage"] = (
         "sparse OSM data" if n < 10 else "OSM piste data (mapping quality varies by area)"
@@ -336,7 +360,8 @@ def main(argv: list[str] | None = None) -> int:
     resorts = load_registry().resorts
     if args.fetch:
         print(json.dumps(fetch_all(resorts), indent=1))
-    runs, lifts, skipped = collect(resorts)
+    polygons: Counter = Counter()
+    runs, lifts, skipped = collect(resorts, polygons=polygons)
     print("skipped:", skipped)
     hints = load_hints()
     generated_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -350,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         doc, dropped, size = build_sized(r, runs[r.id], lifts[r.id], generated_at)
         (args.out / f"{r.id}.json").write_text(dumps(doc) + "\n", encoding="utf-8")
-        entries[r.id] = index_entry(r, doc, hints)
+        entries[r.id] = index_entry(r, doc, hints, polygons[r.id])
         print(
             f"{r.id:22s} runs={entries[r.id]['run_count']:4d}"
             f" lifts={entries[r.id]['lift_count']:3d}"

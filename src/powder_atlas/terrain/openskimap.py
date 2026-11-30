@@ -69,6 +69,17 @@ class Target:
         return False
 
 
+def _last_feature_line(pending: bytes) -> bytes:
+    """The final line may share its line with the closing ``]}`` of the FeatureCollection."""
+    line = pending.rstrip(b",\r\n ")
+    try:
+        json.loads(line)
+    except ValueError:
+        if line.endswith(b"]}"):
+            line = line[:-2].rstrip(b",\r ")
+    return line
+
+
 def stream_filter(kind: str, target: Target, out_path: Path, *, timeout: float = 120.0) -> dict:
     """Download ``{kind}.geojson`` as a stream, write matching lines to ``out_path``.
 
@@ -102,11 +113,9 @@ def stream_filter(kind: str, target: Target, out_path: Path, *, timeout: float =
                     kept += 1
         if pending.startswith(b'{"type":"Feature"'):
             seen += 1
-            line = pending.rstrip(b",\r ]}")
-            if not line.endswith(b"}"):
-                line += b"}"
-            if target.wants(pending.rstrip(b",\r ")):
-                fh.write(pending.rstrip(b",\r ") + b"\n")
+            line = _last_feature_line(pending)
+            if target.wants(line):
+                fh.write(line + b"\n")
                 kept += 1
         wire = resp.num_bytes_downloaded
     tmp.replace(out_path)

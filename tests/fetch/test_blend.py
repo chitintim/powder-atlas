@@ -296,3 +296,15 @@ def test_real_multimodel_alps_response_blends_across_the_horizon_seam():
     )
     assert list(fc.model_by_hour["profile"][3:]) == ["ecmwf_ifs025"] * 3
     assert np.isnan(fc.temp_c[4, 2]) and np.isfinite(fc.temp_c[4, [1, 5]]).all()
+
+
+def test_hours_in_local_day_handles_daylight_saving_days():
+    from zoneinfo import ZoneInfo
+
+    from powder_atlas.fetch.models import _hours_in_local_day
+
+    paris = ZoneInfo("Europe/Paris")
+    assert _hours_in_local_day(np.datetime64("2027-03-28", "D"), paris) == 23
+    assert _hours_in_local_day(np.datetime64("2026-10-25", "D"), paris) == 25
+    assert _hours_in_local_day(np.datetime64("2027-01-10", "D"), paris) == 24
+    assert _hours_in_local_day(np.datetime64("2027-03-28", "D"), ZoneInfo("Asia/Tokyo")) == 24

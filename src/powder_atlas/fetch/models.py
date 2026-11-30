@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -100,6 +100,15 @@ class SourceInfo:
     @classmethod
     def from_dict(cls, d: dict) -> SourceInfo:
         return cls(**d)
+
+
+def _hours_in_local_day(day: np.datetime64, zone: ZoneInfo) -> int:
+    """24, or 23 / 25 on the day clocks change."""
+    d = datetime.fromisoformat(str(day))
+    nxt = d + timedelta(days=1)
+    start = d.replace(tzinfo=zone).astimezone(UTC)
+    end = nxt.replace(tzinfo=zone).astimezone(UTC)
+    return round((end - start).total_seconds() / 3600)
 
 
 @dataclass(frozen=True, eq=False)
@@ -206,9 +215,9 @@ class ResortForecast:
         """Per local-day precipitation totals for every model and for the blend.
 
         Returns ``(days, totals)``; ``days`` is ``datetime64[D]`` (local dates) and
-        ``totals`` maps model id (and ``"blend"``) to mm per day. A day with fewer than 24
-        finite hours gets ``NaN`` for that series. An hourly stamp belongs to the day in which
-        its interval STARTS (stamp - 1 h).
+        ``totals`` maps model id (and ``"blend"``) to mm per day. A day without all of its hours
+        (24, or 23 / 25 on a daylight-saving change) finite gets ``NaN`` for that series. An
+        hourly stamp belongs to the day in which its interval STARTS (stamp - 1 h).
         """
         zone = ZoneInfo(tz or self.timezone)
         starts = (self.time_utc - np.timedelta64(1, "h")).astype("datetime64[s]").astype("int64")
@@ -225,7 +234,7 @@ class ResortForecast:
             tot = np.full(len(days), np.nan)
             for i, d in enumerate(days):
                 sel = arr[local_day == d]
-                if sel.size >= 24 and np.isfinite(sel).all():
+                if sel.size >= _hours_in_local_day(d, zone) and np.isfinite(sel).all():
                     tot[i] = float(sel.sum())
             out[name] = tot
         return days, out

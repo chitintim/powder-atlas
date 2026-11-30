@@ -98,6 +98,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"  {d.resort_id:22s} {d.region.name:18s} {d.status:8s} "
                 f"issued {d.bulletin.issued_at} max {d.bulletin.danger.max}"
             )
+    # A massif whose bulletin was listed but could not be loaded or read is a failed run,
+    # also when the request cap was hit first. Resorts keep their official link meanwhile.
+    bad = [d.resort_id for d in docs if d.provider == "meteo-france" and d.status == "link_only"]
+    if bad:
+        print(
+            f"FAILED: {len(bad)} resort(s) could not get their bulletin: {', '.join(bad)}",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 

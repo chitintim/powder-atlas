@@ -9,6 +9,7 @@ import argparse
 import sys
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from powder_atlas.fetch.blend import ModelSeries, blend_series, parse_location
@@ -19,6 +20,7 @@ from powder_atlas.fetch.openmeteo import (
     BudgetExceeded,
     OpenMeteoClient,
     OpenMeteoError,
+    RateLimited,
 )
 from powder_atlas.fetch.plan import LEVELS_HPA, plan_for_region
 from powder_atlas.registry.load import load_registry
@@ -27,7 +29,16 @@ from powder_atlas.registry.models import Registry
 CHUNK = 12  # locations per request
 
 
-def fetch_all(
+@dataclass
+class FetchOutcome:
+    """Result of :func:`fetch_resorts`: what worked, what did not, and why a run stopped early."""
+
+    forecasts: dict[str, ResortForecast] = field(default_factory=dict)
+    errors: dict[str, str] = field(default_factory=dict)  # resort id -> one-line reason
+    stopped: OpenMeteoError | None = None  # rate limit or budget: no further requests were made
+
+
+def fetch_resorts(
     registry: Registry,
     *,
     resort_ids: list[str] | None = None,
@@ -35,14 +46,20 @@ def fetch_all(
     budget: float = DEFAULT_BUDGET,
     client: OpenMeteoClient | None = None,
     log: Callable[[str], None] | None = None,
-) -> dict[str, ResortForecast]:
-    """Fetch and blend all (or the chosen) resorts. Returns ``{resort_id: ResortForecast}``."""
+) -> FetchOutcome:
+    """Fetch and blend all (or the chosen) resorts, one resort failing never stops the others.
+
+    A request that fails for one chunk (for example a 400) marks the resorts of that chunk as
+    failed and the run goes on. A rate limit or budget stop ends the requests; resorts whose
+    models were all fetched before that are still blended and returned.
+    """
     by_id = registry.by_id()
     wanted = resort_ids if resort_ids else [r.id for r in registry.resorts]
     unknown = [i for i in wanted if i not in by_id]
     if unknown:
         raise KeyError(f"unknown resort id(s): {', '.join(unknown)}")
     resorts = [by_id[i] for i in wanted]
+    outcome = FetchOutcome()
 
     own = client is None
     client = client or OpenMeteoClient(cache_dir, budget=budget)
@@ -56,37 +73,87 @@ def fetch_all(
 
         series: dict[str, list[ModelSeries]] = defaultdict(list)
         for (plan_key, model_id), members in groups.items():
+            if outcome.stopped:
+                break
             plan = plan_for_region(members[0].region)
             spec = plan.spec(model_id)
             hourly = spec.hourly_variables()
             for i in range(0, len(members), CHUNK):
-                chunk = members[i : i + CHUNK]
-                locs, fetched_at = client.forecast(
-                    [r.lat for r in chunk], [r.lon for r in chunk], model_id, hourly
-                )
-                if len(locs) != len(chunk):
-                    raise OpenMeteoError(
-                        f"asked for {len(chunk)} locations, got {len(locs)} ({model_id})"
+                chunk = [r for r in members[i : i + CHUNK] if r.id not in outcome.errors]
+                if not chunk:
+                    continue
+                try:
+                    locs, fetched_at = client.forecast(
+                        [r.lat for r in chunk], [r.lon for r in chunk], model_id, hourly
                     )
+                    if len(locs) != len(chunk):
+                        raise OpenMeteoError(
+                            f"asked for {len(chunk)} locations, got {len(locs)} ({model_id})"
+                        )
+                except (RateLimited, BudgetExceeded) as e:
+                    outcome.stopped = e
+                    break
+                except OpenMeteoError as e:
+                    for r in chunk:
+                        outcome.errors[r.id] = f"{model_id}: {e}"
+                    continue
                 for r, loc in zip(chunk, locs, strict=True):
-                    series[r.id].append(
-                        parse_location(loc, model_id, fetched_at, levels=LEVELS_HPA)
-                    )
+                    try:
+                        series[r.id].append(
+                            parse_location(loc, model_id, fetched_at, levels=LEVELS_HPA)
+                        )
+                    except Exception as e:  # one bad location must not hide the others
+                        outcome.errors[r.id] = f"{model_id}: {type(e).__name__}: {e}"
                 if log:
                     log(f"  {plan_key}/{model_id}: {len(chunk)} resorts, spent {client.spent:.1f}")
 
-        out: dict[str, ResortForecast] = {}
         for r in resorts:
+            if r.id in outcome.errors:
+                continue
             plan = plan_for_region(r.region)
+            if len(series[r.id]) != len(plan.models):
+                why = f"stopped before all models were fetched: {outcome.stopped}"
+                outcome.errors[r.id] = why
+                continue
             order = {m.id: i for i, m in enumerate(plan.models)}
-            ss = sorted(series[r.id], key=lambda s: order[s.model_id])
-            fc = blend_series(r.id, r.timezone, ss, plan)
-            fc.validate()
-            out[r.id] = fc
-        return out
+            try:
+                ss = sorted(series[r.id], key=lambda s: order[s.model_id])
+                fc = blend_series(r.id, r.timezone, ss, plan)
+                fc.validate()
+            except Exception as e:
+                outcome.errors[r.id] = f"{type(e).__name__}: {e}"
+                continue
+            outcome.forecasts[r.id] = fc
+        return outcome
     finally:
         if own:
             client.close()
+
+
+def fetch_all(
+    registry: Registry,
+    *,
+    resort_ids: list[str] | None = None,
+    cache_dir: str | Path = DEFAULT_CACHE_DIR,
+    budget: float = DEFAULT_BUDGET,
+    client: OpenMeteoClient | None = None,
+    log: Callable[[str], None] | None = None,
+) -> dict[str, ResortForecast]:
+    """All-or-nothing wrapper over :func:`fetch_resorts`: raises on the first problem."""
+    out = fetch_resorts(
+        registry,
+        resort_ids=resort_ids,
+        cache_dir=cache_dir,
+        budget=budget,
+        client=client,
+        log=log,
+    )
+    if out.stopped:
+        raise out.stopped
+    if out.errors:
+        rid, msg = next(iter(out.errors.items()))
+        raise OpenMeteoError(f"{rid}: {msg}")
+    return out.forecasts
 
 
 def summary_line(fc: ResortForecast) -> str:
@@ -118,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     registry = load_registry()
     client = OpenMeteoClient(args.cache_dir, budget=args.budget)
     try:
-        result = fetch_all(
+        outcome = fetch_resorts(
             registry,
             resort_ids=args.resort,
             cache_dir=args.cache_dir,
@@ -126,24 +193,26 @@ def main(argv: list[str] | None = None) -> int:
             client=client,
             log=print,
         )
-    except BudgetExceeded as e:
-        print(f"BUDGET STOP: {e}", file=sys.stderr)
-        return 3
-    except OpenMeteoError as e:
-        print(f"FETCH STOP: {e}", file=sys.stderr)
-        return 2
     finally:
         client.close()
 
-    for rid, fc in result.items():
+    for rid, fc in outcome.forecasts.items():
         fc.to_npz(out_dir / f"{rid}.npz")
         print(summary_line(fc))
     print(
-        f"{len(result)} resorts -> {out_dir}; weighted cost {client.spent:.1f} "
+        f"{len(outcome.forecasts)} resorts -> {out_dir}; weighted cost {client.spent:.1f} "
         f"({client.requests} requests, {client.cache_hits} cache hits). "
         "Weather data by Open-Meteo.com (CC BY 4.0)."
     )
-    return 0
+    if outcome.errors:
+        print(f"failed: {sorted(outcome.errors)}", file=sys.stderr)
+        for rid, msg in outcome.errors.items():
+            print(f"FAILED {rid}: {msg}", file=sys.stderr)
+    if outcome.stopped:
+        kind = "BUDGET STOP" if isinstance(outcome.stopped, BudgetExceeded) else "FETCH STOP"
+        print(f"{kind}: {outcome.stopped}", file=sys.stderr)
+        return 3 if isinstance(outcome.stopped, BudgetExceeded) else 2
+    return 1 if outcome.errors else 0
 
 
 if __name__ == "__main__":

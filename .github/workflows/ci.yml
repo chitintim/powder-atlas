@@ -21,10 +21,13 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: uv sync --locked
+      # All groups: the terrain (Pillow) and ml (pandas, ...) tests must run, not skip.
+      - run: uv sync --locked --all-groups
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest
+      - run: uv run pytest -q -rs --junitxml=pytest-report.xml
+      # Fails when anything was skipped that is not on the allow-list in that file.
+      - run: uv run python .github/scripts/check_skips.py pytest-report.xml
 
   web:
     runs-on: ubuntu-latest

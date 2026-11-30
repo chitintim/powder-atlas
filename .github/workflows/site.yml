@@ -77,6 +77,18 @@ jobs:
           if n < 30 or files < 30:
               sys.exit(f'FAIL: {n} resorts in index.json, {files} resort files; need 30+')
           print(f'OK: {n} resorts in index.json, {files} resort files')
+          from collections import Counter
+          status = Counter(
+              json.loads(f.read_text())['status'] for f in (root / 'resorts').glob('*.json')
+          )
+          print('resort file status:', dict(status))
+          if status.get('stale'):
+              sys.exit('FAIL: stale resort files, the weather data is too old')
+          av = Counter(
+              json.loads(f.read_text())['status']
+              for f in (root / 'avalanche').glob('*.json') if f.name != 'index.json'
+          )
+          print('avalanche file status:', dict(av))
           "
 
       - uses: actions/setup-node@v7

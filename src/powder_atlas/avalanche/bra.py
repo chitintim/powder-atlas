@@ -61,10 +61,29 @@ def _level(v: str | None) -> int | None:
     return n if n is not None and 1 <= n <= 5 else None
 
 
+class BulletinParseError(ValueError):
+    """The bulletin cannot be read safely. The resort falls back to the official link."""
+
+
+def _strict_level(v: str | None, what: str) -> int:
+    """A danger level that must be an integer 1-5 exactly as published, else an error."""
+    try:
+        n = int(v.strip()) if v is not None else None
+    except ValueError:
+        n = None
+    if n is None or not 1 <= n <= 5:
+        raise BulletinParseError(f"{what} is not an integer 1-5: {v!r}")
+    return n
+
+
 def _dt(v: str | None) -> datetime | None:
+    """Parse a bulletin time. A published UTC offset is converted, none means Paris local."""
     if not v:
         return None
-    return datetime.fromisoformat(v).replace(tzinfo=PARIS)
+    dt = datetime.fromisoformat(v)
+    if dt.tzinfo is not None:
+        return dt.astimezone(PARIS)
+    return dt.replace(tzinfo=PARIS)
 
 
 def _text(el: ET.Element | None) -> str | None:
@@ -75,25 +94,36 @@ def _text(el: ET.Element | None) -> str | None:
 
 
 def _parse_danger(root: ET.Element) -> Danger:
+    """Danger block, fail closed: any doubt about the rating raises BulletinParseError.
+
+    The published maximum (RISQUEMAXI) must be an integer 1-5, the elevation rows must be
+    complete, and the maximum must equal the highest level in the rows and the evolutions.
+    Never a partial rating.
+    """
     r = root.find("CARTOUCHERISQUE/RISQUE")
     if r is None:
-        return Danger(
-            max=None, by_elevation=[], evolution=None, comment_fr=None, tendency_next_day=None
-        )
-    alt = _int(r.get("ALTITUDE"))
-    r1, r2 = _level(r.get("RISQUE1")), _level(r.get("RISQUE2"))
+        raise BulletinParseError("no RISQUE block in the bulletin")
+    published_max = _strict_level(r.get("RISQUEMAXI"), "RISQUEMAXI")
+    alt_raw = (r.get("ALTITUDE") or "").strip()
     rows: list[dict[str, int]] = []
-    if alt is not None:
-        if r2 is not None:
-            rows.append({"above_m": alt, "level": r2})
-        if r1 is not None:
-            rows.append({"below_m": alt, "level": r1})
-    elif r1 is not None:
-        rows.append({"level": r1})
+    if alt_raw:
+        alt = _int(alt_raw)
+        if alt is None or alt <= 0:
+            raise BulletinParseError(f"ALTITUDE is not a height in metres: {alt_raw!r}")
+        rows.append({"above_m": alt, "level": _strict_level(r.get("RISQUE2"), "RISQUE2")})
+        rows.append({"below_m": alt, "level": _strict_level(r.get("RISQUE1"), "RISQUE1")})
+    else:
+        if (r.get("RISQUE2") or "").strip():
+            raise BulletinParseError("RISQUE2 given without ALTITUDE")
+        rows.append({"level": _strict_level(r.get("RISQUE1"), "RISQUE1")})
+    alt = _int(alt_raw) if alt_raw else None
+    levels = [row["level"] for row in rows]
     evo: list[Evolution] = []
     for n, zone in (("1", "below"), ("2", "above")):
-        ev = _int(r.get(f"EVOLURISQUE{n}"))
-        if ev is not None:
+        raw = (r.get(f"EVOLURISQUE{n}") or "").strip()
+        if raw:
+            ev = _strict_level(raw, f"EVOLURISQUE{n}")
+            levels.append(ev)
             evo.append(
                 Evolution(
                     zone=zone,  # type: ignore[arg-type]
@@ -102,6 +132,11 @@ def _parse_danger(root: ET.Element) -> Danger:
                     evolurisque=ev,
                 )
             )
+    if published_max != max(levels):
+        raise BulletinParseError(
+            f"RISQUEMAXI {published_max} differs from the highest level {max(levels)} "
+            "in the elevation rows"
+        )
     tend = None
     j2, j2d = _level(r.get("RISQUEMAXIJ2")), r.get("DATE_RISQUE_J2")
     if j2 is not None:
@@ -109,7 +144,7 @@ def _parse_danger(root: ET.Element) -> Danger:
         if j2d:
             tend["date"] = j2d[:10]
     return Danger(
-        max=_level(r.get("RISQUEMAXI")),
+        max=published_max,
         by_elevation=rows,
         evolution=evo or None,
         comment_fr=(r.get("COMMENTAIRE") or None),
@@ -205,15 +240,24 @@ def _parse_weather(root: ET.Element) -> Weather | None:
 
 def parse_bra(xml_text: str, source_file: str) -> Bulletin:
     """Parse one BRA XML document."""
-    root = ET.fromstring(xml_text.encode("utf-8") if xml_text.startswith("<?xml") else xml_text)
-    issued = _dt(root.get("DATEBULLETIN"))
-    until = (
-        _dt(root.get("DATEECHEANCE"))
-        or _dt(root.get("DATEVALIDITE"))
-        or _dt(_text(root.find("DateValidite")))
-    )
-    if issued is None or until is None:
-        raise ValueError(f"{source_file}: missing issue or validity time")
+    try:
+        root = ET.fromstring(xml_text.encode("utf-8") if xml_text.startswith("<?xml") else xml_text)
+        issued = _dt(root.get("DATEBULLETIN"))
+        ends = [
+            _dt(root.get("DATEECHEANCE")),
+            _dt(root.get("DATEVALIDITE")),
+            _dt(_text(root.find("DateValidite"))),
+        ]
+    except (ET.ParseError, ValueError) as exc:
+        raise BulletinParseError(f"{source_file}: unreadable bulletin: {exc}") from exc
+    present = [e for e in ends if e is not None]
+    if issued is None or not present:
+        raise BulletinParseError(f"{source_file}: missing issue or validity time")
+    until = min(present)  # a safety expiry: the earliest published end wins
+    try:
+        danger = _parse_danger(root)
+    except BulletinParseError as exc:
+        raise BulletinParseError(f"{source_file}: {exc}") from exc
     pente = root.find("CARTOUCHERISQUE/PENTE")
     flagged = None
     if pente is not None:
@@ -226,7 +270,7 @@ def parse_bra(xml_text: str, source_file: str) -> Bulletin:
         valid_from=issued,
         valid_until=until,
         amended=None if amend is None else amend.lower() == "true",
-        danger=_parse_danger(root),
+        danger=danger,
         aspects_flagged=flagged,
         aspects_comment_fr=(pente.get("COMMENTAIRE") or None) if pente is not None else None,
         texts_fr=_parse_texts(root),
@@ -286,12 +330,14 @@ def norm_name(name: str) -> str:
 
 
 def find_latest(
-    massif_names: list[str], today: date, *, offline: bool, max_days: int = 60
+    massif_names: list[str], today: date, *, offline: bool, max_days: int = 5
 ) -> tuple[dict[str, str], date | None]:
-    """Newest XML url per massif, looking back from ``today`` and stopping early.
+    """Newest XML url per massif, looking back at most ``max_days`` days from ``today``.
 
-    Returns ({massif name: url}, oldest day folder looked at). Massifs not found
-    within ``max_days`` are missing from the result.
+    Each month and day folder is listed once, newest day first, and the walk stops as soon
+    as every massif is found. Returns ({massif name: url}, oldest day covered). Massifs with
+    nothing in the window are missing from the result; the second value is then the first
+    day of the window, so "looked back to" is honest.
     """
     wanted = {norm_name(n): n for n in massif_names}
     found: dict[str, str] = {}
@@ -303,7 +349,7 @@ def find_latest(
             if day > today:
                 continue
             if day < cutoff:
-                return found, oldest
+                return found, (cutoff if len(found) < len(wanted) else oldest)
             oldest = day
             files = list_day_files(day, offline=offline)
             for name, (_stamp, url) in files.items():
@@ -313,7 +359,7 @@ def find_latest(
             if len(found) == len(wanted):
                 break
         y, m = (y - 1, 12) if m == 1 else (y, m - 1)
-    return found, oldest
+    return found, (cutoff if len(found) < len(wanted) else oldest)
 
 
 def fetch_bulletin(url: str, *, offline: bool) -> Bulletin:

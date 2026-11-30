@@ -9,6 +9,7 @@ dependencies = [
     "httpx",
     "numpy",
     "pydantic>=2",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]

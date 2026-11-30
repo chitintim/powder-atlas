@@ -101,7 +101,7 @@ def build_resort(
             )
         if load_failed:
             msg = (
-                "The open-data bulletin files could not be loaded. "
+                "The official bulletin could not be read. "
                 "Open the official bulletin at Météo-France."
             )
             return ResortAvalanche(**base, status="link_only", message=msg, bulletin=None)

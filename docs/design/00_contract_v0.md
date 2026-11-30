@@ -22,6 +22,7 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
 {
   "schema_version": 1,
   "generated_at": "2026-11-30T16:00:00Z",
+  "fetched_at": "2026-11-30T15:36:00Z",
   "attribution": ["Weather data by Open-Meteo.com (CC BY 4.0)"],
   "resorts": [
     {
@@ -40,6 +41,9 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
 }
 ```
 
+`fetched_at` (UTC) is when the weather data was fetched (the oldest fetch among the
+listed resorts); `generated_at` is when the files were built.
+
 `outlook` has one entry per day, same dates, order and `kind` (`past`,
 `today`, `forecast`) as the resort file.
 `new_snow_24h_cm` is for the `mid` band, in the 24 h before the snapshot.
@@ -53,6 +57,7 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
   "status": "ok | stale",
   "resort": { "…": "the registry entry, verbatim" },
   "generated_at": "2026-11-30T16:00:00Z",
+  "fetched_at": "2026-11-30T15:36:00Z",
   "sources": [
     {"provider": "Open-Meteo", "model": "jma_msm", "role": "surface+profile",
      "hours": [0, 78], "licence": "CC BY 4.0"}
@@ -118,6 +123,8 @@ Rules:
 - Numbers are plain JSON numbers; missing values are `null`, never `NaN`.
 - `hourly.time` is local time with offset; all hourly arrays have its length.
 - `cells` always has 24 entries, ordered band (`base`, `mid`, `top`) then aspect.
+- `fetched_at` (UTC) is when the weather data was fetched; `status` is `stale`
+  when `generated_at − fetched_at` is more than 6 hours, and the first `notes` entry then says how old the data is.
 - `avalanche` stays `null` in the resort file. Avalanche context is its own file per resort, described in "Avalanche files" below.
 
 ### `web/public/terrain/{id}.json` — static per-resort terrain (committed)

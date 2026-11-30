@@ -38,6 +38,13 @@ SNAPSHOT_LOCAL_HOUR = 9
 
 ATTRIBUTION_OPEN_METEO = "Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com"
 
+STALE_AFTER_H = 6.0  # hours between fetch and build after which status becomes "stale"
+
+
+def _stamp(t: datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 NOTES = [
     "Precipitation comes from one model grid cell and is the same for all bands. "
     "Bands differ only in how much of it falls as snow.",
@@ -66,6 +73,7 @@ class ResortResult:
     mid_new_snow_24h_cm: float | None
     classes: dict[str, int]  # class -> number of cells today (all 24)
     providers: list[str]
+    fetched_at: datetime
 
 
 # ---------------------------------------------------------------------------------------
@@ -211,13 +219,24 @@ def build_resort(
     *,
     now: datetime,
     params: ModelParams = DEFAULT_PARAMS,
+    stale_after_h: float = STALE_AFTER_H,
 ) -> ResortResult:
-    """Run the model for one resort and build both documents (validated)."""
+    """Run the model for one resort and build both documents (validated).
+
+    ``status`` is ``"stale"`` when ``now`` is more than ``stale_after_h`` hours after the time
+    the weather data was fetched (``fc.fetched_at``).
+    """
     tz = ZoneInfo(resort.timezone)
     now = now.astimezone(UTC)
     today = now.astimezone(tz).date()
     days = day_list(today)
-    snaps = {d: snapshot_index(fc.time_utc, d, tz, params.snapshot_slack_h) for d, _ in days}
+    try:
+        snaps = {d: snapshot_index(fc.time_utc, d, tz, params.snapshot_slack_h) for d, _ in days}
+    except ValueError as e:
+        age = (now - fc.fetched_at.astimezone(UTC)).total_seconds() / 3600.0
+        raise ValueError(
+            f"{e}; the forecast was fetched {age:.0f} h before this build, fetch it again"
+        ) from e
     elev = (
         float(resort.elevation.base_m),
         float(resort.elevation.mid_m),
@@ -301,10 +320,22 @@ def build_resort(
             today_best, today_cells, mid_today = b, scored, mid_summary.new_snow_24h_cm
 
     generated = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    fetched = fc.fetched_at.astimezone(UTC)
+    age_h = (now - fetched).total_seconds() / 3600.0
+    stale = age_h > stale_after_h
+    notes = list(NOTES)
+    if stale:
+        notes.insert(
+            0,
+            f"The weather data is {age_h:.0f} hours old (fetched {_stamp(fetched)}). "
+            "Treat this forecast as out of date.",
+        )
     doc = sc.ResortFile(
         id=resort.id,
         resort=resort.model_dump(mode="json"),
         generated_at=generated,
+        fetched_at=_stamp(fetched),
+        status="stale" if stale else "ok",
         sources=_sources(fc),
         attribution=_attribution(_providers(fc.sources)),
         bands=[sc.BandInfo(key=k, elevation_m=int(e)) for k, e in zip(BANDS, elev, strict=True)],
@@ -312,7 +343,7 @@ def build_resort(
         days=day_docs,
         hourly=_hourly(fc, run, tz),
         avalanche=None,
-        notes=list(NOTES),
+        notes=notes,
     )
     index_entry = sc.IndexResort(
         id=resort.id,
@@ -340,6 +371,7 @@ def build_resort(
         mid_new_snow_24h_cm=mid_today,
         classes=classes,
         providers=_providers(fc.sources),
+        fetched_at=fetched,
     )
 
 
@@ -391,7 +423,8 @@ def build_index(results: list[ResortResult], generated_at: datetime) -> sc.Index
     for r in results:
         providers += [x for x in r.providers if x not in providers]
     return sc.IndexFile(
-        generated_at=generated_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        generated_at=_stamp(generated_at),
+        fetched_at=_stamp(min(r.fetched_at for r in results)),
         attribution=_attribution(providers),
         resorts=[r.index_entry for r in results],
     )

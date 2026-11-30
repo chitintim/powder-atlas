@@ -203,3 +203,43 @@ def test_schema_rejects_wrong_scores_and_shapes(paris) -> None:
     bad["days"][0]["headline"] = "NaN today"
     with pytest.raises(ValueError):
         sc.ResortFile.model_validate(bad)
+
+
+# --------------------------------------------------------------------------- freshness
+
+
+def test_fetched_at_is_exported_and_fresh_data_is_ok(paris) -> None:
+    res = build_resort(paris[0], paris[1], now=NOW)
+    assert res.doc.fetched_at == "2027-01-13T12:00:00Z" and res.doc.status == "ok"
+    idx = build_index([res], NOW)
+    assert idx.fetched_at == "2027-01-13T12:00:00Z"
+    assert json.loads(dumps(res.doc))["fetched_at"] == "2027-01-13T12:00:00Z"
+
+
+def test_data_older_than_the_limit_is_stale_and_says_so(paris) -> None:
+    from datetime import timedelta
+
+    fresh = build_resort(paris[0], paris[1], now=NOW + timedelta(hours=6))
+    assert fresh.doc.status == "ok"  # exactly at the limit is not past it
+    old = build_resort(paris[0], paris[1], now=NOW + timedelta(hours=7))
+    assert old.doc.status == "stale"
+    assert "7 hours old" in old.doc.notes[0]
+    assert build_index([old], NOW + timedelta(hours=7)).fetched_at == "2027-01-13T12:00:00Z"
+    loose = build_resort(paris[0], paris[1], now=NOW + timedelta(hours=7), stale_after_h=12)
+    assert loose.doc.status == "ok"
+
+
+def test_index_fetched_at_is_the_oldest(paris) -> None:
+    from datetime import timedelta
+
+    a = build_resort(paris[0], paris[1], now=NOW)
+    b = build_resort(paris[0], paris[1], now=NOW)
+    b.fetched_at = NOW - timedelta(hours=3)
+    assert build_index([a, b], NOW).fetched_at == "2027-01-13T09:00:00Z"
+
+
+def test_bad_text_rejects_artefacts_but_not_the_ordinary_word_none() -> None:
+    assert not sc._BAD_TEXT.search("None of the models show new snow.")
+    assert not sc._BAD_TEXT.search("Snow: none of the models agree on the timing.")
+    for bad in ("New snow nan cm", "depth is None", "value null here", "inf cm", "NaN%"):
+        assert sc._BAD_TEXT.search(bad), bad

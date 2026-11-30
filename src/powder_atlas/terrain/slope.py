@@ -35,7 +35,8 @@ TERRAIN_DIR = ROOT / "web" / "public" / "terrain"
 CACHE_DIR = ROOT / "data" / "cache" / "dem"
 
 USER_AGENT = "powder-atlas/0.1 (open-source research)"
-REQUEST_GAP_S = 0.1
+REQUEST_GAP_S = 0.25
+MIN_GAP_S = 0.2
 PAD_M = 500.0
 MAX_SIDE_PX = 1024
 PNG_TARGET_BYTES = 120_000
@@ -94,18 +95,63 @@ class TileMissing(Exception):
     """A tile the resort needs does not exist at this source."""
 
 
-class TileFetcher:
-    """Disk-cached tile downloader: one request at a time, 0.1 s apart, 404s remembered."""
+class DownloadAborted(Exception):
+    """The tile download must stop for the whole run (second 429, or a hard HTTP failure)."""
 
-    def __init__(self, cache_dir: Path = CACHE_DIR, gap_s: float = REQUEST_GAP_S):
+
+def _retry_after_s(resp, default: float = 60.0, cap: float = 300.0) -> float:
+    try:
+        return min(max(float(resp.headers.get("Retry-After", default)), 1.0), cap)
+    except ValueError:
+        return default
+
+
+class TileFetcher:
+    """Disk-cached tile downloader: one request at a time, at least 0.2 s apart.
+
+    * 404 is remembered as "missing" (a ``.404`` marker); no other status is ever cached.
+    * 429: sleep ``Retry-After`` (default 60 s) and retry once; a second 429 anywhere in the
+      run raises ``DownloadAborted``.
+    * 5xx is retried twice; any other failure raises ``DownloadAborted`` (the caller stops).
+    * The AWS bucket answers 403 for a missing key: that is "missing" for AWS only, not cached.
+    * Tiles are written to a temp file and renamed, so a killed run leaves no truncated tile.
+    """
+
+    def __init__(
+        self,
+        cache_dir: Path = CACHE_DIR,
+        gap_s: float = REQUEST_GAP_S,
+        client=None,
+        sleep=time.sleep,
+        clock=time.monotonic,
+    ):
         self.cache_dir = cache_dir
-        self.gap_s = gap_s
+        self.gap_s = max(gap_s, MIN_GAP_S)
         self.requests = 0
-        self._last = 0.0
-        self._client = None
+        self.rate_limited = 0
+        self._last = -1e9
+        self._client = client
+        self._sleep = sleep
+        self._clock = clock
 
     def _path(self, src: Source, x: int, y: int) -> Path:
         return self.cache_dir / src.cache / str(src.z) / str(x) / f"{y}.{src.ext}"
+
+    def _request(self, url: str):
+        import httpx
+
+        if self._client is None:
+            self._client = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=60.0)
+        wait = self._last + self.gap_s - self._clock()
+        if wait > 0:
+            self._sleep(wait)
+        try:
+            return self._client.get(url)
+        except httpx.HTTPError as exc:
+            raise DownloadAborted(f"{url}: {exc!r}") from exc
+        finally:
+            self._last = self._clock()
+            self.requests += 1
 
     def get(self, src: Source, x: int, y: int) -> bytes | None:
         path = self._path(src, x, y)
@@ -114,34 +160,34 @@ class TileFetcher:
         miss = path.with_suffix(".404")
         if miss.exists():
             return None
-        import httpx
-
-        if self._client is None:
-            self._client = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=60.0)
-        wait = self._last + self.gap_s - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
         url = src.url.format(z=src.z, x=x, y=y)
-        resp = None
-        for attempt in range(3):
-            try:
-                resp = self._client.get(url)
-                self._last = time.monotonic()
-                self.requests += 1
-                if resp.status_code < 500:
-                    break
-            except httpx.HTTPError:
-                self._last = time.monotonic()
-                if attempt == 2:
-                    raise
-            time.sleep(1.0 + attempt)
-        assert resp is not None
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if resp.status_code in (403, 404):
+        server_errors = 0
+        while True:
+            resp = self._request(url)
+            code = resp.status_code
+            if code == 429:
+                self.rate_limited += 1
+                if self.rate_limited > 1:
+                    raise DownloadAborted(f"{url}: HTTP 429 again, stopping the run")
+                self._sleep(_retry_after_s(resp))
+                continue
+            if code >= 500 and server_errors < 2:
+                server_errors += 1
+                self._sleep(1.0 + server_errors)
+                continue
+            break
+        if code == 404:
+            miss.parent.mkdir(parents=True, exist_ok=True)
             miss.write_bytes(b"")
             return None
-        resp.raise_for_status()
-        path.write_bytes(resp.content)
+        if code == 403 and src is AWS:
+            return None  # S3 reports a missing key as 403; do not cache it
+        if code != 200:
+            raise DownloadAborted(f"{url}: HTTP {code}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".part")
+        tmp.write_bytes(resp.content)
+        tmp.replace(path)
         return resp.content
 
 
@@ -298,14 +344,22 @@ def main(argv: list[str] | None = None) -> int:
     fetcher = TileFetcher(args.cache)
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     failed = 0
+    aborted = False
     for r in resorts:
         try:
             res = build_resort_slope(r.id, resort_bbox(r), fetcher.get)
+        except DownloadAborted as exc:  # rate limit or hard failure: stop, do not hammer on
+            print(f"{r.id}: download aborted, stopping the run: {exc}", file=sys.stderr)
+            failed += 1
+            aborted = True
+            break
         except Exception as exc:  # keep going; report at the end
             print(f"{r.id}: FAILED {exc}", file=sys.stderr)
             failed += 1
             continue
-        (args.out / f"{r.id}.png").write_bytes(res.png)
+        png_tmp = args.out / f"{r.id}.png.part"
+        png_tmp.write_bytes(res.png)
+        png_tmp.replace(args.out / f"{r.id}.png")
         entries[r.id] = index_entry(res, now)
         e = entries[r.id]
         print(
@@ -320,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     index_path.write_text(dump_index(doc), "utf-8")
     print(f"network requests: {fetcher.requests}")
-    return 1 if failed else 0
+    return 3 if aborted else (1 if failed else 0)
 
 
 if __name__ == "__main__":

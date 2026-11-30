@@ -4,6 +4,7 @@ import pytest
 
 from powder_atlas.avalanche import bra
 from powder_atlas.avalanche.bra import (
+    BulletinParseError,
     list_day_files,
     norm_name,
     parse_bra,
@@ -60,28 +61,92 @@ def test_evolution_as_encoded(queyras_xml):
     assert b.aspects_comment_fr is None  # published as empty
 
 
-def test_missing_fields_become_none():
-    xml = (
+def _bare(risque: str, attrs: str = 'DATEECHEANCE="2026-12-02T18:00:00"') -> str:
+    return (
         '<?xml version="1.0"?><BULLETINS_NEIGE_AVALANCHE MASSIF="X" '
-        'DATEBULLETIN="2026-12-01T16:00:00" DATEECHEANCE="2026-12-02T18:00:00"/>'
+        f'DATEBULLETIN="2026-12-01T16:00:00" {attrs}>'
+        f"<CARTOUCHERISQUE>{risque}</CARTOUCHERISQUE></BULLETINS_NEIGE_AVALANCHE>"
     )
-    b = parse_bra(xml, "u")
-    assert b.danger.max is None and b.danger.by_elevation == []
-    assert b.aspects_flagged is None
-    assert b.snow_depth is None and b.new_snow is None and b.weather is None
-    assert b.texts_fr == []
 
 
-def test_out_of_range_level_is_dropped_not_guessed():
-    xml = (
-        '<?xml version="1.0"?><BULLETINS_NEIGE_AVALANCHE MASSIF="X" '
-        'DATEBULLETIN="2026-12-01T16:00:00" DATEECHEANCE="2026-12-02T18:00:00">'
-        '<CARTOUCHERISQUE><RISQUE RISQUE1="-1" ALTITUDE="" RISQUE2="" RISQUEMAXI="0"/>'
-        "</CARTOUCHERISQUE></BULLETINS_NEIGE_AVALANCHE>"
+def test_no_altitude_split_is_complete():
+    b = parse_bra(_bare('<RISQUE RISQUE1="3" ALTITUDE="" RISQUE2="" RISQUEMAXI="3"/>'), "u")
+    assert b.danger.max == 3 and b.danger.by_elevation == [{"level": 3}]
+    assert b.aspects_flagged is None and b.snow_depth is None and b.texts_fr == []
+
+
+def _mutate(xml: str, old: str, new: str) -> str:
+    assert old in xml
+    return xml.replace(old, new, 1)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('RISQUE2="2"', 'RISQUE2=""'),  # one row lost: would show only "below: 1"
+        ('RISQUE2="2"', 'RISQUE2="7"'),
+        ('RISQUE2="2"', 'RISQUE2="0"'),
+        ('RISQUE2="2"', 'RISQUE2="abc"'),
+        ('RISQUE2="2"', 'RISQUE2="2.5"'),
+        ('RISQUE1="1"', 'RISQUE1=""'),
+        ('RISQUE1="1"', 'RISQUE1="-1"'),
+        ('ALTITUDE="1800"', 'ALTITUDE=""'),  # RISQUE2 without an altitude
+        ('ALTITUDE="1800"', 'ALTITUDE="xx"'),
+        ('RISQUEMAXI="2"', 'RISQUEMAXI="1"'),  # understated maximum
+        ('RISQUEMAXI="2"', 'RISQUEMAXI="3"'),  # max above every row
+        ('RISQUEMAXI="2"', 'RISQUEMAXI=""'),
+        ('RISQUEMAXI="2"', 'RISQUEMAXI="9"'),
+        ('EVOLURISQUE1=""', 'EVOLURISQUE1="9"'),
+    ],
+)
+def test_danger_fails_closed(ht_xml, old, new):
+    with pytest.raises(BulletinParseError):
+        parse_bra(_mutate(ht_xml, old, new), "u")
+
+
+def test_missing_or_renamed_risque_block_fails(ht_xml):
+    with pytest.raises(BulletinParseError):
+        parse_bra(_mutate(ht_xml, "<RISQUE ", "<RISQUES "), "u")
+    with pytest.raises(BulletinParseError):
+        parse_bra(_bare(""), "u")
+
+
+def test_evolution_counts_toward_maximum(queyras_xml):
+    # rows are 2/2, the published maximum 3 comes from the evolution: accepted ...
+    assert parse_bra(queyras_xml, "u").danger.max == 3
+    # ... but not if that evolution disappears
+    with pytest.raises(BulletinParseError):
+        parse_bra(_mutate(queyras_xml, 'EVOLURISQUE2="3"', 'EVOLURISQUE2=""'), "u")
+
+
+def test_published_maximum_is_kept_exactly(ht_xml):
+    b = parse_bra(ht_xml, "u")
+    assert b.danger.max == 2
+
+
+def test_unreadable_xml_is_a_parse_error():
+    with pytest.raises(BulletinParseError):
+        parse_bra("<not-xml", "u")
+
+
+def test_utc_offset_is_converted_not_relabelled():
+    xml = _bare(
+        '<RISQUE RISQUE1="1" ALTITUDE="" RISQUE2="" RISQUEMAXI="1"/>',
+        'DATEECHEANCE="2026-11-29T17:00:00Z"',
     )
     b = parse_bra(xml, "u")
-    assert b.danger.max is None
-    assert b.danger.by_elevation == []
+    assert b.valid_until == datetime(2026, 11, 29, 18, 0, tzinfo=CET)
+    assert b.valid_until.utcoffset() == timedelta(hours=1)
+
+
+def test_earliest_validity_end_wins():
+    risque = '<RISQUE RISQUE1="1" ALTITUDE="" RISQUE2="" RISQUEMAXI="1"/>'
+    for attrs in (
+        'DATEECHEANCE="2026-12-03T18:00:00" DATEVALIDITE="2026-12-02T18:00:00"',
+        'DATEECHEANCE="2026-12-02T18:00:00" DATEVALIDITE="2026-12-03T18:00:00"',
+    ):
+        b = parse_bra(_bare(risque, attrs), "u")
+        assert b.valid_until == datetime(2026, 12, 2, 18, 0, tzinfo=CET)
 
 
 def test_missing_validity_raises():
@@ -150,3 +215,31 @@ def test_find_latest_reports_missing_massif(monkeypatch):
     fake_site(monkeypatch, {(2026, 11): [28], (2026, 10): []}, {date(2026, 11, 28): DAY_HTML})
     found, _ = bra.find_latest(["Aravis", "Vanoise"], date(2026, 11, 30), offline=True, max_days=20)
     assert "Vanoise" not in found
+
+
+def test_find_latest_default_window_is_five_days_and_lists_each_folder_once(monkeypatch):
+    calls = fake_site(
+        monkeypatch,
+        {(2026, 11): list(range(1, 31)), (2026, 10): [31]},
+        {date(2026, 11, 24): DAY_HTML.replace("11/28", "11/24")},
+    )
+    found, oldest = bra.find_latest(["Aravis", "Vanoise"], date(2026, 11, 30), offline=True)
+    assert found == {}  # the only bulletins are 6 days back, outside the window
+    assert oldest == date(2026, 11, 25)  # honest: the window start
+    assert len(calls) == len(set(calls))
+    day_calls = [c for c in calls if c.endswith("/xml/")]
+    assert len(day_calls) == 6  # 25..30, nothing older
+    assert not any("/11/24/" in c or "/10/" in c for c in calls)
+    # newest first
+    assert [c.split("/")[-3] for c in day_calls] == ["30", "29", "28", "27", "26", "25"]
+
+
+def test_find_latest_crosses_month_start(monkeypatch):
+    calls = fake_site(
+        monkeypatch,
+        {(2026, 12): [1, 2], (2026, 11): [29, 30]},
+        {date(2026, 11, 30): DAY_HTML},
+    )
+    found, _ = bra.find_latest(["Aravis"], date(2026, 12, 2), offline=True)
+    assert "Aravis" in found
+    assert len([c for c in calls if c.endswith("/2026/12/")]) == 1

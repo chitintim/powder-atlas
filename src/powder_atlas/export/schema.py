@@ -48,7 +48,10 @@ FlagKey = Literal[
 BANDS: tuple[str, ...] = ("base", "mid", "top")
 ASPECTS: tuple[str, ...] = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 DAY_KINDS: tuple[str, ...] = ("past",) * 3 + ("today",) + ("forecast",) * 6
-_BAD_TEXT = re.compile(r"\b(nan|none|null|inf|infinity)\b", re.IGNORECASE)
+# Formatting artefacts only: a lower-case "nan", "inf", "infinity", "null" or the capitalised
+# Python "None"/"NaN" as a whole word. The ordinary sentence-initial word "None" is fine, so
+# "None" is rejected only when it is not the first word of the text.
+_BAD_TEXT = re.compile(r"\b(nan|NaN|null|inf|infinity|Infinity)\b|(?<=[\w,;:)] )None\b")
 
 
 class _Strict(BaseModel):
@@ -192,6 +195,7 @@ class ResortFile(_Strict):
     id: str
     resort: dict[str, Any]
     generated_at: str
+    fetched_at: str  # when the weather data was fetched (oldest response in the blend), UTC
     status: Literal["ok", "stale"] = "ok"
     sources: list[Source]
     attribution: list[str]
@@ -249,5 +253,6 @@ class IndexResort(_Strict):
 class IndexFile(_Strict):
     schema_version: Literal[1] = SCHEMA_VERSION
     generated_at: str
+    fetched_at: str  # the oldest fetched_at of the resorts in this index, UTC
     attribution: list[str]
     resorts: list[IndexResort]
