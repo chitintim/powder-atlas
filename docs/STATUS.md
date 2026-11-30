@@ -22,7 +22,7 @@ deployed. The code was checked by tests and by text-based reads of the running
 page. Nobody has yet looked at it with their eyes, and the score has never been
 compared with a skier's judgement.
 
-The repository has a little over 50 commits and about 500 tracked files (about 9 MB).
+The repository has about 65 commits and 544 tracked files (about 9.6 MB).
 
 ## Run it in three commands
 
@@ -35,7 +35,7 @@ npm --prefix web run dev        # open http://localhost:5173
 ```
 
 The first command fetches real forecasts and writes `web/public/data/`. Without
-that data the dev server shows bundled sample data and says so.
+that data the dev server shows bundled sample data with a banner; a production build shows "No forecast data has been published yet".
 
 **Open-Meteo cost.** One pipeline run is about 380 weighted calls of the free
 10,000 a day. The ensemble stage adds about 370. Results are cached under
@@ -73,7 +73,8 @@ own reasoning.
 | Terrain, 3D resort map, zone rasters, slope overlay | 3D map with a powder map over the terrain (from zone rasters: one image per resort that assigns each patch of ground to one of the 24 cells), runs coloured by score or difficulty, lifts, sun time, opacity, viewpoints, full screen, slope bands from 30 degrees up. The map loads by itself on wide screens | `terrain/` (`zones*.py`, `slope.py`), `web/public/terrain/zones/`, `web/` | Tested. Slope overlay compared numerically with per-run slopes. Zone rasters checked against run aspects (below). Never looked at |
 | Outlook grid | One table at `#/outlook`: a row per resort, a column per day counted from each resort's own local today, with best score, new snow, low-confidence and ensemble markers; sorting and a region filter; linked from the home page | `web/src/views/outlook.ts`, `web/src/lib/outlookGrid.ts` | Tested. Not seen by eye |
 | Model card and "How it works" page | The pipeline writes `web/public/data/model.json`: the six component curves sampled from the real functions, the density rules and their known weakness, and every model parameter with its source or a HEURISTIC label. The page at `#/model` draws it | `src/powder_atlas/export/model_card.py`, `web/src/views/model.ts` | Tested. Not seen by eye |
-| Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. Nothing archived yet that was compared with observations |
+| Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. 3 runs archived so far; none compared with observations |
+| Lift-day notes | A block on the resort page with rules of thumb: gusts that often put upper lifts on hold, snow or rain in lift hours, deep cold. Never change a score | `src/powder_atlas/context/lift_notes.py`, `web/src/views/liftNotesBlock.ts` | Tested. Thresholds are rules of thumb, not checked with resort staff |
 | Trip planner (beta) | Which resorts you can reach on a weekend from London. No flights or prices | `logistics/`, `web/public/logistics/` | Tested. Assumptions for times and buffers |
 | Evaluation | First observation check, density dataset, density model study | `evaluation/`, `ml/`, `docs/evaluation/` | Done once, honestly. See below |
 | Density model | Statistical model for new-snow density | `ml/` | Evaluated. Not used: nothing passed |
@@ -127,7 +128,7 @@ Counts are from fresh runs on 2026-11-30.
 Most important first.
 
 1. **Nobody has looked at the user interface.** Every check so far read the DOM,
-   the console and computed styles, or ran tests. The outlook grid and the "How it works" page have not been looked at either. Layout, spacing, colour and
+   the console and computed styles, or ran tests. The home page, resort page, 3D powder map, outlook grid, "How it works" page and trip planner have all never been seen by eye. Layout, spacing, colour and
    readability may have flaws a person would see at once. This applies most of all to the new 3D map: whether the
    coloured patches line up with the terrain, the opacity, whether the toolbar is
    crowded on a phone, dark mode and full screen were never seen.
