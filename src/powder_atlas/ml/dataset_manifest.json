@@ -1,0 +1,412 @@
+{
+ "build_date": "2026-11-30",
+ "n_events": 5819,
+ "events_by_source_quality": {
+  "slf_envidat/A": 3883,
+  "snotel/B": 1936
+ },
+ "events_by_station": {
+  "slf_envidat": {
+   "SLF.1AD": 87,
+   "SLF.1GA": 111,
+   "SLF.1GB": 109,
+   "SLF.1GS": 67,
+   "SLF.1GT": 108,
+   "SLF.1LS": 90,
+   "SLF.1MR": 123,
+   "SLF.1SM": 105,
+   "SLF.1WE": 72,
+   "SLF.2SO": 81,
+   "SLF.2ST": 138,
+   "SLF.3BR": 168,
+   "SLF.3MB": 128,
+   "SLF.3MG": 87,
+   "SLF.4BN": 61,
+   "SLF.4BP": 63,
+   "SLF.4FY": 113,
+   "SLF.4GR": 66,
+   "SLF.4LA": 116,
+   "SLF.4MO": 101,
+   "SLF.4MS": 87,
+   "SLF.4SF": 42,
+   "SLF.4SM": 49,
+   "SLF.4UL": 116,
+   "SLF.4WI": 87,
+   "SLF.5BI": 97,
+   "SLF.5DF": 80,
+   "SLF.5JU": 84,
+   "SLF.5OB": 78,
+   "SLF.5PU": 78,
+   "SLF.5SA": 142,
+   "SLF.5SE": 124,
+   "SLF.5SP": 69,
+   "SLF.5VA": 66,
+   "SLF.5WJ": 239,
+   "SLF.6BG": 85,
+   "SLF.6SB": 86,
+   "SLF.7MA": 90,
+   "SLF.7MZ": 60,
+   "SLF.7SN": 80,
+   "SLF.7ZU": 50
+  },
+  "snotel": {
+   "1082:WY:SNTL": 78,
+   "1300:UT:SNTL": 119,
+   "335:CO:SNTL": 105,
+   "366:UT:SNTL": 108,
+   "428:CA:SNTL": 79,
+   "590:MT:SNTL": 113,
+   "602:CO:SNTL": 94,
+   "628:UT:SNTL": 124,
+   "651:OR:SNTL": 151,
+   "679:WA:SNTL": 143,
+   "689:WY:SNTL": 132,
+   "766:UT:SNTL": 114,
+   "784:CA:SNTL": 92,
+   "791:WA:SNTL": 88,
+   "825:CO:SNTL": 151,
+   "842:CO:SNTL": 77,
+   "909:WA:SNTL": 111,
+   "929:MT:SNTL": 57
+  }
+ },
+ "events_by_source_season": {
+  "slf_envidat": {
+   "2016-17": 490,
+   "2017-18": 788,
+   "2018-19": 658,
+   "2019-20": 679,
+   "2020-21": 720,
+   "2021-22": 548
+  },
+  "snotel": {
+   "2021-22": 338,
+   "2022-23": 447,
+   "2023-24": 413,
+   "2024-25": 418,
+   "2025-26": 284,
+   "2026-27": 36
+  }
+ },
+ "density_quantiles_by_source": {
+  "slf_envidat": {
+   "q05": 55.6,
+   "q25": 76.1,
+   "q50": 91.7,
+   "q75": 113.3,
+   "q95": 166.7
+  },
+  "snotel": {
+   "q05": 60.0,
+   "q25": 100.0,
+   "q50": 130.0,
+   "q75": 175.0,
+   "q95": 266.7
+  }
+ },
+ "filters": {
+  "slf_envidat": [
+   {
+    "rule": "candidate events",
+    "dropped": 0,
+    "remaining": 4182
+   },
+   {
+    "rule": "month in [11, 12, 1, 2, 3, 4]",
+    "dropped": 0,
+    "remaining": 4182
+   },
+   {
+    "rule": "new SWE >= 5.0 mm",
+    "dropped": 271,
+    "remaining": 3911
+   },
+   {
+    "rule": "new depth >= 5.0 cm",
+    "dropped": 27,
+    "remaining": 3884
+   },
+   {
+    "rule": "density in [20.0, 350.0] kg/m3",
+    "dropped": 1,
+    "remaining": 3883
+   }
+  ],
+  "snotel": [
+   {
+    "rule": "candidate events",
+    "dropped": 0,
+    "remaining": 4900
+   },
+   {
+    "rule": "month in [11, 12, 1, 2, 3, 4]",
+    "dropped": 606,
+    "remaining": 4294
+   },
+   {
+    "rule": "new SWE >= 5.0 mm",
+    "dropped": 631,
+    "remaining": 3663
+   },
+   {
+    "rule": "new depth >= 5.0 cm",
+    "dropped": 661,
+    "remaining": 3002
+   },
+   {
+    "rule": "station Tmax < 1.0 C",
+    "dropped": 698,
+    "remaining": 2304
+   },
+   {
+    "rule": "gauge precip increment >= 0.5 x SWE increment",
+    "dropped": 203,
+    "remaining": 2101
+   },
+   {
+    "rule": "density in [20.0, 350.0] kg/m3",
+    "dropped": 94,
+    "remaining": 2007
+   }
+  ]
+ },
+ "events_dropped_no_features": {
+  "slf_envidat": 0,
+  "snotel": 71
+ },
+ "features": {
+  "t2m_pw": {
+   "unit": "degC",
+   "description": "2 m temperature, precipitation-weighted mean (station elevation)"
+  },
+  "t2m_mean": {
+   "unit": "degC",
+   "description": "2 m temperature, unweighted mean over the window"
+  },
+  "t2m_min": {
+   "unit": "degC",
+   "description": "2 m temperature, minimum"
+  },
+  "t2m_max": {
+   "unit": "degC",
+   "description": "2 m temperature, maximum"
+  },
+  "t2m_trend": {
+   "unit": "degC",
+   "description": "precip-weighted T after the precipitation-mass centroid minus before it (negative = colder snow later in the event)"
+  },
+  "tw_pw": {
+   "unit": "degC",
+   "description": "wet-bulb temperature, precipitation-weighted mean"
+  },
+  "tw_max": {
+   "unit": "degC",
+   "description": "wet-bulb temperature, maximum"
+  },
+  "tw_min": {
+   "unit": "degC",
+   "description": "wet-bulb temperature, minimum"
+  },
+  "rh_pw": {
+   "unit": "%",
+   "description": "2 m relative humidity from T and dew point, precip-weighted"
+  },
+  "dewpt_dep_pw": {
+   "unit": "K",
+   "description": "T - dew point, precip-weighted"
+  },
+  "wind10_pw": {
+   "unit": "m/s",
+   "description": "10 m wind speed, precip-weighted"
+  },
+  "wind10_mean": {
+   "unit": "m/s",
+   "description": "10 m wind speed, mean"
+  },
+  "wind10_max": {
+   "unit": "m/s",
+   "description": "10 m wind speed, maximum hourly"
+  },
+  "gust_max": {
+   "unit": "m/s",
+   "description": "10 m wind gust, maximum"
+  },
+  "wind_hub_pw": {
+   "unit": "m/s",
+   "description": "wind at ~100 m (ERA5) / 80 m (GFS) above ground, precip-weighted"
+  },
+  "wind_hub_max": {
+   "unit": "m/s",
+   "description": "wind at ~100 m (ERA5) / 80 m (GFS), maximum"
+  },
+  "p_sfc_mean": {
+   "unit": "hPa",
+   "description": "surface pressure at station elevation, mean"
+  },
+  "p_sfc_tendency": {
+   "unit": "hPa/24h",
+   "description": "surface pressure, last hour minus first hour of the window"
+  },
+  "cloud_mean": {
+   "unit": "%",
+   "description": "total cloud cover, mean"
+  },
+  "sw_rad_mean": {
+   "unit": "W/m2",
+   "description": "shortwave radiation, mean over the window"
+  },
+  "sw_rad_max": {
+   "unit": "W/m2",
+   "description": "shortwave radiation, maximum hourly"
+  },
+  "precip_sum_mm": {
+   "unit": "mm",
+   "description": "model precipitation, window total"
+  },
+  "precip_peak_mm_h": {
+   "unit": "mm/h",
+   "description": "model precipitation, peak hourly rate"
+  },
+  "precip_hours": {
+   "unit": "h",
+   "description": "hours with at least 0.1 mm of model precipitation"
+  },
+  "snow_fraction_model": {
+   "unit": "1",
+   "description": "model snowfall / (0.7 cm/mm x precipitation): model's own snow share of the precipitation"
+  },
+  "weights_fallback": {
+   "unit": "bool",
+   "description": "True if the model had < 0.05 mm precipitation (unweighted means)"
+  },
+  "t850_pw": {
+   "unit": "degC",
+   "description": "850 hPa temperature, precip-weighted"
+  },
+  "t700_pw": {
+   "unit": "degC",
+   "description": "700 hPa temperature, precip-weighted"
+  },
+  "t600_pw": {
+   "unit": "degC",
+   "description": "600 hPa temperature, precip-weighted"
+  },
+  "t500_pw": {
+   "unit": "degC",
+   "description": "500 hPa temperature, precip-weighted"
+  },
+  "rh850_pw": {
+   "unit": "%",
+   "description": "850 hPa relative humidity, precip-weighted"
+  },
+  "rh700_pw": {
+   "unit": "%",
+   "description": "700 hPa relative humidity, precip-weighted"
+  },
+  "rh600_pw": {
+   "unit": "%",
+   "description": "600 hPa relative humidity, precip-weighted"
+  },
+  "wind700_pw": {
+   "unit": "m/s",
+   "description": "700 hPa wind speed, precip-weighted"
+  },
+  "wind700_max": {
+   "unit": "m/s",
+   "description": "700 hPa wind speed, maximum"
+  },
+  "omega700_pw": {
+   "unit": "m/s",
+   "description": "700 hPa vertical velocity, precip-weighted (Open-Meteo gives m/s; sign convention undocumented, see data card)"
+  },
+  "omega700_min": {
+   "unit": "m/s",
+   "description": "700 hPa vertical velocity, minimum"
+  },
+  "omega700_max": {
+   "unit": "m/s",
+   "description": "700 hPa vertical velocity, maximum"
+  },
+  "tmax_aloft_pw": {
+   "unit": "degC",
+   "description": "max temperature between the surface and 500 hPa (Kuchera Tmax), precip-weighted"
+  },
+  "tmax_aloft_max": {
+   "unit": "degC",
+   "description": "max temperature between the surface and 500 hPa, window maximum"
+  },
+  "dgz_depth_pw": {
+   "unit": "hPa",
+   "description": "depth of the -18..-12 degC layer between station level and 500 hPa, precip-weighted"
+  },
+  "dgz_depth_max": {
+   "unit": "hPa",
+   "description": "depth of the dendritic growth zone, window maximum"
+  },
+  "dgz_rh_pw": {
+   "unit": "%",
+   "description": "mean RH inside the dendritic growth zone, precip-weighted (NaN if absent)"
+  },
+  "dgz_precip_frac": {
+   "unit": "1",
+   "description": "share of window precipitation falling while a growth zone exists"
+  },
+  "elevation_m": {
+   "unit": "m",
+   "description": "station elevation (used for the Open-Meteo request)"
+  },
+  "lat": {
+   "unit": "deg",
+   "description": "station latitude"
+  },
+  "elev_minus_cell_m": {
+   "unit": "m",
+   "description": "station elevation minus model grid-cell elevation"
+  },
+  "solar_elev_max_deg": {
+   "unit": "deg",
+   "description": "maximum solar elevation in the window (day-length / insolation)"
+  },
+  "solar_elev_end_deg": {
+   "unit": "deg",
+   "description": "solar elevation at the end of the window (observation time)"
+  },
+  "doy_sin": {
+   "unit": "1",
+   "description": "sin(2 pi day-of-year / 365.25)"
+  },
+  "doy_cos": {
+   "unit": "1",
+   "description": "cos(2 pi day-of-year / 365.25)"
+  }
+ },
+ "analysis_only_columns": [
+  "region",
+  "feature_source",
+  "country",
+  "station_name",
+  "obs_tmax_c",
+  "obs_tmin_c",
+  "obs_prec_mm"
+ ],
+ "feature_sources": {
+  "slf_envidat": "era5 (surface) + jma_gsm (850-500 hPa)",
+  "snotel": "gfs_global (surface + 850-500 hPa)"
+ },
+ "open_meteo_weighted_cost": {
+  "total": 3132.57,
+  "by_request_group": {
+   "test:era5": 1.0,
+   "test:gsm": 1.0,
+   "test:gfs surf": 1.0,
+   "test:gfs up": 1.0,
+   "test:gsm up 2016": 1.0,
+   "slf_cell_elevation": 41.0,
+   "snotel_cell_elevation": 18.0,
+   "test": 1.0,
+   "slf_era5_surface": 1279.07,
+   "slf_gsm_upper": 582.21,
+   "snotel_gfs": 1206.29
+  }
+ }
+}
