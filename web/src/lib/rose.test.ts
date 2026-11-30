@@ -70,9 +70,9 @@ describe('rose keyboard moves', () => {
     expect(roseNeighbour('ArrowDown', { band: 'top', aspect: 'S' })).toEqual({ band: 'mid', aspect: 'S' });
     expect(roseNeighbour('ArrowDown', { band: 'base', aspect: 'S' })).toEqual({ band: 'base', aspect: 'S' });
   });
-  it('Home and End jump to base and top; other keys are ignored', () => {
-    expect(roseNeighbour('Home', { band: 'mid', aspect: 'E' })).toEqual({ band: 'base', aspect: 'E' });
-    expect(roseNeighbour('End', { band: 'mid', aspect: 'E' })).toEqual({ band: 'top', aspect: 'E' });
+  it('Home and End jump to the first and last sector of the ring; other keys are ignored', () => {
+    expect(roseNeighbour('Home', { band: 'mid', aspect: 'E' })).toEqual({ band: 'mid', aspect: 'N' });
+    expect(roseNeighbour('End', { band: 'mid', aspect: 'E' })).toEqual({ band: 'mid', aspect: 'NW' });
     expect(roseNeighbour('a', { band: 'mid', aspect: 'E' })).toBeNull();
   });
 });

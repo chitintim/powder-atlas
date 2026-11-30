@@ -14,6 +14,8 @@ import { clearRules, defaultRules, loadRules, saveRules } from '../lib/trip/stor
 import type { TransfersFile, TripBuffers } from '../lib/trip/types';
 import { addDays, parseHm, parseLocalDateTime } from '../lib/trip/zones';
 import { h, nextId, setChildren } from '../ui/dom';
+import { dataInstant } from '../lib/dataAge';
+import { renderDataAge } from './dataAge';
 import { renderResults } from './tripResults';
 import type { View } from './types';
 
@@ -66,13 +68,25 @@ export function createTripView(ctx: TripContext): View {
     const status = h('p', { class: 'trip-summary', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
     const results = h('section', { 'aria-labelledby': 'trip-fit-heading' });
     const storageNote = h('span');
+    const errors = new WeakMap<HTMLElement, HTMLElement>();
+    let returnInput: HTMLElement | null = null;
 
     function field(label: string, input: HTMLInputElement | HTMLSelectElement, help?: string): HTMLElement {
       const id = nextId('trip-f');
       input.id = id;
       const helpId = `${id}-help`;
-      if (help) input.setAttribute('aria-describedby', helpId);
-      return h('div', { class: 'field' }, h('label', { class: 'field-label', for: id }, label), input, help ? h('span', { class: 'field-help', id: helpId }, help) : null);
+      const errId = `${id}-err`;
+      input.setAttribute('aria-describedby', help ? `${helpId} ${errId}` : errId);
+      const err = h('span', { class: 'field-error', id: errId });
+      errors.set(input, err);
+      return h('div', { class: 'field' }, h('label', { class: 'field-label', for: id }, label), input, help ? h('span', { class: 'field-help', id: helpId }, help) : null, err);
+    }
+
+    /** Inline error text directly under a field; empty text clears it. */
+    function setError(input: HTMLElement, msg: string): void {
+      const e = errors.get(input);
+      if (e) e.textContent = msg;
+      input.setAttribute('aria-invalid', msg ? 'true' : 'false');
     }
 
     function numberField(label: string, get: () => number, set: (n: number) => void, opts: { min: number; max: number; step?: number; help?: string }): HTMLElement {
@@ -82,12 +96,12 @@ export function createTripView(ctx: TripContext): View {
           const v = input.value.trim();
           const n = Number(v);
           const ok = v !== '' && Number.isFinite(n) && n >= opts.min && n <= opts.max;
-          input.setAttribute('aria-invalid', ok ? 'false' : 'true');
+          setError(input, ok ? '' : `Enter a number from ${opts.min} to ${opts.max}.`);
           if (ok) set(n);
         },
         write() {
           input.value = String(get());
-          input.setAttribute('aria-invalid', 'false');
+          setError(input, '');
         },
       });
       return field(label, input, opts.help);
@@ -98,15 +112,17 @@ export function createTripView(ctx: TripContext): View {
       fields.push({
         read() {
           const ok = parseLocalDateTime(input.value, rules.originTz) !== null;
-          input.setAttribute('aria-invalid', ok ? 'false' : 'true');
+          setError(input, ok ? '' : 'Enter a valid date and time.');
           if (ok) set(input.value);
         },
         write() {
           input.value = get();
-          input.setAttribute('aria-invalid', 'false');
+          setError(input, '');
         },
       });
-      return field(label, input, help);
+      const wrap = field(label, input, help);
+      if (label.includes('back')) returnInput = input;
+      return wrap;
     }
 
     function timeField(label: string, get: () => string, set: (s: string) => void): HTMLElement {
@@ -143,18 +159,18 @@ export function createTripView(ctx: TripContext): View {
           const store = getStore();
           if (v === '') {
             delete store[key];
-            input.setAttribute('aria-invalid', required ? 'true' : 'false');
+            setError(input, required ? 'Required: type the flight minutes you found.' : '');
             return;
           }
           const n = Number(v);
           const ok = Number.isFinite(n) && n >= 1 && n <= 3000;
-          input.setAttribute('aria-invalid', ok ? 'false' : 'true');
+          setError(input, ok ? '' : 'Enter a number of minutes from 1 to 3000.');
           if (ok) store[key] = n;
         },
         write() {
           const cur = getStore()[key];
           input.value = cur === undefined || cur === null ? '' : String(cur);
-          input.setAttribute('aria-invalid', 'false');
+          setError(input, required && input.value === '' ? 'Required: type the flight minutes you found.' : '');
         },
       });
       return field(label, input, help);
@@ -247,6 +263,7 @@ export function createTripView(ctx: TripContext): View {
       const back = parseLocalDateTime(rules.latestReturn, rules.originTz);
       if (dep === null || back === null || back <= dep) {
         setChildren(status, 'Check the dates: the return must be after the departure.');
+        if (dep !== null && back !== null && returnInput) setError(returnInput, 'The return must be after the departure.');
         setChildren(results);
         return;
       }
@@ -258,7 +275,8 @@ export function createTripView(ctx: TripContext): View {
       }
       const model = computeTrip(rules, t, ctx.store ? ctx.store.index : null, prob);
       setChildren(status, `${model.fits.length} ${model.fits.length === 1 ? 'resort fits' : 'resorts fit'} your rules, ${model.doesNotFit.length} ${model.doesNotFit.length === 1 ? 'does' : 'do'} not.`);
-      setChildren(results, renderResults(model, rules, t), notes(model.fits.map((f) => f.plan.notes)));
+      const age = ctx.store ? renderDataAge(dataInstant(ctx.store.index), now()) : null;
+      setChildren(results, renderResults(model, rules, t, age ? h('div', null, age.line, age.notice) : null), notes(model.fits.map((f) => f.plan.notes)));
     }
 
     function schedule(immediate: boolean): void {

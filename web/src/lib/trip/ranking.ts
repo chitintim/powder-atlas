@@ -20,7 +20,7 @@ export interface DayScore {
   headline: string | null;
   /** The plain reading of the score, the same words as the rest of the site ("Powder, good"); null when there is no score. */
   reading: string | null;
-  /** Share of ensemble members with a powder day, as shown elsewhere ("25 %"); null when absent or under 5 %. */
+  /** Share of ensemble members with a powder day, as shown elsewhere ("25 %"); null when the file has no entry for that day; "< 5 %" when it has one under 5 %. */
   chance: string | null;
 }
 
@@ -84,7 +84,7 @@ export function scoreDays(dates: readonly string[], resort: IndexResort | undefi
       confidence: hit.confidence ?? null,
       headline: hit.headline,
       reading: reading.text,
-      chance: shown === null || shown === '< 5 %' ? null : shown,
+      chance: shown,
     };
   });
 }

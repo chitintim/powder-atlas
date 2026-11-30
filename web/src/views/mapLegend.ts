@@ -55,5 +55,6 @@ export function renderMapLegend(st: MapLegendState): HTMLElement {
   if (st.lifts) parts.push(h('div', { class: 'map-legend-group' }, list('Lifts', [{ swatch: swatch('lift', null), text: 'Lift (dot at each station)' }])));
   if (st.slope) parts.push(h('div', { class: 'map-legend-group' }, h('p', { class: 'small' }, 'Slope angle shading is on: its key is below the map. It shows steepness only.')));
   if (parts.length === 0) parts.push(h('p', { class: 'small' }, 'No layers are switched on.'));
+  parts.push(h('p', { class: 'small map-legend-note' }, 'Powder quality for skiing. Not a safety rating.'));
   return h('div', { class: 'map-legend-body' }, parts);
 }

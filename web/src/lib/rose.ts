@@ -92,10 +92,10 @@ export function roseNeighbour(key: string, from: RoseCoord): RoseCoord | null {
       nb = Math.max(0, b - 1);
       break;
     case 'Home':
-      nb = 0;
+      na = 0;
       break;
     case 'End':
-      nb = BAND_KEYS.length - 1;
+      na = 7;
       break;
     default:
       return null;

@@ -224,4 +224,29 @@ describe('trip planner honesty', () => {
     expect(root.querySelector('.trip-card')).not.toBeNull();
     expect(root.textContent).toContain('420 min flight');
   });
+
+  it('shows inline errors under invalid fields, linked with aria-describedby', async () => {
+    stubFetch(raw);
+    const root = await mountWith(null);
+    setInput(root, /must be back/, '2020-01-01T08:00');
+    const input = [...root.querySelectorAll('label')].find((l) => /must be back/.test(l.textContent ?? ''))?.control as HTMLInputElement;
+    const err = document.getElementById((input.getAttribute('aria-describedby') ?? '').split(' ').pop() ?? '');
+    expect(err?.textContent).toMatch(/after the departure/);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('inline error on a required flight field of a non-London origin', async () => {
+    const jfk = { ...raw, origins: ['JFK'], airports: { ...raw.airports, JFK: { name: 'New York John F. Kennedy Airport', lat: 40.64, lon: -73.78, timezone: 'America/New_York', country: 'US' } } };
+    stubFetch(jfk);
+    const root = await mountWith(null);
+    const i = root.querySelector<HTMLInputElement>('input[required]') as HTMLInputElement;
+    const err = document.getElementById((i.getAttribute('aria-describedby') ?? '').split(' ').pop() ?? '');
+    expect(err?.textContent).toMatch(/Required/);
+  });
+
+  it('shows the data age line at the top of the results when a forecast is loaded', async () => {
+    stubFetch(raw);
+    const root = await mountWith(fakeStore([chamonixIndex([outlook('2026-12-05', 55)])]));
+    expect(root.querySelector('.trip-results .age-line')).not.toBeNull();
+  });
 });

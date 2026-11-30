@@ -300,6 +300,16 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     }
   }
 
+  // A lost graphics context blanks the canvas. Say so calmly; MapLibre rebuilds its GL resources itself on restore.
+  const canvas = map.getCanvas() as Partial<HTMLCanvasElement>;
+  canvas.addEventListener?.('webglcontextlost', (e: Event) => {
+    e.preventDefault();
+    if (!destroyed) say({ kind: 'error', message: 'The 3D map stopped because the graphics were reset. It should come back by itself. The ranked run list below still works.' });
+  });
+  canvas.addEventListener?.('webglcontextrestored', () => {
+    if (!destroyed && loaded) say({ kind: 'ready' });
+  });
+
   map.on('load', () => {
     try {
       setup();

@@ -85,7 +85,7 @@ own reasoning.
 Counts are from fresh runs on 2026-11-30.
 
 - **Python tests:** 1,304 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** 733 passed (`npm --prefix web test`).
+- **Front-end tests:** 740 passed (`npm --prefix web test`).
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
   Python suite with all dependency groups, failing on any skip not on a short

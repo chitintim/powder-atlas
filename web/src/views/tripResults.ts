@@ -29,7 +29,7 @@ function dayRow(d: DayScore): HTMLElement {
     h('td', { class: 'trip-reading' }, d.reading ?? ''),
     h('td', { class: 'trip-headline' }, d.headline ?? ''),
     h('td', null, d.confidence ?? 'not given'),
-    h('td', null, d.chance ?? 'under 5 %, or not available'),
+    h('td', null, d.chance === null ? '' : d.chance === '< 5 %' ? '< 5 % of members' : d.chance),
   );
 }
 
@@ -141,8 +141,9 @@ export function coverageHeader(g: CoverageGroup, hasForecast: boolean): string {
   return `No forecast for these ski days (${count}), so not ranked by powder.`;
 }
 
-export function renderResults(model: TripModel, rules: TripRules, t: TransfersFile): HTMLElement {
+export function renderResults(model: TripModel, rules: TripRules, t: TransfersFile, age?: HTMLElement | null): HTMLElement {
   const root = h('div', { class: 'trip-results' });
+  if (age) root.append(age);
   const fitCount = model.fits.length;
   root.append(
     h('h2', { id: 'trip-fit-heading' }, `Resorts that fit your rules (${fitCount})`),

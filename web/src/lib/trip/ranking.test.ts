@@ -68,11 +68,13 @@ describe('reachable powder ranking', () => {
     expect(c.days.every((d) => d.status === 'no-data')).toBe(true);
   });
 
-  it('the powder-day chance uses the site’s rounding and is hidden under 5 %', () => {
+  it('the powder-day chance uses the site’s rounding and tells no data from under 5 %', () => {
     const r = resort('chamonix', 'french-alps', [day('2026-12-05', 70), day('2026-12-06', 40)]);
     const days = scoreDays(['2026-12-05', '2026-12-06'], r, prob('chamonix', { '2026-12-05': 0.27, '2026-12-06': 0.01 }));
     expect(days[0]?.chance).toBe('25 %');
-    expect(days[1]?.chance).toBeNull();
+    expect(days[1]?.chance).toBe('< 5 %');
+    const none = scoreDays(['2026-12-05'], r, prob('chamonix', {}));
+    expect(none[0]?.chance).toBeNull();
   });
 
   it('resorts that do not fit carry their reason', () => {

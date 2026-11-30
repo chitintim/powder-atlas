@@ -50,7 +50,7 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
     h(
       'p',
       { class: 'small' },
-      `Each part runs from 0 to 1. The score is their product times 100, so one weak part pulls the score down: ${COMPONENT_KEYS.map((k) => cell.components[k].toFixed(2)).join(' × ')} × 100 = ${cell.score}.`,
+      `Each part runs from 0 to 1. The score is their product times 100, so one weak part pulls the score down: ${COMPONENT_KEYS.map((k) => cell.components[k].toFixed(2)).join(' × ')} × 100 ≈ ${cell.score}. The parts are rounded to two decimals here, so the product of the numbers shown can differ by a point.`,
     ),
     h(
       'ul',

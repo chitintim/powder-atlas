@@ -76,8 +76,9 @@ vi.mock('maplibre-gl', () => {
       this.terrain = t;
     }
     setSky() {}
+    canvas = Object.assign(new EventTarget(), { style: {} });
     getCanvas() {
-      return { style: {} };
+      return this.canvas;
     }
     easeTo(o: Record<string, unknown>) {
       this.eased.push(o);
@@ -287,5 +288,17 @@ describe('pointer and camera', () => {
     const { handle, fake } = await create();
     handle.destroy();
     expect(fake.removed).toBe(1);
+  });
+
+  it('reports a lost WebGL context calmly and clears it when the context is restored', async () => {
+    const onStatus = vi.fn();
+    const { fake } = await create({ onStatus });
+    const canvas = (fake as unknown as { canvas: EventTarget }).canvas;
+    const lost = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lost);
+    expect(lost.defaultPrevented).toBe(true);
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'error', message: expect.stringContaining('ranked run list') }));
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(onStatus).toHaveBeenLastCalledWith({ kind: 'ready' });
   });
 });
