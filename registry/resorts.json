@@ -1,0 +1,1401 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-11-30T15:32:15+00:00",
+ "attribution": [
+  "© OpenStreetMap contributors (ODbL 1.0), via OpenSkiMap (https://openskimap.org)",
+  "OpenSkiMap ski-area data (ODbL 1.0, https://github.com/russellporter/openskidata-processor)",
+  "Wikidata (CC0 1.0)",
+  "Elevation sanity checks: Open-Meteo Elevation API (Copernicus DEM, CC BY 4.0)"
+ ],
+ "resorts": [
+  {
+   "id": "niseko-united",
+   "name": "Niseko United",
+   "name_local": "ニセコ全山",
+   "country": "JP",
+   "region": "hokkaido",
+   "admin": "Hokkaido",
+   "timezone": "Asia/Tokyo",
+   "lat": 42.868,
+   "lon": 140.67344,
+   "elevation": {
+    "base_m": 257,
+    "mid_m": 720,
+    "top_m": 1183
+   },
+   "bbox": [
+    140.64102,
+    42.8348,
+    140.70765,
+    42.89629
+   ],
+   "ids": {
+    "wikidata": "Q136557450",
+    "osm": [],
+    "openskimap": [
+     "7467b4b92b34f135e5a3258eee64b992f39c95f0"
+    ]
+   },
+   "lift_count": 29,
+   "run_count": 164,
+   "notes": "Reference area. Treated as one area (Grand Hirafu, Hanazono, Niseko Village, Annupuri). Niseko Moiwa is a separate operator and is not included.",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "rusutsu",
+   "name": "Rusutsu",
+   "name_local": "ルスツリゾート",
+   "country": "JP",
+   "region": "hokkaido",
+   "admin": "Hokkaido",
+   "timezone": "Asia/Tokyo",
+   "lat": 42.73125,
+   "lon": 140.9147,
+   "elevation": {
+    "base_m": 422,
+    "mid_m": 705,
+    "top_m": 988
+   },
+   "bbox": [
+    140.88181,
+    42.70021,
+    140.9486,
+    42.76199
+   ],
+   "ids": {
+    "wikidata": "Q7382688",
+    "osm": [],
+    "openskimap": [
+     "24ee51415a84a991406320a88bd1bd2e7aa81030"
+    ]
+   },
+   "lift_count": 18,
+   "run_count": 27,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "kiroro",
+   "name": "Kiroro",
+   "name_local": "キロロスノーワールド",
+   "country": "JP",
+   "region": "hokkaido",
+   "admin": "Hokkaido",
+   "timezone": "Asia/Tokyo",
+   "lat": 43.06281,
+   "lon": 141.00565,
+   "elevation": {
+    "base_m": 523,
+    "mid_m": 850,
+    "top_m": 1181
+   },
+   "bbox": [
+    140.98435,
+    43.04814,
+    141.03139,
+    43.07802
+   ],
+   "ids": {
+    "wikidata": "Q11297811",
+    "osm": [],
+    "openskimap": [
+     "dc149ee3d21fe9e7835c7c46db72272c25a6c040"
+    ]
+   },
+   "lift_count": 10,
+   "run_count": 37,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "furano",
+   "name": "Furano",
+   "name_local": "富良野スキー場",
+   "country": "JP",
+   "region": "hokkaido",
+   "admin": "Hokkaido",
+   "timezone": "Asia/Tokyo",
+   "lat": 43.3332,
+   "lon": 142.33963,
+   "elevation": {
+    "base_m": 235,
+    "mid_m": 650,
+    "top_m": 1064
+   },
+   "bbox": [
+    142.31457,
+    43.31748,
+    142.36416,
+    43.34785
+   ],
+   "ids": {
+    "wikidata": "Q5509476",
+    "osm": [],
+    "openskimap": [
+     "e197429644be3ecdfd0d5ef7fb5703a1b2754a22"
+    ]
+   },
+   "lift_count": 10,
+   "run_count": 56,
+   "notes": "Furano ski resort (Kitanomine and Furano zones).",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "tomamu",
+   "name": "Tomamu",
+   "name_local": "トマム スキー場",
+   "country": "JP",
+   "region": "hokkaido",
+   "admin": "Hokkaido",
+   "timezone": "Asia/Tokyo",
+   "lat": 43.07151,
+   "lon": 142.61654,
+   "elevation": {
+    "base_m": 587,
+    "mid_m": 880,
+    "top_m": 1175
+   },
+   "bbox": [
+    142.59258,
+    43.05786,
+    142.64394,
+    43.08241
+   ],
+   "ids": {
+    "wikidata": "Q111406551",
+    "osm": [],
+    "openskimap": [
+     "081b92dc64135404311de29c6d9b87da23097e0e"
+    ]
+   },
+   "lift_count": 7,
+   "run_count": 34,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "asahidake",
+   "name": "Asahidake (ropeway)",
+   "name_local": "旭岳",
+   "country": "JP",
+   "region": "hokkaido",
+   "admin": "Hokkaido",
+   "timezone": "Asia/Tokyo",
+   "lat": 43.65654,
+   "lon": 142.81251,
+   "elevation": {
+    "base_m": 1102,
+    "mid_m": 1355,
+    "top_m": 1609
+   },
+   "bbox": [
+    142.79496,
+    43.64627,
+    142.83044,
+    43.66667
+   ],
+   "ids": {
+    "wikidata": null,
+    "osm": [],
+    "openskimap": [
+     "574a4d588630a7ed68feb6e60b1b62fa834e7c0d"
+    ]
+   },
+   "lift_count": 1,
+   "run_count": 7,
+   "notes": "Single ropeway on Mount Asahi; the terrain above the top station is backcountry.",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "kamui-ski-links",
+   "name": "Kamui Ski Links",
+   "name_local": "カムイスキーリンクス",
+   "country": "JP",
+   "region": "hokkaido",
+   "admin": "Hokkaido",
+   "timezone": "Asia/Tokyo",
+   "lat": 43.70072,
+   "lon": 142.19952,
+   "elevation": {
+    "base_m": 146,
+    "mid_m": 440,
+    "top_m": 736
+   },
+   "bbox": [
+    142.18094,
+    43.68947,
+    142.21713,
+    43.71232
+   ],
+   "ids": {
+    "wikidata": "Q11294775",
+    "osm": [],
+    "openskimap": [
+     "0e314e146549ce5cb2ba2514fa6b0630757aa0f6"
+    ]
+   },
+   "lift_count": 6,
+   "run_count": 36,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "hakkoda",
+   "name": "Hakkoda (ropeway)",
+   "name_local": "八甲田ロープウェー",
+   "country": "JP",
+   "region": "tohoku",
+   "admin": "Aomori",
+   "timezone": "Asia/Tokyo",
+   "lat": 40.68157,
+   "lon": 140.84648,
+   "elevation": {
+    "base_m": 676,
+    "mid_m": 995,
+    "top_m": 1311
+   },
+   "bbox": [
+    140.82743,
+    40.67296,
+    140.86486,
+    40.69018
+   ],
+   "ids": {
+    "wikidata": "Q5640557",
+    "osm": [],
+    "openskimap": [
+     "cd01ad6e93fff84a92c2a2baf9823f98dc19b6b5"
+    ]
+   },
+   "lift_count": 1,
+   "run_count": 1,
+   "notes": "Hakkoda ropeway terrain (Mount Tamoyachi side). Hakkoda Kokusai ski area is a separate small area and is not included.",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "appi-kogen",
+   "name": "Appi Kogen",
+   "name_local": "安比高原スキー場",
+   "country": "JP",
+   "region": "tohoku",
+   "admin": "Iwate",
+   "timezone": "Asia/Tokyo",
+   "lat": 39.98789,
+   "lon": 140.96734,
+   "elevation": {
+    "base_m": 628,
+    "mid_m": 955,
+    "top_m": 1284
+   },
+   "bbox": [
+    140.93642,
+    39.96963,
+    140.99825,
+    40.00477
+   ],
+   "ids": {
+    "wikidata": "Q11450901",
+    "osm": [],
+    "openskimap": [
+     "a1014f93cfa79a80399253712be268ff44b50a0e"
+    ]
+   },
+   "lift_count": 8,
+   "run_count": 41,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "zao-onsen",
+   "name": "Zao Onsen",
+   "name_local": "蔵王温泉スキー場",
+   "country": "JP",
+   "region": "tohoku",
+   "admin": "Yamagata",
+   "timezone": "Asia/Tokyo",
+   "lat": 38.16135,
+   "lon": 140.40617,
+   "elevation": {
+    "base_m": 791,
+    "mid_m": 1230,
+    "top_m": 1665
+   },
+   "bbox": [
+    140.37732,
+    38.14179,
+    140.43522,
+    38.18075
+   ],
+   "ids": {
+    "wikidata": "Q8047625",
+    "osm": [],
+    "openskimap": [
+     "7cfdd8ccb96dd792c0ee2357d28a9fd44c7d19c9"
+    ]
+   },
+   "lift_count": 35,
+   "run_count": 91,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "geto-kogen",
+   "name": "Geto Kogen",
+   "name_local": null,
+   "country": "JP",
+   "region": "tohoku",
+   "admin": "Iwate",
+   "timezone": "Asia/Tokyo",
+   "lat": 39.23845,
+   "lon": 140.89638,
+   "elevation": {
+    "base_m": 636,
+    "mid_m": 850,
+    "top_m": 1068
+   },
+   "bbox": [
+    140.88348,
+    39.22817,
+    140.90983,
+    39.24857
+   ],
+   "ids": {
+    "wikidata": null,
+    "osm": [],
+    "openskimap": [
+     "f1abda339137027416ba37a0de3d2801246ef9a6"
+    ]
+   },
+   "lift_count": 5,
+   "run_count": 15,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "myoko",
+   "name": "Myoko (Akakura)",
+   "name_local": "赤倉温泉スキー場",
+   "country": "JP",
+   "region": "niigata-nagano",
+   "admin": "Niigata",
+   "timezone": "Asia/Tokyo",
+   "lat": 36.89551,
+   "lon": 138.16614,
+   "elevation": {
+    "base_m": 685,
+    "mid_m": 1090,
+    "top_m": 1490
+   },
+   "bbox": [
+    138.13668,
+    36.88179,
+    138.18679,
+    36.90593
+   ],
+   "ids": {
+    "wikidata": "Q11635356",
+    "osm": [],
+    "openskimap": [
+     "b52fb4c57b8bf60807a261fbf926d460f4244598",
+     "b6c5382952620aebf1455b847b783e08c7ede07c"
+    ]
+   },
+   "lift_count": 22,
+   "run_count": 38,
+   "notes": "Anchor: Akakura Onsen + Akakura Kanko. The Myoko group also has Suginohara, Ikenotaira and Seki Onsen (separate areas, not included).",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "nozawa-onsen",
+   "name": "Nozawa Onsen",
+   "name_local": "野沢温泉スキー場",
+   "country": "JP",
+   "region": "niigata-nagano",
+   "admin": "Nagano",
+   "timezone": "Asia/Tokyo",
+   "lat": 36.91669,
+   "lon": 138.46883,
+   "elevation": {
+    "base_m": 565,
+    "mid_m": 1105,
+    "top_m": 1645
+   },
+   "bbox": [
+    138.43998,
+    36.89508,
+    138.4981,
+    36.93906
+   ],
+   "ids": {
+    "wikidata": "Q7067399",
+    "osm": [],
+    "openskimap": [
+     "e2843e4c8328e5ff228093a634aebb72ff958a4c"
+    ]
+   },
+   "lift_count": 17,
+   "run_count": 55,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "hakuba",
+   "name": "Hakuba (Happo-one)",
+   "name_local": "白馬八方尾根スキー場",
+   "country": "JP",
+   "region": "niigata-nagano",
+   "admin": "Nagano",
+   "timezone": "Asia/Tokyo",
+   "lat": 36.70424,
+   "lon": 137.819,
+   "elevation": {
+    "base_m": 751,
+    "mid_m": 1290,
+    "top_m": 1829
+   },
+   "bbox": [
+    137.79507,
+    36.69094,
+    137.84284,
+    36.71643
+   ],
+   "ids": {
+    "wikidata": "Q9286284",
+    "osm": [],
+    "openskimap": [
+     "071cfb8584ae4280b20fce6e0f9a4cabe8e00165"
+    ]
+   },
+   "lift_count": 22,
+   "run_count": 44,
+   "notes": "Anchor: Happo-one. The Hakuba valley has several separate areas (Hakuba 47 / Goryu, Iwatake, Cortina, Norikura, Tsugaike, Sanosaka), none included.",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "shiga-kogen",
+   "name": "Shiga Kogen",
+   "name_local": "志賀高原スキー場",
+   "country": "JP",
+   "region": "niigata-nagano",
+   "admin": "Nagano",
+   "timezone": "Asia/Tokyo",
+   "lat": 36.72532,
+   "lon": 138.51123,
+   "elevation": {
+    "base_m": 1329,
+    "mid_m": 1815,
+    "top_m": 2303
+   },
+   "bbox": [
+    138.47915,
+    36.66372,
+    138.53884,
+    36.78372
+   ],
+   "ids": {
+    "wikidata": "Q11491193",
+    "osm": [],
+    "openskimap": [
+     "0b454312d4e0b89d39497313ba74c9a39587b6b3",
+     "302846b0be3ec72b7c818f64720065e8adb00ef6",
+     "30e931eaf450495b756ea63f7518a2d9951e4e65",
+     "46dace158e39e52c5689e9898b2ac36db18cd95a",
+     "490be64d20f03ec50f2f274129ae0509349213bf",
+     "4b7aa57ab66d16dd861cf2cee0cfad6d2a53d300",
+     "6da2b2a987966fa1d46460469cc1bd0c446c6c86",
+     "87b83d283c0beea90439513eba3cdcd2d4915dab",
+     "894ab14e1896c260cde7bd239cd48a966ee62c7a",
+     "8e31aee75b110393623f8eadd647738177f144fe",
+     "956c33e76089572ee7dfbfb95182522955b97b2e",
+     "973e1ccde21c849f93f2019d4c62499cc22bbcc6",
+     "9bb5e653c4902a84ee6d9050fdf22a806f0c4547",
+     "bf9a13164e4fbfd165bf8e040bce0cdd1d1d3c48",
+     "ea53f7cb40be5c60de1b243daaa40b47e198a894",
+     "f62b32b55ca87616e0acb32bb104c5488578cf52",
+     "f7ad90ac41f7cdabfae6fb4bbd0653e4fb4390f3",
+     "fed642dff38044b0620cc442015a1bd7c5ea68a9"
+    ]
+   },
+   "lift_count": 49,
+   "run_count": 191,
+   "notes": "Union of the interconnected Shiga Kogen sub-areas (Ichinose, Yakebitaiyama, Okushiga, Giant, Sun Valley, Yokoteyama, Shibutoge and others).",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "madarao",
+   "name": "Madarao",
+   "name_local": "斑尾高原スキー場",
+   "country": "JP",
+   "region": "niigata-nagano",
+   "admin": "Nagano",
+   "timezone": "Asia/Tokyo",
+   "lat": 36.84898,
+   "lon": 138.27438,
+   "elevation": {
+    "base_m": 799,
+    "mid_m": 1070,
+    "top_m": 1340
+   },
+   "bbox": [
+    138.2514,
+    36.83839,
+    138.29386,
+    36.86016
+   ],
+   "ids": {
+    "wikidata": "Q11500723",
+    "osm": [],
+    "openskimap": [
+     "b7e060a1861cfe2b1eadc171cebdc5d145178d5b",
+     "b40167efeebd592f37e43e04e3f823a650cfbc9c"
+    ]
+   },
+   "lift_count": 14,
+   "run_count": 69,
+   "notes": "Madarao Kogen plus Tangram Madarao Ski Circus (same mountain).",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "lotte-arai",
+   "name": "Lotte Arai",
+   "name_local": "アライスノーリゾート",
+   "country": "JP",
+   "region": "niigata-nagano",
+   "admin": "Niigata",
+   "timezone": "Asia/Tokyo",
+   "lat": 36.98969,
+   "lon": 138.15916,
+   "elevation": {
+    "base_m": 369,
+    "mid_m": 830,
+    "top_m": 1290
+   },
+   "bbox": [
+    138.12877,
+    36.97906,
+    138.18532,
+    36.9999
+   ],
+   "ids": {
+    "wikidata": "Q11189531",
+    "osm": [],
+    "openskimap": [
+     "9d8adf255be42c6d09ad8dcb5c19ff34fa0f5908"
+    ]
+   },
+   "lift_count": 5,
+   "run_count": 12,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "kagura",
+   "name": "Kagura",
+   "name_local": "かぐらスキー場",
+   "country": "JP",
+   "region": "niigata-nagano",
+   "admin": "Niigata",
+   "timezone": "Asia/Tokyo",
+   "lat": 36.86393,
+   "lon": 138.74512,
+   "elevation": {
+    "base_m": 615,
+    "mid_m": 1225,
+    "top_m": 1838
+   },
+   "bbox": [
+    138.70889,
+    36.83766,
+    138.77638,
+    36.90135
+   ],
+   "ids": {
+    "wikidata": "Q11263630",
+    "osm": [],
+    "openskimap": [
+     "9be8e301b09a2e9a070ce29bb11255f0cc940ab6",
+     "7d458cc0942ef5cacbbfd10ad78043dc40258452",
+     "597dbaa740f972dc33479c59f94f0df5c8710f74"
+    ]
+   },
+   "lift_count": 18,
+   "run_count": 47,
+   "notes": "Kagura + Mitsumata + Tashiro areas (linked by the Dragondola). Naeba is a separate area and is not included.",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "val-disere",
+   "name": "Val d'Isère",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.44627,
+   "lon": 6.97724,
+   "elevation": {
+    "base_m": 1559,
+    "mid_m": 2510,
+    "top_m": 3456
+   },
+   "bbox": [
+    6.85672,
+    45.40449,
+    7.07537,
+    45.50997
+   ],
+   "ids": {
+    "wikidata": "Q131622504",
+    "osm": [],
+    "openskimap": [
+     "a6e33a705cdc20bfc2dfa1e690f066bd8e1caa5b"
+    ]
+   },
+   "lift_count": 84,
+   "run_count": 362,
+   "notes": "Shares one OpenSkiMap area with Tignes (Espace Killy): elevations, bbox and counts are for the combined domain; the point is Wikidata's Val d'Isère ski-area item.",
+   "provenance": {
+    "lat_lon": "wikidata",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "tignes",
+   "name": "Tignes",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.46972,
+   "lon": 6.90944,
+   "elevation": {
+    "base_m": 1559,
+    "mid_m": 2510,
+    "top_m": 3456
+   },
+   "bbox": [
+    6.85672,
+    45.40449,
+    7.07537,
+    45.50997
+   ],
+   "ids": {
+    "wikidata": "Q330899",
+    "osm": [],
+    "openskimap": [
+     "a6e33a705cdc20bfc2dfa1e690f066bd8e1caa5b"
+    ]
+   },
+   "lift_count": 84,
+   "run_count": 362,
+   "notes": "Shares one OpenSkiMap area with Val d'Isère (Espace Killy): elevations, bbox and counts are for the combined domain; the point is Wikidata's Tignes coordinate (Tignes Le Lac).",
+   "provenance": {
+    "lat_lon": "wikidata",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "val-thorens",
+   "name": "Val Thorens",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.29089,
+   "lon": 6.57546,
+   "elevation": {
+    "base_m": 1726,
+    "mid_m": 2455,
+    "top_m": 3181
+   },
+   "bbox": [
+    6.53553,
+    45.25011,
+    6.61539,
+    45.33168
+   ],
+   "ids": {
+    "wikidata": "Q1026835",
+    "osm": [],
+    "openskimap": [
+     "b66cd0bd82cf0860c0b65dbe7ba26066f8463554"
+    ]
+   },
+   "lift_count": 27,
+   "run_count": 190,
+   "notes": "Part of Les 3 Vallees; Orelle is a separate OpenSkiMap area.",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "meribel",
+   "name": "Méribel",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.38139,
+   "lon": 6.58453,
+   "elevation": {
+    "base_m": 1132,
+    "mid_m": 2025,
+    "top_m": 2920
+   },
+   "bbox": [
+    6.52854,
+    45.30632,
+    6.64051,
+    45.45647
+   ],
+   "ids": {
+    "wikidata": "Q914361",
+    "osm": [],
+    "openskimap": [
+     "e13d9d82f727b3101571e54b9aeeb900a8286337"
+    ]
+   },
+   "lift_count": 46,
+   "run_count": 220,
+   "notes": "Part of Les 3 Vallees. Base is the lowest downhill piste; a valley-access gondola to Brides-les-Bains is lower. elevation sources differ >100 m: lowest lift 610 m vs lowest piste 1132 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "courchevel",
+   "name": "Courchevel",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.40203,
+   "lon": 6.62133,
+   "elevation": {
+    "base_m": 1110,
+    "mid_m": 1905,
+    "top_m": 2702
+   },
+   "bbox": [
+    6.56357,
+    45.36496,
+    6.67908,
+    45.43911
+   ],
+   "ids": {
+    "wikidata": "Q290817",
+    "osm": [],
+    "openskimap": [
+     "23365b5cea5dad5b58d9ffc5506ff573f96cb70b"
+    ]
+   },
+   "lift_count": 58,
+   "run_count": 291,
+   "notes": "Part of Les 3 Vallees. elevation sources differ >100 m: lowest lift 1258 m vs lowest piste 1110 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "les-arcs",
+   "name": "Les Arcs",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.57567,
+   "lon": 6.80641,
+   "elevation": {
+    "base_m": 1199,
+    "mid_m": 2205,
+    "top_m": 3214
+   },
+   "bbox": [
+    6.73111,
+    45.52942,
+    6.88172,
+    45.62193
+   ],
+   "ids": {
+    "wikidata": "Q670977",
+    "osm": [],
+    "openskimap": [
+     "dec537b602584db89d89ab114a619f1ae356398e"
+    ]
+   },
+   "lift_count": 48,
+   "run_count": 320,
+   "notes": "Paradiski (linked to La Plagne).",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "la-plagne",
+   "name": "La Plagne",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.50789,
+   "lon": 6.70208,
+   "elevation": {
+    "base_m": 1217,
+    "mid_m": 2140,
+    "top_m": 3058
+   },
+   "bbox": [
+    6.62435,
+    45.44858,
+    6.77981,
+    45.5672
+   ],
+   "ids": {
+    "wikidata": "Q969723",
+    "osm": [],
+    "openskimap": [
+     "f47f7e05cc676b25b6a00f77f0b86a897f03018c"
+    ]
+   },
+   "lift_count": 75,
+   "run_count": 269,
+   "notes": "Paradiski (linked to Les Arcs).",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "chamonix",
+   "name": "Chamonix (Grands Montets)",
+   "name_local": "Les Grands Montets",
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Haute-Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.96344,
+   "lon": 6.94446,
+   "elevation": {
+    "base_m": 1232,
+    "mid_m": 2230,
+    "top_m": 3232
+   },
+   "bbox": [
+    6.91757,
+    45.94367,
+    6.97156,
+    45.98501
+   ],
+   "ids": {
+    "wikidata": "Q60747943",
+    "osm": [],
+    "openskimap": [
+     "412da978bd725beea63f221bf17bcdabbbff7939"
+    ]
+   },
+   "lift_count": 9,
+   "run_count": 40,
+   "notes": "Anchor: Grands Montets / Argentière. The valley also has Brévent-Flégère and Aiguille du Midi (separate areas, not included). elevation sources differ >100 m: highest lift 2768 m vs highest piste 3232 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "la-grave",
+   "name": "La Grave (La Meije)",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Hautes-Alpes",
+   "timezone": "Europe/Paris",
+   "lat": 45.02078,
+   "lon": 6.27631,
+   "elevation": {
+    "base_m": 1457,
+    "mid_m": 2500,
+    "top_m": 3543
+   },
+   "bbox": [
+    6.24351,
+    44.99166,
+    6.31525,
+    45.04729
+   ],
+   "ids": {
+    "wikidata": null,
+    "osm": [],
+    "openskimap": [
+     "93786d96853572c25eee46045a183144e3652788"
+    ]
+   },
+   "lift_count": 3,
+   "run_count": 3,
+   "notes": "Off-piste domain served by the Meije cable cars; piste statistics are tiny. Low base is the valley station. elevation sources differ >100 m: lowest lift 1457 m vs lowest piste 3196 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "alpe-d-huez",
+   "name": "Alpe d'Huez",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Isère",
+   "timezone": "Europe/Paris",
+   "lat": 45.108,
+   "lon": 6.08266,
+   "elevation": {
+    "base_m": 1124,
+    "mid_m": 2220,
+    "top_m": 3314
+   },
+   "bbox": [
+    6.02804,
+    45.04306,
+    6.14428,
+    45.17468
+   ],
+   "ids": {
+    "wikidata": "Q214364",
+    "osm": [],
+    "openskimap": [
+     "1164f5d49e7b6c2d5f7ae7db3943116e7e15438e"
+    ]
+   },
+   "lift_count": 82,
+   "run_count": 335,
+   "notes": "elevation sources differ >100 m: lowest lift 725 m vs lowest piste 1124 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "les-deux-alpes",
+   "name": "Les Deux Alpes",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Hautes-Alpes",
+   "timezone": "Europe/Paris",
+   "lat": 45.00908,
+   "lon": 6.17134,
+   "elevation": {
+    "base_m": 1284,
+    "mid_m": 2400,
+    "top_m": 3511
+   },
+   "bbox": [
+    6.09942,
+    44.98084,
+    6.24181,
+    45.03701
+   ],
+   "ids": {
+    "wikidata": "Q974478",
+    "osm": [],
+    "openskimap": [
+     "0476a1aa89a08fae0039137271c0f9dd37b5d96f"
+    ]
+   },
+   "lift_count": 46,
+   "run_count": 228,
+   "notes": "elevation sources differ >100 m: lowest lift 958 m vs lowest piste 1284 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "serre-chevalier",
+   "name": "Serre Chevalier",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Hautes-Alpes",
+   "timezone": "Europe/Paris",
+   "lat": 44.9311,
+   "lon": 6.55933,
+   "elevation": {
+    "base_m": 1219,
+    "mid_m": 1990,
+    "top_m": 2764
+   },
+   "bbox": [
+    6.48629,
+    44.87953,
+    6.63236,
+    44.98267
+   ],
+   "ids": {
+    "wikidata": "Q2274046",
+    "osm": [],
+    "openskimap": [
+     "94cb050e1e20e04e822c14216840885aea2eafcc"
+    ]
+   },
+   "lift_count": 70,
+   "run_count": 281,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "sainte-foy-tarentaise",
+   "name": "Sainte-Foy-Tarentaise",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.58212,
+   "lon": 6.91209,
+   "elevation": {
+    "base_m": 1507,
+    "mid_m": 2065,
+    "top_m": 2620
+   },
+   "bbox": [
+    6.88671,
+    45.56319,
+    6.93746,
+    45.60106
+   ],
+   "ids": {
+    "wikidata": "Q115570806",
+    "osm": [],
+    "openskimap": [
+     "6d9ba323497049568dd1a62d9243f29a3ae5e29a"
+    ]
+   },
+   "lift_count": 6,
+   "run_count": 33,
+   "notes": "",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "la-rosiere",
+   "name": "La Rosière",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 45.64967,
+   "lon": 6.85074,
+   "elevation": {
+    "base_m": 888,
+    "mid_m": 1845,
+    "top_m": 2806
+   },
+   "bbox": [
+    6.81568,
+    45.59453,
+    6.8858,
+    45.7048
+   ],
+   "ids": {
+    "wikidata": "Q1058626",
+    "osm": [],
+    "openskimap": [
+     "f8176e48416adcfc9118014d5c390cd2099a6a18"
+    ]
+   },
+   "lift_count": 29,
+   "run_count": 119,
+   "notes": "Franco-Italian domain with La Thuile; counts and elevations include the Italian side. elevation sources differ >100 m: lowest lift 1192 m vs lowest piste 888 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "flaine",
+   "name": "Flaine",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Haute-Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 46.00694,
+   "lon": 6.69194,
+   "elevation": {
+    "base_m": 682,
+    "mid_m": 1585,
+    "top_m": 2485
+   },
+   "bbox": [
+    6.63455,
+    45.96531,
+    6.8004,
+    46.09437
+   ],
+   "ids": {
+    "wikidata": "Q530324",
+    "osm": [],
+    "openskimap": [
+     "efaa82d7ae8e42868f19ed2abb8001f518a404d0"
+    ]
+   },
+   "lift_count": 69,
+   "run_count": 329,
+   "notes": "Anchor: Flaine within Le Grand Massif (with Les Carroz, Morillon, Samoens, Sixt). Elevations, bbox and counts are for the whole Grand Massif; the point is Wikidata's Flaine coordinate.",
+   "provenance": {
+    "lat_lon": "wikidata",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap viewport",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "avoriaz",
+   "name": "Avoriaz",
+   "name_local": null,
+   "country": "FR",
+   "region": "french-alps",
+   "admin": "Haute-Savoie",
+   "timezone": "Europe/Paris",
+   "lat": 46.19134,
+   "lon": 6.75991,
+   "elevation": {
+    "base_m": 1156,
+    "mid_m": 1705,
+    "top_m": 2250
+   },
+   "bbox": [
+    6.69666,
+    46.16099,
+    6.82121,
+    46.21844
+   ],
+   "ids": {
+    "wikidata": "Q127037",
+    "osm": [],
+    "openskimap": [
+     "18fc59dac7fcada9451a1b4487a95f2285ac4930"
+    ]
+   },
+   "lift_count": 40,
+   "run_count": 200,
+   "notes": "Part of Les Portes du Soleil; this is the Avoriaz-Champéry OpenSkiMap area (OpenSkiMap tags it Valais, CH). elevation sources differ >100 m: lowest lift 966 m vs lowest piste 1156 m Cross-check: wikidata elevation(s) 985, 2466 m outside 1056-2350 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "alta",
+   "name": "Alta",
+   "name_local": null,
+   "country": "US",
+   "region": "benchmark-us",
+   "admin": "Utah",
+   "timezone": "America/Denver",
+   "lat": 40.5775,
+   "lon": -111.62826,
+   "elevation": {
+    "base_m": 2483,
+    "mid_m": 2905,
+    "top_m": 3327
+   },
+   "bbox": [
+    -111.65646,
+    40.56128,
+    -111.59253,
+    40.60513
+   ],
+   "ids": {
+    "wikidata": "Q2840279",
+    "osm": [],
+    "openskimap": [
+     "317407e2fb14035f61d6d927530f04e42b3a277b"
+    ]
+   },
+   "lift_count": 11,
+   "run_count": 132,
+   "notes": "Benchmark: Utah, deep-snow climatology reference. elevation sources differ >100 m: lowest lift 2602 m vs lowest piste 2483 m; highest lift 3217 m vs highest piste 3327 m",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check; wikidata elevation claims",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  },
+  {
+   "id": "snowbird",
+   "name": "Snowbird",
+   "name_local": null,
+   "country": "US",
+   "region": "benchmark-us",
+   "admin": "Utah",
+   "timezone": "America/Denver",
+   "lat": 40.56655,
+   "lon": -111.65231,
+   "elevation": {
+    "base_m": 2358,
+    "mid_m": 2850,
+    "top_m": 3341
+   },
+   "bbox": [
+    -111.684,
+    40.54527,
+    -111.61571,
+    40.5906
+   ],
+   "ids": {
+    "wikidata": null,
+    "osm": [],
+    "openskimap": [
+     "8cbbb46cdace32e91492bfe6abd8014ed16328e6"
+    ]
+   },
+   "lift_count": 14,
+   "run_count": 205,
+   "notes": "Benchmark: Utah.",
+   "provenance": {
+    "lat_lon": "openskimap",
+    "elevation": "openskimap (lift/piste statistics); open-meteo DEM point check",
+    "bbox": "openskimap polygon",
+    "retrieved": "2026-11-30"
+   }
+  }
+ ]
+}
