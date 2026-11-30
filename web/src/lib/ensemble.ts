@@ -25,11 +25,31 @@ export function indexDay(index: ProbabilityIndex, resortId: string, date: string
   return index.resorts[resortId]?.find((d) => d.date === date) ?? null;
 }
 
-/** The text of the home-list tag, or null when the chance is "< 5 %" (or there is no value). */
+/** The text of the home-list tag, or null when the share is "< 5 %" (or there is no value). Uses the index's own display string when it has one. */
 export function homeTagText(day: ProbabilityIndexDay | null): string | null {
   if (!day) return null;
-  const shown = displayPct(day.p_powder_day);
-  return shown === '< 5 %' ? null : `Powder-day chance: ${shown}`;
+  const shown = day.display_p_powder_day ?? displayPct(day.p_powder_day);
+  return shown === '< 5 %' ? null : `Powder day in ${shown} of ensemble members (mid band)`;
+}
+
+export const STALE_ENSEMBLE_HOURS = 18;
+
+function relativeAge(hours: number): string {
+  if (hours < 1) return 'less than an hour ago';
+  if (hours < 48) {
+    const n = Math.round(hours);
+    return `${n} ${n === 1 ? 'hour' : 'hours'} ago`;
+  }
+  return `${Math.round(hours / 24)} days ago`;
+}
+
+/** When the ensemble run was fetched, as of `nowMs`; computed at view time. `warning` is set when it is more than 18 hours old. */
+export function ensembleFreshness(file: ProbabilityFile, nowMs: number): { line: string; warning: string | null } | null {
+  const t = Date.parse(file.fetched_at ?? file.generated_at);
+  if (!Number.isFinite(t)) return null;
+  const hours = Math.max(0, (nowMs - t) / 3_600_000);
+  const warning = hours > STALE_ENSEMBLE_HOURS ? `This ensemble run is ${relativeAge(hours).replace(/ ago$/, '')} old. A newer run may differ; treat these numbers as out of date.` : null;
+  return { line: `Ensemble run fetched ${relativeAge(hours)}`, warning };
 }
 
 export function bandDay(day: ProbabilityDay, band: ProbabilityBandDay['band']): ProbabilityBandDay | null {
@@ -37,8 +57,9 @@ export function bandDay(day: ProbabilityDay, band: ProbabilityBandDay['band']): 
 }
 
 /**
- * Text only. When the detailed model's mid-band new snow (24 h) lies outside the ensemble's p10 to p90 range,
- * say so. Compared in whole centimetres, the same rounding the reader sees.
+ * Text only. When the detailed model's mid-band new snow (24 h) lies outside the middle 80 % of members (p10 to p90),
+ * say so. Compared in whole centimetres, the same rounding the reader sees. Trivial gaps (under 3 cm, with neither
+ * side reaching 5 cm) stay quiet.
  */
 export function outsideRangeCue(deterministicCm: number | null | undefined, mid: ProbabilityBandDay | null): string | null {
   if (deterministicCm === null || deterministicCm === undefined || !Number.isFinite(deterministicCm) || !mid) return null;
@@ -46,7 +67,9 @@ export function outsideRangeCue(deterministicCm: number | null | undefined, mid:
   const lo = Math.round(mid.new_snow_cm.p10);
   const hi = Math.round(mid.new_snow_cm.p90);
   if (det >= lo && det <= hi) return null;
-  return `The detailed model’s ${det} cm is outside the ensemble’s plausible range (${lo}–${hi} cm). Treat this day as uncertain.`;
+  const gap = det < lo ? lo - det : det - hi;
+  if (gap < 3 && Math.max(det, hi) < 5) return null;
+  return `The detailed model’s ${det} cm is outside the middle 80 % of ensemble members (${lo}–${hi} cm). Treat this day as uncertain.`;
 }
 
 export function midNewSnow(bands: readonly BandSummary[]): number | null {
@@ -73,7 +96,7 @@ export function thousands(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** "typical 12 cm, plausible range 4-25 cm" with a proper dash between the numbers. */
+/** "typical 12 cm, middle 80 % of members 4-25 cm" with a proper dash between the numbers. Older files say "plausible range". */
 export function rangeText(display: string): string {
-  return display.replace(/(\d)-(\d)/, '$1–$2');
+  return display.replace(/plausible range/i, 'middle 80 % of members').replace(/(\d)-(\d)/, '$1–$2');
 }

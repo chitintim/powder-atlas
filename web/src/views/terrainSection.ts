@@ -759,7 +759,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     );
     views.push(h('button', { type: 'button', class: 'btn btn-quiet map-btn', 'data-view': 'reset', 'aria-label': 'Reset the view', onClick: () => handle?.resetCamera() }, 'Reset'));
 
-    const mapEl = h('div', { class: 'terrain-map', tabindex: '-1', role: 'region', 'aria-label': 'Map of the powder map, runs and lifts in 3D. The ranked run list below is the keyboard route to every run.' });
+    const mapEl = h('div', { class: 'terrain-map', tabindex: '-1', role: 'region', 'aria-label': '3D map of the resort: powder map, runs and lifts. The ranked run list below is the keyboard route to every run.' });
     const stage = h('div', { class: 'map-stage' });
 
     let fsBtn: HTMLButtonElement | null = null;
@@ -803,7 +803,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     const legend = h('div', { class: 'map-legend', role: 'group', 'aria-label': 'Map legend' });
     const about = h('div', { class: 'map-about', id: nextId('map-about') });
     mapEl.setAttribute('aria-describedby', about.id);
-    setChildren(stage, mapEl, toolbar, h('div', { class: 'map-bottom' }, readout, legend));
+    // Toolbar first in the DOM: keyboard users reach the controls before the map's own stops. The grid places them.
+    setChildren(stage, toolbar, mapEl, h('div', { class: 'map-bottom' }, readout, legend));
     return { stage, mapEl, fsBtn, powderLabel: powder.label, powderBox: powder.input, opacityGroup, slopeToggleHost, readout, readoutText, readoutBtn, legend, about };
   }
 

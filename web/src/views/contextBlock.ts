@@ -5,8 +5,8 @@ export const CONTEXT_TITLE = 'The weather behind it';
 export const CONTEXT_STANDING = 'Background only. These lines do not change the score.';
 
 /**
- * The selected day's regional context lines as plain sentences. A line that quotes a rule of thumb
- * shows its source after the sentence. With no lines the block is absent (null).
+ * The selected day's regional context lines as plain sentences. A line with a source shows it after
+ * the sentence, whatever its basis. With no lines the block is absent (null).
  */
 export function renderContext(day: Day): HTMLElement | null {
   const lines = day.context ?? [];
@@ -18,7 +18,7 @@ export function renderContext(day: Day): HTMLElement | null {
     h(
       'ul',
       { class: 'context-lines' },
-      lines.map((l) => h('li', null, l.text, l.basis === 'rule' && l.source ? [' ', h('small', { class: 'context-source' }, `Source: ${l.source}`)] : null)),
+      lines.map((l) => h('li', null, l.text, l.source ? [' ', h('small', { class: 'context-source' }, `Source: ${l.source}`)] : null)),
     ),
     h('p', { class: 'small context-standing' }, CONTEXT_STANDING),
   );

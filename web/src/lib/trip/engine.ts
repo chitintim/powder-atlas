@@ -61,6 +61,9 @@ function blank(g: TransfersGateway, rules: TripRules, partial: Partial<GatewayPl
     ret: null,
     retLandByMs: null,
     liftEndBeforeTakeoffMin: 0,
+    retDaytimeMin: 0,
+    lastDaySkiMin: 0,
+    daylightOk: false,
     missedDays: [],
     partialLastDay: null,
     cautions: [],
@@ -81,6 +84,48 @@ function allAtNight(w: Window, tz: string): boolean {
   }
   const m = localParts(w.toMs, tz).minutes;
   return !(m >= 6 * 60 && m < 22 * 60);
+}
+
+/** Daytime on the wall clock of the airport: flights that leave in 06:00 to 22:00 are the ones that exist. */
+const DAY_START_MIN = 6 * 60;
+const DAY_END_MIN = 22 * 60;
+/** Fewest daytime minutes (return window) or last-day ski minutes that count as real slack. */
+export const MIN_DAYLIGHT_SLACK_MIN = 60;
+
+/** Daytime (06:00 to 22:00 at `tz`) intervals that overlap [fromMs, toMs], clipped to it. */
+function daytimeSpans(fromMs: number, toMs: number, tz: string): [number, number][] {
+  const out: [number, number][] = [];
+  if (toMs < fromMs) return out;
+  const first = addDays(localParts(fromMs, tz).date, -1);
+  const lastDate = addDays(localParts(toMs, tz).date, 1);
+  for (let d = first; d <= lastDate; d = addDays(d, 1)) {
+    const a = Math.max(zonedToUtc(d, DAY_START_MIN, tz), fromMs);
+    const b = Math.min(zonedToUtc(d, DAY_END_MIN, tz), toMs);
+    if (b > a) out.push([a, b]);
+  }
+  return out;
+}
+
+/** Minutes of the window that fall in daytime (06:00 to 22:00) at `tz`. A negative window has none. */
+export function daytimeMinutes(w: Window, tz: string): number {
+  if (w.slackMin < 0) return 0;
+  return Math.round(daytimeSpans(w.fromMs, w.toMs, tz).reduce((n, [a, b]) => n + (b - a), 0) / MIN_MS);
+}
+
+/**
+ * Lift minutes you still get on the last ski day if you must take off in daytime: the latest daytime take-off in the
+ * return window, or, when the whole window is at night, the last 22:00 before it. 0 when that leaves no lifts.
+ */
+export function lastDaySkiMinutes(w: Window, tz: string, openMs: number, closeMs: number, liftEndBeforeMin: number): number {
+  const inWindow = daytimeSpans(w.fromMs, w.toMs, tz).map(([, b]) => b);
+  let takeoff = inWindow.length > 0 ? Math.max(...inWindow) : null;
+  if (takeoff === null) {
+    const before = daytimeSpans(w.fromMs - 2 * 86_400_000, w.fromMs, tz).map(([, b]) => b);
+    takeoff = before.length > 0 ? Math.max(...before) : null;
+  }
+  if (takeoff === null) return 0;
+  const liftEnd = Math.min(closeMs, takeoff - liftEndBeforeMin * MIN_MS);
+  return Math.max(0, Math.round((liftEnd - openMs) / MIN_MS));
 }
 
 const PLACE_OVERRIDES: Record<string, string> = { SLC: 'Salt Lake City', CTS: 'New Chitose' };
@@ -209,14 +254,21 @@ export function evaluateGateway(rules: TripRules, t: TransfersFile, g: Transfers
   const liftMin = (skiDates.length - (partial ? 1 : 0)) * (close - open) + (partial ? Math.floor((partial.liftEndMs - lastOpen) / MIN_MS) : 0);
   const cautions: string[] = [];
   const gwCity = gw ? shortPlace(flightAirport, gw.name) : label;
+  const retDaytimeMin = daytimeMinutes(ret, gatewayTz);
+  const lastDaySkiMin = lastDaySkiMinutes(ret, gatewayTz, lastOpen, zonedToUtc(last, close, resortTz), liftEndBefore);
   if (partial) {
     cautions.push(`With this return deadline you ski ${dayLabel(partial.date)} only until about ${localParts(partial.liftEndMs, resortTz).time} (the lifts close at ${rules.liftClose}), then leave.`);
   }
   if (allAtNight(outbound, rules.originTz)) {
     cautions.push(`Every minute of the outbound window is at night (22:00 to 06:00 ${rules.originLabel} time). Whether any flight leaves then is unknown.`);
   }
-  if (allAtNight(ret, gatewayTz)) {
-    cautions.push(`Every minute of the return window is at night (22:00 to 06:00 ${gwCity} time). Whether any flight leaves then is unknown; scheduled flights usually do not.`);
+  if (allAtNight(ret, gatewayTz) || retDaytimeMin === 0) {
+    cautions.push(`This only works if you drive and fly through the night: every minute of the return window is at night (22:00 to 06:00 ${gwCity} time). Scheduled flights usually do not leave then.`);
+  } else if (retDaytimeMin < MIN_DAYLIGHT_SLACK_MIN) {
+    cautions.push(`Only ${retDaytimeMin} min of the return window is in daytime (06:00 to 22:00 ${gwCity} time). A flight in that gap is unlikely to exist; a later one means a night flight.`);
+  }
+  if (lastDaySkiMin < MIN_DAYLIGHT_SLACK_MIN) {
+    cautions.push(`If you fly home in daytime you ski only ${lastDaySkiMin} min on ${dayLabel(last)}.`);
   }
 
   const tooFew = skiDates.length < rules.minSkiDays;
@@ -237,14 +289,17 @@ export function evaluateGateway(rules: TripRules, t: TransfersFile, g: Transfers
     ret,
     retLandByMs: ret.toMs + flight.minutes * MIN_MS,
     liftEndBeforeTakeoffMin: liftEndBefore,
+    retDaytimeMin,
+    lastDaySkiMin,
+    daylightOk: retDaytimeMin >= MIN_DAYLIGHT_SLACK_MIN && lastDaySkiMin >= MIN_DAYLIGHT_SLACK_MIN,
     missedDays: missed,
     cautions,
   };
 }
 
-/** Best first: more lift hours, then the shorter ground leg, then the shorter flight. */
+/** Best first: real daytime slack, then more lift hours, then the shorter ground leg, then the shorter flight. */
 function byBest(a: GatewayPlan, b: GatewayPlan): number {
-  return b.liftHoursMax - a.liftHoursMax || a.groundMin - b.groundMin || (a.flightMin ?? 0) - (b.flightMin ?? 0);
+  return Number(b.daylightOk) - Number(a.daylightOk) || b.liftHoursMax - a.liftHoursMax || a.groundMin - b.groundMin || (a.flightMin ?? 0) - (b.flightMin ?? 0);
 }
 
 const REASON_ORDER: VerdictCode[] = ['too-few-days', 'return-empty', 'needs-rail', 'drive-too-long', 'winter-flag', 'no-airport-data', 'bad-rules'];

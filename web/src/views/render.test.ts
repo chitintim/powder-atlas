@@ -134,7 +134,7 @@ describe('resort page', () => {
       'Powder map and runs',
       'The same scores as a table',
       'Band summary',
-      'Chance of fresh snow (ensemble)',
+      'Fresh snow across the ensemble',
       'Hourly timeline',
       'Avalanche context',
       'Sources and limits',

@@ -183,7 +183,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       date,
       cells: currentDay().cells,
     });
-    const ensemble = createEnsembleSection({ probability: store.getProbability(id) });
+    const ensemble = createEnsembleSection({ probability: store.getProbability(id), now: ctx.now ?? Date.now });
     const timeline = createTimeline(file.hourly);
     const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, officialUrl, modelRun: file.generated_at });
 

@@ -7,7 +7,7 @@ import type { Store } from '../state';
 import { loadTransfers } from '../data/transfers';
 import type { ProbabilityIndex } from '../data/types';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
-import { BUFFER_INFO, FLIGHT_SEARCH_SITES, flightAssumption } from '../lib/trip/assumptions';
+import { BUFFER_INFO, FLIGHT_SEARCH_SITES, RAIL_ACCESS_AIRPORT, flightAssumption } from '../lib/trip/assumptions';
 import { gatewayLabel } from '../lib/trip/engine';
 import { computeTrip } from '../lib/trip/ranking';
 import { clearRules, defaultRules, loadRules, saveRules } from '../lib/trip/storage';
@@ -24,6 +24,7 @@ export interface TripContext {
 }
 
 export const TRIP_TITLE = 'Trip planner (beta)';
+export const SEASON_CAVEAT = 'This does not know whether a resort or its lifts are open on your dates. Early and late season, check opening dates.';
 export const NO_TRANSFERS_TEXT = 'The trip planner needs the logistics file (logistics/transfers.json), and it has not been published here yet. Please check back later.';
 
 interface Field {
@@ -63,7 +64,7 @@ export function createTripView(ctx: TripContext): View {
     let rules = loadRules(defaults, now());
     const fields: Field[] = [];
     const status = h('p', { class: 'trip-summary', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
-    const results = h('div', { 'aria-labelledby': 'trip-fit-heading' });
+    const results = h('section', { 'aria-labelledby': 'trip-fit-heading' });
     const storageNote = h('span');
 
     function field(label: string, input: HTMLInputElement | HTMLSelectElement, help?: string): HTMLElement {
@@ -134,15 +135,15 @@ export function createTripView(ctx: TripContext): View {
     }
 
     /** An optional number: empty means "use the assumption". */
-    function overrideField(label: string, getStore: () => Record<string, number | null>, key: string, placeholder: string, help: string): HTMLElement {
-      const input = h('input', { type: 'number', class: 'input', min: 1, max: 3000, step: 1, inputmode: 'numeric', placeholder });
+    function overrideField(label: string, getStore: () => Record<string, number | null>, key: string, placeholder: string, help: string, required = false): HTMLElement {
+      const input = h('input', { type: 'number', class: 'input', min: 1, max: 3000, step: 1, inputmode: 'numeric', placeholder, ...(required ? { required: true, 'aria-required': 'true' } : {}) });
       fields.push({
         read() {
           const v = input.value.trim();
           const store = getStore();
           if (v === '') {
             delete store[key];
-            input.setAttribute('aria-invalid', 'false');
+            input.setAttribute('aria-invalid', required ? 'true' : 'false');
             return;
           }
           const n = Number(v);
@@ -187,12 +188,26 @@ export function createTripView(ctx: TripContext): View {
     );
 
     const gateways = [...new Set(Object.values(t.resorts).flatMap((r) => r.gateways.filter((g) => g.kind === 'airport').map((g) => g.from)))].sort();
+    /** Flight airports that have no assumption for this origin and no number from the user: the list waits for them. */
+    function missingFlights(): string[] {
+      const origin = rules.originAirports[0] ?? '';
+      const codes = new Set(gateways);
+      if (Object.values(t.rail_hubs).length > 0) codes.add(RAIL_ACCESS_AIRPORT);
+      return [...codes].filter((c) => flightAssumption(c, t.airports, origin, rules.assumedFlightMin) === null).sort();
+    }
     const flightGrid = h(
       'div',
       { class: 'trip-grid' },
       gateways.map((code) => {
         const a = flightAssumption(code, t.airports, rules.originAirports[0] ?? '', {});
-        return overrideField(`${rules.originLabel} to ${gatewayLabel(t, code)} (minutes)`, () => rules.assumedFlightMin, code, a ? String(a.minutes) : '', a ? `Assumed ${a.minutes} min, not a schedule. Leave empty to use it.` : 'No assumption: type one.');
+        return overrideField(
+          `${rules.originLabel} to ${gatewayLabel(t, code)} (minutes)`,
+          () => rules.assumedFlightMin,
+          code,
+          a ? String(a.minutes) : '',
+          a ? `Assumed ${a.minutes} min, not a schedule. Leave empty to use it.` : `Required. We have no flight times for ${rules.originLabel}; type the minutes you found.`,
+          !a,
+        );
       }),
     );
     const hubs = Object.keys(t.rail_hubs);
@@ -233,6 +248,12 @@ export function createTripView(ctx: TripContext): View {
       if (dep === null || back === null || back <= dep) {
         setChildren(status, 'Check the dates: the return must be after the departure.');
         setChildren(results);
+        return;
+      }
+      const missing = missingFlights();
+      if (missing.length > 0) {
+        setChildren(status, `Flight times needed: type the flight minutes for ${missing.map((c) => gatewayLabel(t, c)).join(', ')} under "Assumed flight times" first.`);
+        setChildren(results, h('p', { class: 'trip-warn', role: 'status' }, `We have no flight times from ${rules.originLabel}, and we do not borrow London's. Open "Assumptions you can change", type the flight minutes you found for each airport marked required, and the resorts will appear here.`));
         return;
       }
       const model = computeTrip(rules, t, ctx.store ? ctx.store.index : null, prob);
@@ -279,7 +300,7 @@ export function createTripView(ctx: TripContext): View {
         h(
           'ul',
           null,
-          h('li', null, 'Powder scores describe snow quality only. They are not a safety rating and say nothing about avalanche danger, lift status or road conditions.'),
+          h('li', null, 'Powder scores describe snow quality only. They say nothing about avalanche conditions, lifts or roads.'),
           h('li', null, 'Winter driving: chains or winter tyres may be required, passes can be shut, and the drive times above ignore snow, traffic and weekend changeover queues.'),
           [...seen].map((n) => h('li', null, `Note from the data: ${n}`)),
           h('li', null, h('strong', null, 'Japan: '), 'a weekend from London is not what the Japan resorts are for: the flight alone is about 14 hours each way, and any train leg is a number you add yourself. For Japan, use a longer trip (the button above sets 10 days, and you can type any dates).'),
@@ -305,6 +326,7 @@ export function createTripView(ctx: TripContext): View {
         { class: 'lede' },
         'Which resorts can you reach in your time window, and what flight windows should you look for? Set when you can leave and when you must be back. The planner works out the rest and ranks what fits by powder.',
       ),
+      h('p', { class: 'trip-caveat trip-season' }, SEASON_CAVEAT),
       h('p', { class: 'small' }, 'Everything runs in your browser. Your rules stay in this browser (in local storage) and are never sent anywhere. This is a first version.'),
       form,
       status,

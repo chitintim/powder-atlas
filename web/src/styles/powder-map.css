@@ -52,11 +52,18 @@
 .map-about { max-width: 60ch; }
 .map-about p { margin: var(--space-1) 0; }
 
-/* Narrow screens: the toolbar, the map and the legend stack in normal flow, so the controls never hide the terrain. */
-@media (max-width: 47.99rem) {
+/* Narrow or short screens (a landscape phone, a small laptop: the map is under about 520 px high): the toolbar, the map
+   and the legend stack in normal flow, so the controls never hide the terrain. */
+@media (max-width: 47.99rem), (max-height: 46.5rem) {
   .map-stage { grid-template-rows: auto auto auto; }
   .map-stage .terrain-map { grid-area: 2 / 1; }
   .map-toolbar { grid-area: 1 / 1; justify-self: stretch; max-width: none; max-height: none; margin: 0; border-width: 0 0 1px; border-radius: 0; }
   .map-bottom { grid-area: 3 / 1; justify-self: stretch; align-self: stretch; max-width: none; max-height: none; margin: 0; border-width: 1px 0 0; border-radius: 0; }
   .map-stage.is-fullscreen { grid-template-rows: auto minmax(0, 1fr) auto; }
+}
+
+/* Touch: controls reach the comfortable 44 px. */
+@media (pointer: coarse) {
+  .map-btn, .map-field select, .map-toolbar .check, .map-field input[type='range'] { min-height: 2.75rem; min-width: 2.75rem; }
+  .map-toolbar .check input { width: 1.4rem; height: 1.4rem; }
 }

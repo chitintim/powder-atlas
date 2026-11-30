@@ -224,7 +224,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     if (destroyed || !p) return;
     probIndex = p;
     tagLegend.hidden = false;
-    setChildren(tagLegend, 'Powder-day chance: the share of ensemble weather outcomes with 15 cm or more of light new snow and no rain, at mid elevation. Shown only when it is 5 % or more. It is not part of the score and the list is not sorted by it.');
+    setChildren(tagLegend, 'Powder day in N % of ensemble members: the share of ensemble members (separate runs of one weather model) with 15 cm or more of light new snow and no rain, at mid elevation. Shown only when it is 5 % or more. It is not a calibrated probability, it is not part of the score and the list is not sorted by it.');
     renderList(true);
   });
 

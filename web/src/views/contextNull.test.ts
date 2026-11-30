@@ -68,12 +68,20 @@ describe('regional context block', () => {
     // Before the rose.
     expect(block.compareDocumentPosition(root.querySelector('#rose-heading') as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-  it('shows three lines; the source only for the rule', async () => {
+  it('shows three lines; a source wherever the line has one, and none where it is null', async () => {
     const root = await mountResort(withContext(3));
     const items = [...root.querySelectorAll('.context-block li')];
     expect(items).toHaveLength(3);
     expect(items.map((li) => li.textContent?.includes('Source:'))).toEqual([false, true, false]);
     expect(items[1]?.textContent).toContain('Source: JMA briefing, Watanabe 2024');
+  });
+  it('shows the source of a description line (any basis) and of a line with a source and no rule basis', async () => {
+    const r = raw();
+    for (const d of r.days) d.context = [{ ...LINE, source: 'Steenburgh and Nakai 2020' }, { ...LINE, text: 'Second line.', basis: 'description', source: null }];
+    const root = await mountResort(r);
+    const items = [...root.querySelectorAll('.context-block li')];
+    expect(items[0]?.textContent).toContain('Source: Steenburgh and Nakai 2020');
+    expect(items[1]?.textContent).not.toContain('Source:');
   });
 });
 

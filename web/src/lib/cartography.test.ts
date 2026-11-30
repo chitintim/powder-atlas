@@ -100,7 +100,7 @@ describe('explainer text', () => {
     const t = mapExplainer(14.04).join(' ');
     expect(t).toContain('30° reference slope');
     expect(t).toContain('not a statement about avalanche conditions, closures or whether terrain is controlled');
-    expect(t).toContain('Colours on flat ground are omitted');
+    expect(t).toContain('Slopes gentler than 8 degrees');
     expect(t).toContain('about 14 m resolution');
     expect(mapExplainer(null).join(' ')).not.toContain('NaN');
   });

@@ -44,6 +44,14 @@ export const DEFAULT_WINTER_DRIVE_FACTOR = 1.25;
  * Assumed elapsed flight minutes from London to a gateway (take-off to landing, one way). Rough values from general
  * knowledge, NOT schedules; the user can overwrite each one. Gateways not listed use `estimateFlightMin`.
  */
+/** The table below is for these origin airports only (London). Any other origin has no table. */
+export const LONDON_AIRPORTS: readonly string[] = ['LHR', 'LGW', 'STN', 'LTN', 'LCY', 'SEN'];
+
+/** True when the flight assumptions table applies to this origin airport. */
+export function hasFlightTable(origin: string): boolean {
+  return LONDON_AIRPORTS.includes(origin);
+}
+
 export const LONDON_FLIGHT_ASSUMPTIONS: Readonly<Record<string, number>> = {
   GVA: 100,
   CMF: 105,
@@ -84,7 +92,8 @@ export interface FlightAssumption {
 
 /**
  * Assumed elapsed flight minutes for one gateway. `overrides` are the user's own numbers.
- * `origin` is the first origin airport; the table is for London.
+ * `origin` is the first origin airport; the table is for London only. Any other origin gets no assumption (null),
+ * so its flight minutes must come from `overrides`: London times are never reused for it.
  */
 export function flightAssumption(
   gateway: string,
@@ -94,6 +103,7 @@ export function flightAssumption(
 ): FlightAssumption | null {
   const own = overrides[gateway];
   if (own !== undefined && Number.isFinite(own) && own > 0) return { minutes: own, source: 'you' };
+  if (!hasFlightTable(origin)) return null;
   const table = LONDON_FLIGHT_ASSUMPTIONS[gateway];
   const g = airports[gateway];
   if (table !== undefined) return { minutes: table, source: 'assumption' };

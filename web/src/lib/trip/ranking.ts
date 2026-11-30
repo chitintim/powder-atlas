@@ -5,7 +5,8 @@
  */
 import type { IndexResort, ProbabilityIndex } from '../../data/types';
 import { displayPct } from '../ensemble';
-import { presentRegions } from '../regions';
+import { readScore } from '../classes';
+import { scoreStep } from '../scoreScale';
 import { evaluateAll } from './engine';
 import type { ResortPlan, TransfersFile, TripRules } from './types';
 
@@ -15,9 +16,18 @@ export interface DayScore {
   score: number | null;
   snowClass: string | null;
   confidence: string | null;
-  /** The ensemble's powder-day chance as shown elsewhere ("25 %"); null when absent or under 5 %. */
+  /** The model's headline for the day; null when there is no score. */
+  headline: string | null;
+  /** The plain reading of the score, the same words as the rest of the site ("Powder, good"); null when there is no score. */
+  reading: string | null;
+  /** Share of ensemble members with a powder day, as shown elsewhere ("25 %"); null when absent or under 5 %. */
   chance: string | null;
 }
+
+/** A mean at or above this counts as good powder in the model. */
+export const GOOD_POWDER_SCORE = 40;
+/** Means this close (in points) are shown as tied. */
+export const TIE_POINTS = 5;
 
 export interface RankedResort {
   plan: ResortPlan;
@@ -29,9 +39,13 @@ export interface RankedResort {
   min: number | null;
   scoredDays: number;
   lowConfidenceDays: number;
-  /** Same rounded mean as the resort above it in this list. */
+  /** Within 5 points of the best resort in its tie cluster (the resorts shown as tied with each other). */
   tiedWithPrevious: boolean;
+  /** Highest score on a ski day; null with no score. */
+  best: number | null;
 }
+
+export type Coverage = 'all' | 'some' | 'none';
 
 export interface Excluded {
   id: string;
@@ -57,16 +71,19 @@ export function scoreDays(dates: readonly string[], resort: IndexResort | undefi
   return dates.map((date): DayScore => {
     const hit = outlook.find((o) => o.date === date);
     if (!hit) {
-      return { date, status: last !== '' && date > last ? 'beyond-horizon' : 'no-data', score: null, snowClass: null, confidence: null, chance: null };
+      return { date, status: last !== '' && date > last ? 'beyond-horizon' : 'no-data', score: null, snowClass: null, confidence: null, headline: null, reading: null, chance: null };
     }
     const p = probability?.resorts[resort?.id ?? '']?.find((d) => d.date === date);
-    const shown = p ? displayPct(p.p_powder_day) : null;
+    const shown = p ? (p.display_p_powder_day ?? displayPct(p.p_powder_day)) : null;
+    const reading = readScore(hit.class, scoreStep(hit.best_score).label, hit.new_snow_24h_cm);
     return {
       date,
       status: 'scored',
       score: hit.best_score,
       snowClass: hit.class,
       confidence: hit.confidence ?? null,
+      headline: hit.headline,
+      reading: reading.text,
       chance: shown === null || shown === '< 5 %' ? null : shown,
     };
   });
@@ -103,32 +120,70 @@ export function computeTrip(
       scoredDays: scores.length,
       lowConfidenceDays: scored.filter((d) => d.confidence === 'low').length,
       tiedWithPrevious: false,
+      best: scores.length > 0 ? Math.max(...scores) : null,
     });
   }
-  fits.sort(
-    (a, b) =>
-      Number(b.mean !== null) - Number(a.mean !== null) ||
-      (b.mean ?? 0) - (a.mean ?? 0) ||
-      (b.min ?? 0) - (a.min ?? 0) ||
-      a.name.localeCompare(b.name),
-  );
+  fits.splice(0, fits.length, ...orderFits(fits));
   doesNotFit.sort((a, b) => a.name.localeCompare(b.name));
   return { fits, doesNotFit, hasForecast: index !== null };
 }
 
-export interface RegionGroup {
-  region: string;
-  items: RankedResort[];
+export function coverageOf(r: RankedResort): Coverage {
+  return r.scoredDays === 0 ? 'none' : r.scoredDays === r.days.length ? 'all' : 'some';
 }
 
-/** Groups the ranked list by region (display order) and marks ties inside each group. Does not reorder within a group. */
-export function groupByRegion(fits: readonly RankedResort[]): RegionGroup[] {
-  return presentRegions(fits.map((f) => f.region)).map((region) => {
-    const items = fits.filter((f) => f.region === region).map((f) => ({ ...f, tiedWithPrevious: false }));
-    items.forEach((f, i) => {
-      const prev = items[i - 1];
-      f.tiedWithPrevious = prev !== undefined && f.mean !== null && prev.mean !== null && Math.round(f.mean) === Math.round(prev.mean);
-    });
-    return { region, items };
-  });
+/**
+ * Order inside one coverage group: resorts with real daytime slack first, then those with a sliver of daytime, then night-only returns; then by mean, but means within 5 points of
+ * the top of a cluster are a tie, shown in name order. The tie flag is set on every resort after the first of a cluster.
+ */
+function orderGroup(items: RankedResort[]): RankedResort[] {
+  const out: RankedResort[] = [];
+  // Tiers: real daytime slack, then a sliver of daytime, then a return that sits entirely at night.
+  const tier = (r: RankedResort): number => (r.plan.best?.daylightOk ? 0 : (r.plan.best?.retDaytimeMin ?? 0) > 0 ? 1 : 2);
+  for (const t of [0, 1, 2]) {
+    const part = items.filter((r) => tier(r) === t).sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1) || a.name.localeCompare(b.name));
+    let i = 0;
+    while (i < part.length) {
+      const top = part[i] as RankedResort;
+      const cluster = [top];
+      let j = i + 1;
+      while (j < part.length && top.mean !== null && (part[j] as RankedResort).mean !== null && top.mean - ((part[j] as RankedResort).mean as number) <= TIE_POINTS) cluster.push(part[j++] as RankedResort);
+      cluster.sort((a, b) => a.name.localeCompare(b.name));
+      cluster.forEach((r, k) => out.push({ ...r, tiedWithPrevious: cluster.length > 1 && k > 0 }));
+      i = j;
+    }
+  }
+  return out;
+}
+
+/** Whole list: coverage groups (all days, some, none) in that order, each ordered by `orderGroup`. */
+function orderFits(fits: RankedResort[]): RankedResort[] {
+  return (['all', 'some', 'none'] as const).flatMap((c) => orderGroup(fits.filter((f) => coverageOf(f) === c)));
+}
+
+export interface CoverageGroup {
+  coverage: Coverage;
+  items: RankedResort[];
+  /** Fewest and most ski days with a score among the resorts in the group, and the number of ski days they have. */
+  scoredMin: number;
+  scoredMax: number;
+  daysMin: number;
+  daysMax: number;
+  /** True when every scored day in the group has low confidence. */
+  allLowConfidence: boolean;
+}
+
+/** Groups the ordered list by forecast coverage of the ski days. Does not reorder. */
+export function groupByCoverage(fits: readonly RankedResort[]): CoverageGroup[] {
+  const out: CoverageGroup[] = [];
+  for (const coverage of ['all', 'some', 'none'] as const) {
+    const items = fits.filter((f) => coverageOf(f) === coverage);
+    if (items.length === 0) continue;
+    const scored = items.map((i) => i.scoredDays);
+    const days = items.map((i) => i.days.length);
+    const low = items.reduce((n, i) => n + i.lowConfidenceDays, 0);
+    const all = items.reduce((n, i) => n + i.scoredDays, 0);
+    out.push({ coverage, items, scoredMin: Math.min(...scored), scoredMax: Math.max(...scored), daysMin: Math.min(...days), daysMax: Math.max(...days), allLowConfidence: all > 0 && low === all });
+  }
+  return out;
 }

@@ -474,6 +474,8 @@ export interface ProbabilityFile {
   resort_id: string;
   generated_at: string;
   fetched_at: string | null;
+  /** Hours between the model run and the fetch (optional; newer files only). */
+  run_age_hours?: number | null;
   model: { id: string; members: number; resolution_km: number; provider: string };
   attribution: string[];
   /** Plain-language caveats. The first one is the "not calibrated" caveat and is shown word for word. */
@@ -487,6 +489,8 @@ export interface ProbabilityIndexDay {
   p_powder_day: number;
   p_ge_15cm: number;
   n_members: number;
+  /** The pipeline's own display string for p_powder_day ("25 %"), when the index has it. */
+  display_p_powder_day?: string;
 }
 
 export interface ProbabilityIndex {

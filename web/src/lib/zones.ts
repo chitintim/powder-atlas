@@ -130,9 +130,12 @@ export function zoneAt(lon: number, lat: number, raster: ZoneRasterData): ZoneHi
   return decodeZoneCode(zoneCodeAt(raster.rgba, raster.width, raster.height, p.x, p.y));
 }
 
-/** "Top band, north-east facing — score 62, settled powder". */
+/** "Top band, north-east facing — score 62, settled powder, good": the same words as the rose (`readScore().text`), so a poor score never reads as a bare class. */
 export function zoneReadout(hit: ZoneHit, cell: Cell | null): string {
   const where = `${BAND_LABELS[hit.band]} band, ${ASPECT_WORD[hit.aspect]} facing`;
   if (!cell) return `${where} — no score for this day`;
-  return `${where} — score ${cell.score}, ${readScore(cell.class, scoreStep(cell.score).label, cell.powder_depth_cm).className.toLowerCase()}`;
+  const reading = readScore(cell.class, scoreStep(cell.score).label, cell.powder_depth_cm);
+  // A dry or unknown cell keeps its short name: its full text is a sentence, and it carries no scale word.
+  const words = reading.kind === 'normal' ? reading.text.replace(/^./, (c) => c.toLowerCase()) : reading.className.toLowerCase();
+  return `${where} — score ${cell.score}, ${words}`;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { docRules, FIXTURE } from './testFixtures';
-import { evaluateGateway, evaluateResort } from './engine';
+import { daytimeMinutes, evaluateGateway, evaluateResort, lastDaySkiMinutes } from './engine';
 import { windowSentences } from './text';
 import { DEFAULT_BUFFERS } from './assumptions';
 import { localParts, parseLocalDateTime } from './zones';
@@ -237,5 +237,51 @@ describe('fewest ski days', () => {
     expect(p.feasible).toBe(false);
     expect(p.reason).toMatch(/Only 1 ski day fits \(Sun 6 Dec\)/);
     expect(p.reason).toMatch(/Sat 5 Dec are out of reach \(53 min too late\)/);
+  });
+});
+
+describe('daylight of the return leg', () => {
+  const weekend = docRules({ assumedFlightMin: {}, buffers: { ...DEFAULT_BUFFERS }, earliestDeparture: '2026-12-04T18:00' });
+
+  it('a return window that is almost all night is not a clean fit: minutes of daytime and a caution', () => {
+    const p = gva('chamonix', weekend);
+    expect(p.feasible).toBe(true);
+    expect(p.retDaytimeMin).toBeGreaterThan(0);
+    expect(p.retDaytimeMin).toBeLessThan(60);
+    expect(p.daylightOk).toBe(false);
+    expect(p.cautions.join(' ')).toMatch(/Only \d+ min of the return window is in daytime/);
+  });
+
+  it('a window entirely at night says so in plain words', () => {
+    const p = gva('tarentaise-point', docRules({ buffers: { ...DEFAULT_BUFFERS, sleepMin: 240 } }));
+    expect(p.retDaytimeMin).toBe(0);
+    expect(p.daylightOk).toBe(false);
+    expect(p.cautions.join(' ')).toContain('This only works if you drive and fly through the night');
+  });
+
+  it('a Tuesday-night deadline (a short last day by day) leaves real daytime on the way home, no caution, daylightOk', () => {
+    const p = gva('chamonix', { ...weekend, latestReturn: '2026-12-08T23:00' });
+    expect(p.retDaytimeMin).toBeGreaterThanOrEqual(60);
+    expect(p.lastDaySkiMin).toBeGreaterThanOrEqual(60);
+    expect(p.daylightOk).toBe(true);
+    expect(p.cautions.join(' ')).not.toMatch(/daytime|through the night/);
+  });
+
+  it('daytime minutes count only 06:00 to 22:00 at the airport, and the last-day skiing is cut when only a night take-off is left', () => {
+    const w = { fromMs: Date.parse('2026-12-06T20:30:00Z'), toMs: Date.parse('2026-12-07T05:00:00Z'), slackMin: 510 };
+    // Zurich is UTC+1: 21:30 local to 06:00 local. Daytime: 21:30-22:00 and 06:00 exactly (none after).
+    expect(daytimeMinutes(w, 'Europe/Zurich')).toBe(30);
+    const open = Date.parse('2026-12-06T08:00:00Z');
+    const close = Date.parse('2026-12-06T15:30:00Z');
+    // Whole window at night: the take-off falls back to the last 22:00 (21:00Z); 400 min before it the lifts must stop.
+    const night = { fromMs: Date.parse('2026-12-06T22:30:00Z'), toMs: Date.parse('2026-12-07T04:00:00Z'), slackMin: 330 };
+    expect(daytimeMinutes(night, 'Europe/Zurich')).toBe(0);
+    expect(lastDaySkiMinutes(night, 'Europe/Zurich', open, close, 400)).toBe(380);
+    expect(lastDaySkiMinutes(w, 'Europe/Zurich', open, close, 294)).toBe(450);
+  });
+
+  it('resorts with real daytime slack rank their gateways first', () => {
+    const plan = evaluateResort({ ...weekend, latestReturn: '2026-12-08T23:00' }, FIXTURE, 'mixed');
+    expect(plan.best?.daylightOk).toBe(true);
   });
 });

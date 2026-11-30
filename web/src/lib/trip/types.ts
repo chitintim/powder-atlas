@@ -140,6 +140,12 @@ export interface GatewayPlan {
   retLandByMs: number | null;
   /** Minutes from the last lift to take-off: slope exit, drive, car drop-off. Each minute earlier costs a lift minute. */
   liftEndBeforeTakeoffMin: number;
+  /** Minutes of the return take-off window that fall between 06:00 and 22:00 at the gateway. */
+  retDaytimeMin: number;
+  /** Lift minutes left on the last ski day if you take off in daytime (the last one in the window, or the last 22:00 before it). */
+  lastDaySkiMin: number;
+  /** True when the return window has an hour or more of daytime and the last day keeps an hour or more of lifts. */
+  daylightOk: boolean;
   missedDays: MissedDay[];
   /** Set when the last ski day is cut short by the return deadline: the lifts you can use end at liftEndMs. */
   partialLastDay: { date: string; liftEndMs: number } | null;

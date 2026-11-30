@@ -146,7 +146,7 @@ describe('the map block and its toolbar', () => {
     expect(about.textContent).toContain('What this map shows');
     expect(about.textContent).toContain('30° reference slope');
     expect(about.textContent).toContain('not a statement about avalanche conditions, closures or whether terrain is controlled');
-    expect(about.textContent).toContain('Colours on flat ground are omitted');
+    expect(about.textContent).toContain('Slopes gentler than 8 degrees');
     expect(about.textContent).toContain('about 14 m resolution');
     expect(q(t.s, '.terrain-map')?.getAttribute('aria-describedby')).toBe(about.id);
   });

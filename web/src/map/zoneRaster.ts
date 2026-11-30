@@ -30,7 +30,11 @@ function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 /** Fetch and decode the class image once. The returned handle paints recoloured pixels without touching the network again. */
 export async function loadZoneRaster(url: string, width: number, height: number): Promise<ZoneRasterHandle> {
   const img = await decode(url);
-  if (img.width !== width || img.height !== height) throw new Error(`zone image is ${img.width}x${img.height}, expected ${width}x${height}`);
+  if (img.width !== width || img.height !== height) {
+    const message = `zone image is ${img.width}x${img.height}, expected ${width}x${height}`;
+    if ('close' in img) img.close();
+    throw new Error(message);
+  }
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

@@ -877,7 +877,8 @@ export function validateProbabilityFile(input: unknown): ProbabilityFile {
   });
   if (days.length === 0) fail('days', 'expected at least one day');
   days.forEach((d, i) => {
-    if (d.kind !== (i === 0 ? 'today' : 'forecast')) fail(`days[${i}].kind`, `expected "${i === 0 ? 'today' : 'forecast'}" here (today first, then forecast days), got "${d.kind}"`);
+    // The first day is "today", or "forecast" when today's window is missing (US resorts in their local evening).
+    if (d.kind !== 'forecast' && i !== 0) fail(`days[${i}].kind`, `expected "forecast" here (only the first day can be "today"), got "${d.kind}"`);
     const prev = days[i - 1];
     if (prev && nextDate(prev.date) !== d.date) fail(`days[${i}].date`, `expected ${nextDate(prev.date)} (one day after ${prev.date}), got ${d.date}`);
   });
@@ -886,6 +887,7 @@ export function validateProbabilityFile(input: unknown): ProbabilityFile {
     resort_id: idStr(o.resort_id, 'resort_id'),
     generated_at: instant(o.generated_at, 'generated_at'),
     fetched_at: o.fetched_at === undefined || o.fetched_at === null ? null : instant(o.fetched_at, 'fetched_at'),
+    ...(o.run_age_hours === undefined || o.run_age_hours === null ? {} : { run_age_hours: ranged(o.run_age_hours, 'run_age_hours', 0, 24 * 365) }),
     model: { id: nonEmpty(m.id, 'model.id'), members, resolution_km: ranged(m.resolution_km, 'model.resolution_km', 0.1, 1000), provider: str(m.provider ?? '', 'model.provider') },
     attribution: strList(o.attribution ?? [], 'attribution'),
     notes,
@@ -911,6 +913,7 @@ export function validateProbabilityIndex(input: unknown): ProbabilityIndex {
         p_powder_day: fraction(d.p_powder_day, `${path}.days[${i}].p_powder_day`),
         p_ge_15cm: fraction(d.p_ge_15cm, `${path}.days[${i}].p_ge_15cm`),
         n_members: n,
+        ...(d.display_p_powder_day === undefined || d.display_p_powder_day === null ? {} : { display_p_powder_day: pctString(d.display_p_powder_day, `${path}.days[${i}].display_p_powder_day`) }),
       };
     });
     days.forEach((d, i) => {

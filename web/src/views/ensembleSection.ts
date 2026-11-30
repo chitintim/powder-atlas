@@ -3,6 +3,7 @@ import { BAND_LABELS } from '../lib/classes';
 import {
   bandDay,
   caveatNote,
+  ensembleFreshness,
   HOW_DIFFERENT_TEXT,
   midNewSnow,
   modelLine,
@@ -26,25 +27,29 @@ export interface EnsembleSection {
 }
 
 const COLUMNS: readonly { key: 'p_ge_5cm' | 'p_ge_15cm' | 'p_ge_30cm' | 'p_rain' | 'p_powder_day'; label: string }[] = [
-  { key: 'p_ge_5cm', label: 'Chance of 5 cm or more' },
-  { key: 'p_ge_15cm', label: 'Chance of 15 cm or more' },
-  { key: 'p_ge_30cm', label: 'Chance of 30 cm or more' },
-  { key: 'p_rain', label: 'Chance of rain at this band' },
-  { key: 'p_powder_day', label: 'Chance of a powder day' },
+  { key: 'p_ge_5cm', label: 'Share of members with 5 cm or more' },
+  { key: 'p_ge_15cm', label: 'Share of members with 15 cm or more' },
+  { key: 'p_ge_30cm', label: 'Share of members with 30 cm or more' },
+  { key: 'p_rain', label: 'Share of members with rain at this band' },
+  { key: 'p_powder_day', label: 'Share of members with a powder day' },
 ];
 
 /** The block for one selected day. Plain text only: no colour scale, no bars. */
-export function renderEnsembleBody(file: ProbabilityFile, day: Day): HTMLElement {
+export function renderEnsembleBody(file: ProbabilityFile, day: Day, nowMs: number = Date.now()): HTMLElement {
   const pd = probabilityDay(file, day.date);
   if (!pd) return h('p', { class: 'note' }, NO_ENSEMBLE_DAY_TEXT);
   const elevation = new Map<BandKey, number>(file.bands.map((b) => [b.key, b.elevation_m]));
   const order: BandKey[] = [...BAND_KEYS].reverse();
   const label = (b: BandKey) => `${BAND_LABELS[b]} (${thousands(elevation.get(b) ?? 0)} m)`;
+  const fresh = ensembleFreshness(file, nowMs);
   const cue = outsideRangeCue(midNewSnow(day.bands_summary), bandDay(pd, 'mid'));
   return h(
     'div',
     { class: 'ensemble-body' },
     h('p', { class: 'ensemble-diff' }, HOW_DIFFERENT_TEXT),
+    h('p', { class: 'ensemble-caveat' }, caveatNote(file)),
+    fresh ? h('p', { class: 'ensemble-fresh small' }, fresh.line, '.') : null,
+    fresh?.warning ? h('p', { class: 'ensemble-stale', role: 'note' }, fresh.warning) : null,
     cue ? h('p', { class: 'ensemble-cue', role: 'note' }, cue) : null,
     h(
       'ul',
@@ -74,22 +79,21 @@ export function renderEnsembleBody(file: ProbabilityFile, day: Day): HTMLElement
     ),
     h('p', { class: 'ensemble-def' }, powderDayNote(file)),
     h('p', { class: 'ensemble-model small' }, modelLine(file), '.'),
-    h('p', { class: 'ensemble-caveat' }, caveatNote(file)),
     file.attribution.length > 0 ? h('p', { class: 'ensemble-attr small' }, file.attribution.join(' ')) : null,
   );
 }
 
-export function createEnsembleSection(opts: { probability: Promise<ProbabilityFile | null> }): EnsembleSection {
+export function createEnsembleSection(opts: { probability: Promise<ProbabilityFile | null>; now?: () => number }): EnsembleSection {
   let file: ProbabilityFile | null | undefined;
   let day: Day | undefined;
   const host = h('div', { class: 'ensemble-host' });
-  const el = h('section', { class: 'card ensemble', 'aria-labelledby': 'ensemble-heading' }, h('h2', { id: 'ensemble-heading' }, 'Chance of fresh snow (ensemble)'), host);
+  const el = h('section', { class: 'card ensemble', 'aria-labelledby': 'ensemble-heading' }, h('h2', { id: 'ensemble-heading' }, 'Fresh snow across the ensemble'), host);
 
   function paint(): void {
     if (file === undefined || !day) return setChildren(host, h('p', { class: 'note', role: 'status' }, 'Loading the ensemble outlook…'));
     if (file === null) return setChildren(host, h('p', { class: 'note' }, NO_ENSEMBLE_TEXT));
     if (day.kind === 'past') return setChildren(host, h('p', { class: 'note' }, PAST_DAY_TEXT));
-    setChildren(host, renderEnsembleBody(file, day));
+    setChildren(host, renderEnsembleBody(file, day, (opts.now ?? Date.now)()));
   }
 
   paint();

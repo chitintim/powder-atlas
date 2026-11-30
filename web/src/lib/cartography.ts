@@ -145,6 +145,6 @@ export function reliefStops(elev: { base: number; mid: number; top: number }, da
 export function mapExplainer(resolutionM: number | null): string[] {
   return [
     'Each coloured patch is the score of its elevation band and facing direction, for the day you picked, on a 30° reference slope. It is a model of snow quality, not a statement about avalanche conditions, closures or whether terrain is controlled.',
-    `Colours on flat ground are omitted. The patches come from a terrain model of ${resolutionM !== null ? `about ${Math.max(1, Math.round(resolutionM))} m resolution` : 'limited resolution'}, so small features are smoothed out.`,
+    `Slopes gentler than 8 degrees, and ground far below the base or above the top, are left uncoloured. The patches come from a terrain model of ${resolutionM !== null ? `about ${Math.max(1, Math.round(resolutionM))} m resolution` : 'limited resolution'}, so small features are smoothed out.`,
   ];
 }

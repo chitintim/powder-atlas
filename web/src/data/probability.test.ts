@@ -46,10 +46,22 @@ describe('validateProbabilityFile', () => {
     g.days[0].per_band[0].new_snow_cm = { p10: 9, p50: 5, p90: 12 };
     expect(() => validateProbabilityFile(g)).toThrow(/p10 <= p50 <= p90/);
   });
-  it('rejects days that do not start with today, skip a date, or have a past kind', () => {
+  it('accepts a first day of kind "forecast" (US resorts in their local evening have no "today"), and keeps the days that exist', () => {
     const a = file();
     a.days[0].kind = 'forecast';
-    expect(() => validateProbabilityFile(a)).toThrow(/days\[0\]\.kind/);
+    const v = validateProbabilityFile(a);
+    expect(v.days.map((d) => d.kind)[0]).toBe('forecast');
+    expect(v.days.length).toBe(a.days.length);
+    // The first day may be dropped altogether: the file then starts at the next date.
+    const b = file();
+    b.days.shift();
+    b.days[0].kind = 'forecast';
+    expect(validateProbabilityFile(b).days[0]?.date).toBe(b.days[0].date);
+  });
+  it('rejects a "today" that is not first, skipped dates and a past kind', () => {
+    const t = file();
+    t.days[1].kind = 'today';
+    expect(() => validateProbabilityFile(t)).toThrow(/days\[1\]\.kind/);
     const b = file();
     b.days[2].date = '2026-12-09';
     expect(() => validateProbabilityFile(b)).toThrow(/days\[2\]\.date/);
@@ -67,6 +79,23 @@ describe('validateProbabilityFile', () => {
     const c = file();
     c.days[0].per_band.reverse();
     expect(() => validateProbabilityFile(c)).toThrow(/per_band/);
+  });
+});
+
+describe('optional fields of newer files', () => {
+  it('reads fetched_at, run_age_hours and display_p_powder_day, and still accepts files without them', () => {
+    const f = file();
+    f.fetched_at = '2026-11-30T17:03:00Z';
+    f.run_age_hours = 5.5;
+    expect(validateProbabilityFile(f).run_age_hours).toBe(5.5);
+    delete f.fetched_at;
+    delete f.run_age_hours;
+    expect(validateProbabilityFile(f).fetched_at).toBeNull();
+    const i = rawSample('probability/index.json') as Json;
+    i.resorts.kiroro.days[0].display_p_powder_day = '35 %';
+    expect(validateProbabilityIndex(i).resorts['kiroro']?.[0]?.display_p_powder_day).toBe('35 %');
+    i.resorts.kiroro.days[0].display_p_powder_day = '37 %';
+    expect(() => validateProbabilityIndex(i)).toThrow(/display_p_powder_day/);
   });
 });
 
