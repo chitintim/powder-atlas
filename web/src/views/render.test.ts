@@ -121,7 +121,7 @@ describe('resort page', () => {
     expect(sampleStore().kinds).toEqual(['past', 'past', 'past', 'today', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast', 'forecast']);
     expect(root.querySelector('#terrain-3d-mount')).not.toBeNull();
     expect(root.querySelector('.terrain-body')?.textContent).toContain('No run data');
-    expect(root.querySelector('#avalanche-heading')?.parentElement?.textContent).toContain('No avalanche bulletin data loaded for this resort yet');
+    expect(root.querySelector('#avalanche-heading')?.parentElement?.textContent).toContain('That is not a sign of safety.');
     expect(root.querySelector('#prov-heading')?.parentElement?.textContent).toContain('Track-out');
     expect(root.querySelector('#prov-heading')?.parentElement?.textContent).toContain('jma_msm');
   });

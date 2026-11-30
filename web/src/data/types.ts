@@ -277,3 +277,65 @@ export interface TerrainIndex {
   attribution: string[];
   resorts: Record<string, TerrainIndexEntry>;
 }
+
+// ---- avalanche (web/public/data/avalanche/{resort_id}.json) -------------------
+
+export const AVALANCHE_STATUSES = ['current', 'expired', 'none_in_season', 'no_official_bulletin', 'link_only'] as const;
+export type AvalancheStatus = (typeof AVALANCHE_STATUSES)[number];
+
+/** A published danger level: a whole number 1 to 5, or null when the bulletin gives none. */
+export type DangerLevel = 1 | 2 | 3 | 4 | 5 | null;
+
+export interface DangerByElevation {
+  above_m?: number;
+  below_m?: number;
+  level: DangerLevel;
+}
+
+export interface DangerEvolution {
+  zone: string;
+  altitude_m: number | null;
+  loc: string | null;
+  evolurisque: DangerLevel;
+}
+
+export interface AvalancheText {
+  title: string;
+  body: string;
+}
+
+export interface AvalancheDanger {
+  max: DangerLevel;
+  by_elevation: DangerByElevation[];
+  evolution: DangerEvolution[] | null;
+  comment_fr: string | null;
+  tendency_next_day: { max: DangerLevel; date: string | null } | null;
+}
+
+export interface OfficialBulletin {
+  issued_at: string;
+  valid_from: string;
+  valid_until: string;
+  hours_since_expiry: number | null;
+  amended: boolean;
+  danger: AvalancheDanger;
+  aspects_flagged: Aspect[] | null;
+  aspects_comment_fr: string | null;
+  texts_fr: AvalancheText[];
+}
+
+export interface AvalancheFile {
+  schema_version: 1;
+  resort_id: string;
+  generated_at: string;
+  provider: string | null;
+  region: { id: string | null; name: string | null };
+  status: AvalancheStatus;
+  official_url: string | null;
+  official_label: string | null;
+  message: string;
+  bulletin: OfficialBulletin | null;
+  licence: string | null;
+  attribution: string | null;
+  disclaimer: string;
+}

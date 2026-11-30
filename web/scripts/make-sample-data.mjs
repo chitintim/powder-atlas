@@ -443,3 +443,32 @@ writeFileSync(
   `${JSON.stringify({ schema_version: 1, generated_at: GENERATED_AT, attribution: ['Weather data by Open-Meteo.com (CC BY 4.0)', 'SAMPLE DATA: invented for development, not a forecast'], resorts: indexResorts })}\n`,
 );
 console.log('coverage:', Object.fromEntries([...coverage].sort()));
+
+// ---- synthetic avalanche files (one per status; texts are placeholders, not real bulletins) ----
+const AV_DISCLAIMER = 'Avalanche information is context only. It is not advice on whether to go. Always read the full official bulletin.';
+const AV_TEXT = [{ title: "Texte d'exemple", body: "Texte d'exemple — données de démonstration.\nCeci n'est pas un bulletin réel." }];
+const avBase = (resort_id) => ({ schema_version: 1, resort_id, generated_at: GENERATED_AT, provider: null, region: { id: null, name: null }, official_url: null, official_label: null, bulletin: null, licence: null, attribution: null, disclaimer: AV_DISCLAIMER });
+const avBulletin = (issued, until, extra) => ({
+  issued_at: issued, valid_from: issued, valid_until: until, hours_since_expiry: null, massif_id: 0, amended: false,
+  danger: { max: 3, by_elevation: [{ above_m: 2200, level: 3 }, { below_m: 2200, level: 2 }], evolution: null, comment_fr: "Commentaire d'exemple — données de démonstration.", tendency_next_day: { max: 3, date: '2026-12-01' } },
+  aspects_flagged: ['N', 'NE', 'E'], aspects_comment_fr: "Texte d'exemple — données de démonstration", texts_fr: AV_TEXT, ...extra,
+});
+const avalanche = {
+  // current: valid until 2026-12-01 18:00 (+01:00), with an elevation split and flagged aspects
+  'val-disere': { ...avBase('val-disere'), provider: 'meteo-france', region: { id: '6', name: 'Haute-Tarentaise' }, status: 'current',
+    official_url: 'https://meteofrance.com/meteo-montagne/haute-tarentaise', official_label: "Read today's bulletin at Météo-France",
+    message: 'SAMPLE DATA: a synthetic bulletin for development.', bulletin: avBulletin('2026-11-30T16:00:00+01:00', '2026-12-01T18:00:00+01:00', {}),
+    licence: 'Licence Ouverte 2.0', attribution: "Source: Météo-France — Bulletin d'estimation du risque d'avalanche (SAMPLE DATA, not real)" },
+  chamonix: { ...avBase('chamonix'), provider: 'meteo-france', region: { id: '66', name: 'Mont-Blanc' }, status: 'expired',
+    official_url: 'https://meteofrance.com/meteo-montagne/mont-blanc', official_label: "Read today's bulletin at Météo-France",
+    message: "This is not today's bulletin. The latest one we could load for Mont-Blanc was issued 2026-11-28 16:00 (UTC+01:00) and expired 2026-11-29 18:00 (UTC+01:00). Its ratings no longer apply. Open today's official bulletin.",
+    bulletin: avBulletin('2026-11-28T16:00:00+01:00', '2026-11-29T18:00:00+01:00', { hours_since_expiry: 27, danger: { max: 3, by_elevation: [{ above_m: 2200, level: 3 }, { below_m: 2200, level: 2 }], evolution: [{ zone: 'above', altitude_m: 2400, loc: '>2400', evolurisque: 4 }], comment_fr: "Commentaire d'exemple — données de démonstration.", tendency_next_day: { max: 3, date: '2026-11-30' } } }),
+    licence: 'Licence Ouverte 2.0', attribution: "Source: Météo-France — Bulletin d'estimation du risque d'avalanche (SAMPLE DATA, not real)" },
+  hakuba: { ...avBase('hakuba'), provider: 'jan', region: { id: 'hakuba', name: 'Hakuba' }, status: 'link_only',
+    official_url: 'https://data.nadare.jp/avalanche_areas/hakuba/latest', official_label: 'Open the Japan Avalanche Network page for Hakuba',
+    message: 'The Japan Avalanche Network (JAN), a private non-profit, publishes avalanche bulletins for the Hakuba area in winter. It is not a government service. We do not copy its content. Check whether a bulletin is current.' },
+  kiroro: { ...avBase('kiroro'), status: 'no_official_bulletin', message: 'No official avalanche bulletin is published for this area. That is not a sign of safety.' },
+};
+mkdirSync(join(outDir, 'avalanche'), { recursive: true });
+for (const [id, file] of Object.entries(avalanche)) writeFileSync(join(outDir, 'avalanche', `${id}.json`), `${JSON.stringify(file)}\n`);
+console.log('avalanche:', Object.keys(avalanche).join(', '));

@@ -204,3 +204,19 @@
 .map-marker.is-highlighted { transform: scale(1.25); box-shadow: 0 0 0 3px var(--color-focus), 0 0 0 5px #fff; }
 .rank-item.is-linked .rank-link { border-color: var(--color-focus); box-shadow: 0 0 0 2px var(--color-focus); }
 .rank-link:focus-visible { border-color: var(--color-focus); }
+
+/* ---- avalanche section: neutral borders and text only; no score colours, no hazard colours ---- */
+.avalanche .av-box { border: 1px solid var(--color-cell-edge); border-radius: var(--radius); padding: var(--space-3); margin: var(--space-2) 0; }
+.avalanche .av-danger { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-2); }
+.avalanche .av-danger dt { color: var(--color-muted); }
+.avalanche .av-danger dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.avalanche .av-aspects-row { display: flex; align-items: center; gap: var(--space-3); }
+.avalanche .av-aspects path { fill: none; stroke: var(--color-cell-edge); stroke-width: 1; }
+.avalanche .av-aspects path.is-flagged { fill: var(--color-cell-edge); }
+.avalanche .av-fr-text { white-space: pre-wrap; max-width: 46rem; }
+.avalanche .av-details { margin: var(--space-2) 0; }
+.avalanche .av-details > summary { cursor: pointer; font-weight: 600; padding: var(--space-1) 0; }
+.avalanche .av-link { display: inline-block; padding: var(--space-2) var(--space-3); border: 2px solid var(--color-text); border-radius: var(--radius); font-weight: 600; color: var(--color-text); }
+.avalanche .av-link-main { font-size: var(--text-md); }
+.avalanche .av-recent { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.avalanche .av-standing { margin-top: var(--space-3); }

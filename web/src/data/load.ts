@@ -2,8 +2,8 @@
  * Fetches pipeline files relative to the page. If data/index.json is missing the
  * app falls back to the bundled sample data and says so (sample flag).
  */
-import type { IndexFile, ResortFile, TerrainFile, TerrainIndex } from './types';
-import { validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from './validate';
+import type { AvalancheFile, IndexFile, ResortFile, TerrainFile, TerrainIndex } from './types';
+import { validateAvalancheFile, validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from './validate';
 
 export type FetchLike = (url: string) => Promise<Response>;
 
@@ -78,4 +78,18 @@ export async function loadTerrain(id: string, fetchFn?: FetchLike): Promise<Terr
 export async function loadTerrainIndex(fetchFn?: FetchLike): Promise<TerrainIndex | null> {
   const raw = await fetchJsonOrNull('terrain/index.json', fetchFn);
   return raw === null ? null : validateTerrainIndex(raw);
+}
+
+/**
+ * Avalanche file for one resort. Same real-or-sample switch as the forecast data.
+ * A missing file is an error, not an empty result: the view must say it could not load.
+ */
+export async function loadAvalanche(id: string, sample: boolean, fetchFn?: FetchLike): Promise<AvalancheFile> {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new DataLoadError(`"${id}" is not a valid resort id.`);
+  const path = sample ? `sample-data/avalanche/${id}.json` : `data/avalanche/${id}.json`;
+  const raw = await fetchJsonOrNull(path, fetchFn);
+  if (raw === null) throw new DataLoadError(`No avalanche file for "${id}".`);
+  const file = validateAvalancheFile(raw);
+  if (file.resort_id !== id) throw new DataLoadError(`The avalanche file for "${id}" says it is "${file.resort_id}".`);
+  return file;
 }

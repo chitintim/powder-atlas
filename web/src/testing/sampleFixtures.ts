@@ -1,7 +1,7 @@
 /** Test-only: the committed sample data, loaded through Vite so no Node typings are needed. */
 import { createStore, type Store } from '../state';
-import type { IndexFile, ResortFile, TerrainFile, TerrainIndex } from '../data/types';
-import { validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from '../data/validate';
+import type { AvalancheFile, IndexFile, ResortFile, TerrainFile, TerrainIndex } from '../data/types';
+import { validateAvalancheFile, validateIndex, validateResortFile, validateTerrain, validateTerrainIndex } from '../data/validate';
 
 const files = import.meta.glob('../../public/sample-data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
@@ -32,6 +32,7 @@ export function sampleStore(): Store {
       return f;
     },
     terrain: async () => null,
+    avalanche: async (id) => sampleAvalanche(id),
     terrainIndex: async () => null,
   });
 }
@@ -51,4 +52,13 @@ export function sampleTerrain(name: 'kiroro' | 'hakkoda' = 'kiroro'): TerrainFil
 
 export function sampleTerrainIndex(): TerrainIndex {
   return validateTerrainIndex(rawTerrain('index'));
+}
+
+/** Raw synthetic avalanche file: val-disere (current), chamonix (expired), hakuba (link_only), kiroro (no_official_bulletin). */
+export function rawAvalanche(id: string): unknown {
+  return rawSample(`avalanche/${id}.json`);
+}
+
+export function sampleAvalanche(id: string): AvalancheFile {
+  return validateAvalancheFile(rawAvalanche(id));
 }

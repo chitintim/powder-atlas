@@ -5,6 +5,7 @@
  */
 import {
   ASPECTS,
+  AVALANCHE_STATUSES,
   BAND_KEYS,
   COMPONENT_KEYS,
   CONFIDENCES,
@@ -13,6 +14,10 @@ import {
   FLAGS,
   SNOW_CLASSES,
   type Aspect,
+  type AvalancheDanger,
+  type AvalancheFile,
+  type DangerLevel,
+  type OfficialBulletin,
   type BandKey,
   type BandSummary,
   type Cell,
@@ -437,4 +442,107 @@ export function validateTerrainIndex(input: unknown): TerrainIndex {
   const resorts: Record<string, TerrainIndexEntry> = {};
   for (const [id, v] of Object.entries(obj(o.resorts, 'resorts'))) resorts[id] = terrainIndexEntry(v, `resorts.${id}`);
   return { schema_version: 1, attribution: o.attribution === undefined ? [] : strList(o.attribution, 'attribution'), resorts };
+}
+
+// ---- avalanche file -----------------------------------------------------------
+
+/** A danger level is a whole number 1 to 5, or null. Anything else is rejected, never rounded or clamped. */
+function dangerLevel(v: unknown, path: string): DangerLevel {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 5) fail(path, `danger level must be a whole number from 1 to 5 or null, got ${JSON.stringify(v)}`);
+  return v as DangerLevel;
+}
+
+function isoWithOffset(v: unknown, path: string): string {
+  const s = str(v, path);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)$/.test(s) || !Number.isFinite(Date.parse(s))) fail(path, `expected a time with offset like 2026-11-28T16:00:00+01:00, got "${s}"`);
+  return s;
+}
+
+function httpUrlOrNull(v: unknown, path: string): string | null {
+  const s = strOrNull(v, path);
+  if (s !== null && !/^https?:\/\//.test(s)) fail(path, 'expected an http or https link');
+  return s;
+}
+
+function danger(v: unknown, path: string): AvalancheDanger {
+  const o = obj(v, path);
+  const evo = o.evolution ?? null;
+  const tend = o.tendency_next_day ?? null;
+  return {
+    max: dangerLevel(o.max, `${path}.max`),
+    by_elevation: arr(o.by_elevation, `${path}.by_elevation`).map((r, i) => {
+      const p = `${path}.by_elevation[${i}]`;
+      const e = obj(r, p);
+      const row: AvalancheDanger['by_elevation'][number] = { level: dangerLevel(e.level, `${p}.level`) };
+      if (e.above_m !== undefined && e.above_m !== null) row.above_m = num(e.above_m, `${p}.above_m`);
+      if (e.below_m !== undefined && e.below_m !== null) row.below_m = num(e.below_m, `${p}.below_m`);
+      return row;
+    }),
+    evolution:
+      evo === null
+        ? null
+        : arr(evo, `${path}.evolution`).map((r, i) => {
+            const p = `${path}.evolution[${i}]`;
+            const e = obj(r, p);
+            return {
+              zone: str(e.zone, `${p}.zone`),
+              altitude_m: numOrNull(e.altitude_m ?? null, `${p}.altitude_m`),
+              loc: strOrNull(e.loc, `${p}.loc`),
+              evolurisque: dangerLevel(e.evolurisque, `${p}.evolurisque`),
+            };
+          }),
+    comment_fr: strOrNull(o.comment_fr, `${path}.comment_fr`),
+    tendency_next_day:
+      tend === null
+        ? null
+        : (() => {
+            const t = obj(tend, `${path}.tendency_next_day`);
+            return { max: dangerLevel(t.max, `${path}.tendency_next_day.max`), date: strOrNull(t.date, `${path}.tendency_next_day.date`) };
+          })(),
+  };
+}
+
+function officialBulletin(v: unknown, path: string): OfficialBulletin {
+  const o = obj(v, path);
+  const aspects = o.aspects_flagged ?? null;
+  const hours = o.hours_since_expiry ?? null;
+  return {
+    issued_at: isoWithOffset(o.issued_at, `${path}.issued_at`),
+    valid_from: isoWithOffset(o.valid_from, `${path}.valid_from`),
+    valid_until: isoWithOffset(o.valid_until, `${path}.valid_until`),
+    hours_since_expiry: hours === null ? null : num(hours, `${path}.hours_since_expiry`),
+    amended: o.amended === true,
+    danger: danger(o.danger, `${path}.danger`),
+    aspects_flagged: aspects === null ? null : arr(aspects, `${path}.aspects_flagged`).map((a, i) => oneOf(a, ASPECTS, `${path}.aspects_flagged[${i}]`)),
+    aspects_comment_fr: strOrNull(o.aspects_comment_fr, `${path}.aspects_comment_fr`),
+    texts_fr: arr(o.texts_fr ?? [], `${path}.texts_fr`).map((t, i) => {
+      const e = obj(t, `${path}.texts_fr[${i}]`);
+      return { title: str(e.title, `${path}.texts_fr[${i}].title`), body: str(e.body, `${path}.texts_fr[${i}].body`) };
+    }),
+  };
+}
+
+export function validateAvalancheFile(input: unknown): AvalancheFile {
+  const o = obj(input, '');
+  if (o.schema_version !== 1) fail('schema_version', `unsupported version ${String(o.schema_version)}; this app reads version 1`);
+  const status = oneOf(o.status, AVALANCHE_STATUSES, 'status');
+  const region = obj(o.region ?? {}, 'region');
+  const bulletin = o.bulletin ?? null;
+  if ((status === 'current' || status === 'expired') && bulletin === null) fail('bulletin', `status "${status}" needs a bulletin`);
+  return {
+    schema_version: 1,
+    resort_id: str(o.resort_id, 'resort_id'),
+    generated_at: str(o.generated_at, 'generated_at'),
+    provider: strOrNull(o.provider, 'provider'),
+    region: { id: strOrNull(region.id, 'region.id'), name: strOrNull(region.name, 'region.name') },
+    status,
+    official_url: httpUrlOrNull(o.official_url, 'official_url'),
+    official_label: strOrNull(o.official_label, 'official_label'),
+    message: str(o.message, 'message'),
+    bulletin: bulletin === null || (status !== 'current' && status !== 'expired') ? null : officialBulletin(bulletin, 'bulletin'),
+    licence: strOrNull(o.licence, 'licence'),
+    attribution: strOrNull(o.attribution, 'attribution'),
+    disclaimer: str(o.disclaimer, 'disclaimer'),
+  };
 }

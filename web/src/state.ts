@@ -1,5 +1,5 @@
-import { loadIndex, loadResort, loadTerrain, loadTerrainIndex, type FetchLike } from './data/load';
-import type { DayKind, IndexFile, ResortFile, TerrainFile, TerrainIndex } from './data/types';
+import { loadAvalanche, loadIndex, loadResort, loadTerrain, loadTerrainIndex, type FetchLike } from './data/load';
+import type { AvalancheFile, DayKind, IndexFile, ResortFile, TerrainFile, TerrainIndex } from './data/types';
 
 /** Everything the views read. Resort and terrain files are fetched on demand and cached. */
 export interface Store {
@@ -11,6 +11,8 @@ export interface Store {
   readonly kinds: readonly DayKind[];
   getResort(id: string): Promise<ResortFile>;
   getTerrain(id: string): Promise<TerrainFile | null>;
+  /** Avalanche file. Rejects when missing or malformed; failures and results are never cached. */
+  getAvalanche(id: string): Promise<AvalancheFile>;
   /** terrain/index.json (cameras, bounding boxes, coverage notes), or null when missing or unreadable. */
   getTerrainIndex(): Promise<TerrainIndex | null>;
 }
@@ -18,6 +20,7 @@ export interface Store {
 export interface StoreLoaders {
   resort?: (id: string) => Promise<ResortFile>;
   terrain?: (id: string) => Promise<TerrainFile | null>;
+  avalanche?: (id: string) => Promise<AvalancheFile>;
   terrainIndex?: () => Promise<TerrainIndex | null>;
 }
 
@@ -47,6 +50,10 @@ export function createStore(index: IndexFile, sample: boolean, loaders: StoreLoa
         terrain.set(id, p);
       }
       return p;
+    },
+    getAvalanche(id) {
+      // Not cached: a bulletin must be re-read, never replayed from an earlier render.
+      return loaders.avalanche ? loaders.avalanche(id) : loadAvalanche(id, sample, fetchFn);
     },
     getTerrainIndex() {
       terrainIndex ??= (loaders.terrainIndex ? loaders.terrainIndex() : loadTerrainIndex(fetchFn)).catch(() => null);

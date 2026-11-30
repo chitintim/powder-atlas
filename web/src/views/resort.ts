@@ -7,7 +7,7 @@ import { resolveDate } from '../state';
 import { clear, h, setChildren } from '../ui/dom';
 import { createDayStrip, type DayStrip } from '../ui/dayStrip';
 import { scoreChip } from '../ui/scoreChip';
-import { renderAvalancheSection } from './avalancheSection';
+import { createAvalancheSection } from './avalancheSection';
 import { renderBandSummary } from './bandSummary';
 import { renderProvenance } from './provenance';
 import { createRose, type Rose } from './roseView';
@@ -142,6 +142,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
       cells: currentDay().cells,
     });
     const timeline = createTimeline(file.hourly);
+    const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id) });
 
     function paintTable(): void {
       setChildren(tableHost, renderRoseTable(currentDay(), elevations, selected));
@@ -162,6 +163,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
       paintTable();
       setChildren(summaryHost, renderBandSummary(d, elevations));
       terrain.setDay(d.cells, d.date);
+      avalanche.setDay(d);
     }
 
     const strip: DayStrip = createDayStrip({
@@ -193,7 +195,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: string 
       h('section', { class: 'card', 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), summaryHost),
       h('section', { class: 'card', 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), timeline.el),
       terrain.el,
-      renderAvalancheSection(file.avalanche),
+      avalanche.el,
       renderProvenance(file, store.sample),
     );
     terrainDestroy = () => terrain.destroy();
