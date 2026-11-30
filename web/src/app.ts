@@ -1,12 +1,12 @@
 import { FOOTER_ATTRIBUTION, type AttributionLink } from './config/sources';
 import { fmtInstant } from './lib/format';
-import { parseHash, type Route } from './lib/router';
+import { parseHash, type OutlookSort, type Route } from './lib/router';
 import { type Session, type Store } from './state';
 import { clear, h } from './ui/dom';
 import { createAboutView, REPO_URL } from './views/about';
 import { createHomeView } from './views/home';
 import { createResortView } from './views/resort';
-import type { View } from './views/types';
+import type { View, ViewContext } from './views/types';
 
 export const DISCLAIMER =
   'Mountain conditions change fast. This is a model, not a guarantee. Avalanche information here is context only — always read the official bulletin.';
@@ -74,6 +74,26 @@ export function createLazyTripView(store: Store | null, now?: () => number): Vie
   return { el: holder, title: 'Trip planner (beta)', ready, destroy: () => { destroyed = true; inner?.destroy?.(); } };
 }
 
+/** The outlook grid is a separate chunk (with its own CSS); it loads when #/outlook opens. */
+export function createLazyOutlookView(ctx: ViewContext, initial: { region: string | null; sort: OutlookSort | null; past: boolean | null }): View {
+  const holder = h('div', { class: 'outlook' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Outlook: every resort, every day')), h('p', { role: 'status' }, 'Loading the outlook…'));
+  let inner: View | null = null;
+  let destroyed = false;
+  const ready = import('./views/outlook')
+    .then(({ createOutlookView }) => {
+      if (destroyed) return;
+      inner = createOutlookView(ctx, initial);
+      const hadFocus = holder.contains(document.activeElement) || document.activeElement === document.body;
+      holder.replaceWith(inner.el);
+      if (hadFocus) inner.el.querySelector<HTMLElement>('#page-heading')?.focus({ preventScroll: true });
+    })
+    .catch(() => {
+      if (destroyed) return;
+      holder.replaceChildren(h('h1', { id: 'page-heading', tabindex: '-1' }, 'Outlook: every resort, every day'), h('p', { role: 'alert', class: 'error' }, 'The outlook could not load. Check your connection and reload.'));
+    });
+  return { el: holder, title: 'Outlook: every resort, every day', ready, destroy: () => { destroyed = true; inner?.destroy?.(); } };
+}
+
 export function createApp(root: HTMLElement, store: Store | null, loadError: string | null = null, options: AppOptions = {}): App {
   const session: Session = { day: 0, region: null };
   let current: View | null = null;
@@ -83,6 +103,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
     'nav',
     { class: 'site-nav', 'aria-label': 'Main' },
     h('a', { href: '#/', 'data-nav': 'home' }, 'Resorts'),
+    h('a', { href: '#/outlook', 'data-nav': 'outlook' }, 'Outlook'),
     h('a', { href: '#/trip', 'data-nav': 'trip' }, 'Trip planner (beta)'),
     h('a', { href: '#/about', 'data-nav': 'about' }, 'About'),
   );
@@ -132,7 +153,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
 
   function mark(route: Route): void {
     nav.querySelectorAll('a').forEach((a) => {
-      const on = (route.name === 'about' && a.dataset.nav === 'about') || (route.name === 'trip' && a.dataset.nav === 'trip') || ((route.name === 'home' || route.name === 'resort') && a.dataset.nav === 'home');
+      const on = (route.name === 'about' && a.dataset.nav === 'about') || (route.name === 'trip' && a.dataset.nav === 'trip') || (route.name === 'outlook' && a.dataset.nav === 'outlook') || ((route.name === 'home' || route.name === 'resort') && a.dataset.nav === 'home');
       if (on) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
@@ -158,6 +179,8 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
       view = renderErrorView(loadError ?? 'No data could be loaded.');
     } else if (route.name === 'home') {
       view = createHomeView({ store, session, replaceHash, ...(options.now ? { now: options.now } : {}) }, { region: route.region, day: route.day });
+    } else if (route.name === 'outlook') {
+      view = createLazyOutlookView({ store, session, replaceHash, ...(options.now ? { now: options.now } : {}) }, { region: route.region, sort: route.sort, past: route.past });
     } else if (route.name === 'resort') {
       view = createResortView({ store, session, replaceHash, ...(options.now ? { now: options.now } : {}) }, route.id, route.day);
     } else if (route.name === 'about') {

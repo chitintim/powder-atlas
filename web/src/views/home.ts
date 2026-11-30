@@ -64,7 +64,10 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   for (const r of regions) regionSel.append(h('option', { value: r }, regionLabel(r)));
   regionSel.value = session.region ?? '';
 
+  const outlookLink = h('a', { href: buildHash({ name: 'outlook', region: session.region, sort: null, past: null }), class: 'outlook-link' }, 'See all days at once: Outlook');
+
   function pushHash(): void {
+    outlookLink.setAttribute('href', buildHash({ name: 'outlook', region: session.region, sort: null, past: null }));
     ctx.replaceHash(buildHash({ name: 'home', region: session.region, day: session.day }));
   }
 
@@ -191,6 +194,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
       age.line,
       store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
     ),
+    h('p', { class: 'small' }, outlookLink),
     h('div', { class: 'controls' }, strip.el, h('label', { class: 'field', for: 'region-select' }, h('span', { class: 'field-label' }, 'Region'), regionSel)),
     h(
       'div',
