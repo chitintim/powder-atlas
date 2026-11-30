@@ -25,9 +25,10 @@ We do this for the files that contain OpenSkiMap/OSM content:
 **We offer these files under ODbL 1.0.** If you copy or extend them, keep the notice
 ("Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org,
 Who's On First, © Mapterhorn") and share your version under the ODbL. The app code and the
-rendered map are not covered by share-alike; they only need the credit. Files built from other
-sources (slope PNGs, forecasts, avalanche context) are kept in separate files so that the ODbL
-scope stays clear. This is the standard reading (research 06 §C6) and has not had a legal review.
+rendered map are not covered by share-alike; they only need the credit. Forecast files embed
+the resort record taken from OpenSkiMap, so they carry the ODbL credit in their `attribution`.
+Slope PNGs and avalanche files are built from other sources and are kept in separate files so
+that the ODbL scope stays clear. This is the standard reading (research 06 §C6) and has not had a legal review.
 
 ## Sources used today
 
