@@ -31,7 +31,7 @@ vi.mock('maplibre-gl', () => {
     }
   }
   class NavigationControl {}
-  return { Map: FakeMap, Marker: FakeMarker, NavigationControl };
+  return { Map: FakeMap, Marker: FakeMarker, NavigationControl, setWorkerUrl() {} };
 });
 
 const flush = async () => {

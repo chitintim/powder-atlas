@@ -1,4 +1,5 @@
-import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl';
+import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { basemapStyleUrl, DEM } from '../config/sources';
 import { prefersReducedMotion } from '../lib/motion';
@@ -14,6 +15,10 @@ export interface AtlasMap {
 export function prefersDark(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 }
+
+// MapLibre 6 locates its worker relative to its own module URL, which Vite's
+// dependency pre-bundling breaks; point it at the real file explicitly.
+setWorkerUrl(new URL(workerUrl, document.baseURI).href);
 
 export function createMap(container: string | HTMLElement): AtlasMap {
   const reduced = prefersReducedMotion();
