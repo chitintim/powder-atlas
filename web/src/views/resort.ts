@@ -92,7 +92,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
   const officialUrl = entry.avalanche_url ?? null;
   const el = entry.elevation;
   const elevations: Record<BandKey, number> = { base: el.base_m, mid: el.mid_m, top: el.top_m };
-  const terrainResort = { id, name: entry.name, lat: entry.lat, lon: entry.lon, timezone: entry.timezone, elevations };
+  const terrainResort = { id, name: entry.name, lat: entry.lat, lon: entry.lon, timezone: entry.timezone, elevations, country: entry.country };
   const ageHost = h('div', { class: 'age-host' });
   const head = h(
     'header',
@@ -158,20 +158,28 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       cells: currentDay().cells,
       elevations,
       selected,
-      onSelect(c) {
-        userPicked = true;
-        selected = c;
-        renderWhy(whyPanel, cellAt(c), elevations[c.band]);
-        announce(cellAt(c));
-        paintTable();
-      },
+      onSelect: (c) => pickCell(c),
     });
+
+    /** A cell chosen by the visitor, in the rose or on the powder map. */
+    function pickCell(c: RoseCoord): void {
+      userPicked = true;
+      selected = c;
+      renderWhy(whyPanel, cellAt(c), elevations[c.band]);
+      announce(cellAt(c));
+      paintTable();
+    }
 
     const terrain: TerrainSection = createTerrainSection({
       resort: terrainResort,
       terrain: store.getTerrain(id),
       terrainIndex: store.getTerrainIndex(),
       slopeIndex: () => store.getSlopeIndex(),
+      zoneIndex: () => store.getZoneIndex(),
+      onSelectCell(c) {
+        pickCell(c);
+        rose.select(c);
+      },
       date,
       cells: currentDay().cells,
     });
@@ -238,13 +246,14 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
         heading3,
         h('div', { class: 'rose-layout' }, rose.el, h('div', { class: 'why-wrap' }, whyPanel, status)),
         h('p', { class: 'limits-line' }, LIMITS_LINE, ' ', jumpLink('prov-heading', 'Sources and limits')),
-        h('h3', { class: 'sub' }, 'The same scores as a table'),
-        tableHost,
       ),
+      // The map sits right after the rose: the rose says which cells are good, the map shows where they are.
+      terrain.el,
+      // The rose as a table (the text route to every cell) follows the map, so the map is not pushed down the page.
+      h('section', { class: 'card', 'aria-labelledby': 'rose-table-heading' }, h('h2', { id: 'rose-table-heading' }, 'The same scores as a table'), tableHost),
       h('section', { class: 'card', 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), summaryHost),
       ensemble.el,
       h('section', { class: 'card', 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), timeline.el),
-      terrain.el,
       avalanche.el,
       renderProvenance(file, store.sample),
     );

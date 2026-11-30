@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { displayPct } from '../lib/ensemble';
-import { checkDayRun, validateAvalancheFile, validateIndex, validateProbabilityFile, validateProbabilityIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
+import { checkDayRun, validateAvalancheFile, validateIndex, validateProbabilityFile, validateProbabilityIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex, validateZoneIndex } from './validate';
 
 const files = import.meta.glob('../../public/data/**/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const named = new Map(Object.entries(files).map(([k, v]) => [k.slice(k.indexOf('/data/') + 6), v]));
@@ -15,6 +15,8 @@ if (index === undefined) console.warn('validate-data: web/public/data/index.json
 const terrainFiles = import.meta.glob('../../public/terrain/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const terrainNamed = new Map(Object.entries(terrainFiles).map(([k, v]) => [k.slice(k.indexOf('/terrain/') + 9), v]));
 const slopeFiles = import.meta.glob('../../public/terrain/slope/index.json', { eager: true, import: 'default' }) as Record<string, unknown>;
+
+const zoneFiles = import.meta.glob('../../public/terrain/zones/index.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
 function check(name: string, fn: () => void): void {
   try {
@@ -98,5 +100,13 @@ describe('terrain files in public/terrain', () => {
     const raw = Object.values(slopeFiles)[0];
     expect(raw).toBeDefined();
     check('terrain/slope/index.json', () => validateSlopeIndex(raw));
+  });
+  // The powder-map zone rasters are optional: the page runs without them. When the file exists, every entry must be readable.
+  it.skipIf(Object.keys(zoneFiles).length === 0)('terrain/zones/index.json validates and keeps every resort', () => {
+    const raw = Object.values(zoneFiles)[0] as { resorts?: Record<string, unknown> };
+    check('terrain/zones/index.json', () => {
+      const idx = validateZoneIndex(raw);
+      expect(Object.keys(idx.resorts).sort()).toEqual(Object.keys(raw.resorts ?? raw).sort());
+    });
   });
 });

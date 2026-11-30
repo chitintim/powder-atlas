@@ -41,6 +41,12 @@ vi.mock('maplibre-gl', () => {
     setFilter(id: string, f: unknown) {
       this.filters.set(id, f);
     }
+    moves: string[] = [];
+    moveLayer(id: string) {
+      this.moves.push(id);
+    }
+    setLayoutProperty() {}
+    setPaintProperty() {}
     setTerrain() {}
     setSky() {}
     getCanvas() {

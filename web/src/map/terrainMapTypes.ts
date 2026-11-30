@@ -1,22 +1,51 @@
 /** What the terrain section needs from the map. No MapLibre import, so the section stays in the main bundle. */
-import type { CameraSpec, StyledLifts, StyledRuns } from '../lib/terrainRuns';
+import type { ImageCorners } from '../data/types';
+import type { StyledLifts, StyledRuns } from '../lib/terrainRuns';
+import type { CameraSpec } from '../lib/terrainRuns';
 import type { SlopeOverlaySpec } from '../lib/slopeOverlay';
 import type { SunPosition } from '../lib/solar';
+import type { RunColourMode } from '../lib/mapPrefs';
 
 export type MapStatus =
   | { kind: 'ready' }
   | { kind: 'dem-fallback'; message: string }
   | { kind: 'error'; message: string };
 
+/** A decoded zone PNG. `rgba` holds the class codes; `toUrl` paints a recoloured array and returns an image URL. */
+export interface ZoneRasterHandle {
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
+  toUrl(coloured: Uint8ClampedArray): string;
+}
+export type LoadZoneRaster = (url: string, width: number, height: number) => Promise<ZoneRasterHandle>;
+
+/** The powder-map image on a map: an image URL and where its four corners sit. */
+export interface ZoneImageSpec {
+  url: string;
+  coordinates: ImageCorners;
+}
+
+export interface MapLayerVisibility {
+  runs: boolean;
+  lifts: boolean;
+}
+
 export interface TerrainMapOptions {
   runs: StyledRuns;
   lifts: StyledLifts;
   camera: CameraSpec;
   sun: SunPosition;
+  /** Band elevations of the resort, for the elevation tint. */
+  elevations?: { base: number; mid: number; top: number };
+  runColour?: RunColourMode;
+  visibility?: MapLayerVisibility;
   /** Jump instead of animating. */
   reducedMotion: boolean;
   /** A run was clicked or tapped on the map. */
   onRunClick(id: string): void;
+  /** The pointer moved over the terrain, or tapped it (`pinned`), or left (null). Longitude and latitude of the ground under it. */
+  onPointer?(point: { lon: number; lat: number; pinned: boolean } | null): void;
   onStatus(status: MapStatus): void;
 }
 
@@ -31,6 +60,14 @@ export interface TerrainMapHandle {
   setSun(sun: SunPosition): void;
   /** Show the slope-angle image draped on the terrain, beneath the runs; null removes it. The image is fetched when this is first called with a spec. */
   setSlopeOverlay(spec: SlopeOverlaySpec | null): void;
+  /** Show the powder-map image (a data URL) draped on the terrain beneath lifts and runs. The same call with a new URL repaints it in place; null removes it. */
+  setZoneImage(spec: ZoneImageSpec | null): void;
+  /** Powder-map opacity, 0 to 1. */
+  setZoneOpacity(opacity: number): void;
+  setRunColour(mode: RunColourMode): void;
+  setLayerVisible(layer: 'runs' | 'lifts', visible: boolean): void;
+  /** Look at the resort from a compass side (bearing the camera faces) at a pitch. */
+  setView(bearing: number, pitch: number): void;
   resetCamera(): void;
   destroy(): void;
 }

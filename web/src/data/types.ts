@@ -342,6 +342,30 @@ export interface SlopeIndex {
   resorts: Record<string, SlopeEntry>;
 }
 
+// ---- zone raster (web/public/terrain/zones/index.json) ---------------------------
+
+/**
+ * One resort's zone PNG: an RGBA image where a classified pixel has R = 1 + band_index * 8 + aspect_index
+ * (band 0 base, 1 mid, 2 top; aspect 0..7 = N, NE, E, SE, S, SW, W, NW), G = B = 0, A = 255.
+ * An unclassified pixel is fully transparent.
+ */
+export interface ZoneEntry {
+  /** Path relative to `terrain/`, for example `zones/kiroro.png`. */
+  png: string;
+  width: number;
+  height: number;
+  /** [lon, lat] of top-left, top-right, bottom-right, bottom-left. */
+  corners: ImageCorners;
+  /** Elevations where the bands change; the generator writes `{base_mid, mid_top}`. Not used by the map. */
+  band_thresholds_m: Record<string, number> | number[] | null;
+  /** Ground size of one DEM cell in metres, when the generator recorded it. */
+  ground_resolution_m: number | null;
+}
+
+export interface ZoneIndex {
+  resorts: Record<string, ZoneEntry>;
+}
+
 // ---- avalanche (web/public/data/avalanche/{resort_id}.json) -------------------
 
 export const AVALANCHE_STATUSES = ['current', 'expired', 'none_in_season', 'no_official_bulletin', 'link_only'] as const;

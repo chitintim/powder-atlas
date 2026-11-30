@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlopeEntry, SlopeIndex } from '../data/types';
 import type { CreateTerrainMap, TerrainMapHandle } from '../map/terrainMapTypes';
 import { SLOPE_TOGGLE_LABEL, SLOPE_UNAVAILABLE } from '../lib/slopeOverlay';
 import { sampleResort, sampleTerrain, sampleTerrainIndex } from '../testing/sampleFixtures';
 import { createTerrainSection, type TerrainSection } from './terrainSection';
+
+beforeEach(() => localStorage.clear());
 
 const flush = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
@@ -38,7 +40,7 @@ const INDEX: SlopeIndex = { schema_version: 1, attribution: { 'mapterhorn z12': 
 async function setup(slope: SlopeIndex | null | 'reject' | 'none') {
   document.body.innerHTML = '';
   const setSlopeOverlay = vi.fn();
-  const handle: TerrainMapHandle = { setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay, resetCamera: vi.fn(), destroy: vi.fn() };
+  const handle: TerrainMapHandle = { setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay, setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy: vi.fn() };
   const create = vi.fn(() => handle);
   const slopeIndex = vi.fn(async () => {
     if (slope === 'reject') throw new Error('network');
@@ -110,7 +112,7 @@ describe('slope overlay toggle', () => {
     const t = await setup(INDEX);
     await t.open();
     toggle(t.section)?.click();
-    (t.section.el.querySelector('.terrain-toolbar .btn-quiet:last-child') as HTMLElement).click();
+    (t.section.el.querySelector('.terrain-toolbar .hide-3d') as HTMLElement).click();
     await t.open();
     expect(t.setSlopeOverlay).toHaveBeenLastCalledWith(expect.objectContaining({ coordinates: ENTRY.corners }));
     expect(toggle(t.section)?.checked).toBe(true);

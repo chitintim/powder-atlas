@@ -39,6 +39,8 @@ import {
   type ProbabilityIndexDay,
   type ImageCorners,
   type ResortFile,
+  type ZoneEntry,
+  type ZoneIndex,
   type SlopeClass,
   type SlopeEntry,
   type SlopeIndex,
@@ -639,6 +641,51 @@ export function validateSlopeIndex(input: unknown): SlopeIndex {
   const resorts: Record<string, SlopeEntry> = {};
   for (const [id, v] of Object.entries(obj(o.resorts, 'resorts'))) resorts[id] = slopeEntry(v, `resorts.${id}`);
   return { schema_version: 1, attribution, resorts };
+}
+
+// ---- zone raster index ----------------------------------------------------------
+
+function thresholds(v: unknown, path: string): Record<string, number> | number[] | null {
+  if (v === undefined || v === null) return null;
+  if (Array.isArray(v)) return v.map((x, i) => num(x, `${path}[${i}]`));
+  return Object.fromEntries(Object.entries(obj(v, path)).map(([k, x]) => [k, num(x, `${path}.${k}`)]));
+}
+
+/** Dimension of a zone PNG: whole pixels, at most 4096 a side (the recolour is one pass over width x height). */
+function zoneEntry(v: unknown, path: string): ZoneEntry {
+  const o = obj(v, path);
+  const png = str(o.png, `${path}.png`);
+  if (!/^zones\/[a-z0-9-]+\.png$/.test(png)) fail(`${path}.png`, 'expected a path like zones/{id}.png');
+  const dim = (k: 'width' | 'height'): number => {
+    const n = num(o[k], `${path}.${k}`);
+    if (!Number.isInteger(n) || n < 1 || n > 4096) fail(`${path}.${k}`, 'expected a whole number from 1 to 4096');
+    return n;
+  };
+  const res = o.ground_resolution_m ?? o.resolution_m ?? null;
+  return {
+    png,
+    width: dim('width'),
+    height: dim('height'),
+    corners: slopeCorners(o.corners, `${path}.corners`),
+    band_thresholds_m: thresholds(o.band_thresholds_m, `${path}.band_thresholds_m`),
+    ground_resolution_m: res === null ? null : num(res, `${path}.ground_resolution_m`),
+  };
+}
+
+/** One bad resort entry is dropped; the others stay usable. */
+export function validateZoneIndex(input: unknown): ZoneIndex {
+  const o = obj(input, '');
+  const src = o.resorts === undefined ? o : obj(o.resorts, 'resorts');
+  const resorts: Record<string, ZoneEntry> = {};
+  for (const [id, v] of Object.entries(src)) {
+    if (!ID_PATTERN.test(id) || typeof v !== 'object' || v === null) continue;
+    try {
+      resorts[id] = zoneEntry(v, `resorts.${id}`);
+    } catch {
+      // skip this resort only
+    }
+  }
+  return { resorts };
 }
 
 // ---- avalanche file -----------------------------------------------------------

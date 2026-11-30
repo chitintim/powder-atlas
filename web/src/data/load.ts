@@ -3,8 +3,8 @@
  * development server falls back to the bundled sample data and says so (sample flag). A production
  * build never does: it throws NoDataPublishedError.
  */
-import type { AvalancheFile, IndexFile, ProbabilityFile, ProbabilityIndex, ResortFile, SlopeIndex, TerrainFile, TerrainIndex } from './types';
-import { validateAvalancheFile, validateProbabilityFile, validateProbabilityIndex, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex } from './validate';
+import type { AvalancheFile, IndexFile, ProbabilityFile, ProbabilityIndex, ResortFile, SlopeIndex, TerrainFile, ZoneIndex, TerrainIndex } from './types';
+import { validateAvalancheFile, validateProbabilityFile, validateProbabilityIndex, validateIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex, validateZoneIndex } from './validate';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -101,6 +101,12 @@ export async function loadTerrainIndex(fetchFn?: FetchLike): Promise<TerrainInde
 export async function loadSlopeIndex(fetchFn?: FetchLike): Promise<SlopeIndex | null> {
   const raw = await fetchJsonOrNull('terrain/slope/index.json', fetchFn);
   return raw === null ? null : validateSlopeIndex(raw);
+}
+
+/** terrain/zones/index.json (the powder-map zone rasters): null when missing. Fetched only when the 3D map is created. */
+export async function loadZoneIndex(fetchFn?: FetchLike): Promise<ZoneIndex | null> {
+  const raw = await fetchJsonOrNull('terrain/zones/index.json', fetchFn);
+  return raw === null ? null : validateZoneIndex(raw);
 }
 
 /**

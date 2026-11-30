@@ -3,6 +3,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/extras.css';
 import './styles/terrain-extra.css';
+import './styles/powder-map.css';
 import { createApp } from './app';
 import { loadStore } from './state';
 import { NoDataPublishedError } from './data/load';

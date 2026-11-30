@@ -5,6 +5,7 @@
  */
 import type { Aspect, BandKey, Cell, Feature, FeatureCollection, LineStringGeometry, LiftFeature, RunFeature, RunProperties, TerrainIndexEntry } from '../data/types';
 import { BAND_LABELS, CLASS_LABELS } from './classes';
+import { difficultyColour, type PisteScheme } from './cartography';
 import { SCORE_STEPS, scoreStep } from './scoreScale';
 
 // ---- difficulty and grooming ------------------------------------------------------
@@ -104,12 +105,14 @@ export interface StyledRunProps {
   score: number;
   /** Index into SCORE_STEPS, or -1 when unknown (drawn grey). */
   step: number;
+  /** Piste colour for the run's difficulty in the resort's region (used when runs are coloured by difficulty). */
+  diff: string;
 }
 export type StyledRun = Feature<LineStringGeometry, StyledRunProps>;
 export type StyledRuns = FeatureCollection<StyledRun>;
 
 /** The GeoJSON given to the map: each run's line plus the score and step for the selected day. */
-export function styleRuns(runs: readonly RunFeature[], cells: readonly Cell[]): StyledRuns {
+export function styleRuns(runs: readonly RunFeature[], cells: readonly Cell[], scheme: PisteScheme = 'europe'): StyledRuns {
   return {
     type: 'FeatureCollection',
     features: runs.map((r) => {
@@ -117,7 +120,7 @@ export function styleRuns(runs: readonly RunFeature[], cells: readonly Cell[]): 
       return {
         type: 'Feature',
         geometry: r.geometry,
-        properties: { id: r.properties.id, name: r.properties.name?.trim() ?? '', score: cell ? cell.score : -1, step: stepIndex(cell ? cell.score : null) },
+        properties: { id: r.properties.id, name: r.properties.name?.trim() ?? '', score: cell ? cell.score : -1, step: stepIndex(cell ? cell.score : null), diff: difficultyColour(scheme, difficultyKey(r.properties)).hex },
       };
     }),
   };
@@ -198,7 +201,7 @@ export function lineBearing(geometry: LineStringGeometry): number | null {
 
 // ---- detail panel text ----------------------------------------------------------------
 
-const ASPECT_WORD: Record<Aspect, string> = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' };
+export const ASPECT_WORD: Record<Aspect, string> = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' };
 
 export const ASPECT_CAVEAT =
   "The facing direction is estimated from the run's line: it is the average downhill direction along the line, not a measure of the slope itself. Traverses and long flat tracks can point away from the true slope aspect.";

@@ -1,22 +1,24 @@
 /**
- * Terrain section: the 3D map (opt-in), a ranked run list (the keyboard route to every run),
- * filters, a run detail panel, a legend and the sun and shade controls.
+ * Powder map and runs: the 3D resort map (powder layer, runs, lifts, slope angle, sun), a ranked
+ * run list (the keyboard route to every run), filters, a run detail panel and the sun controls.
  *
- * The 3D map is loaded only when the visitor presses "Show 3D terrain". The map library
- * and the elevation tiles cost a few megabytes, which matters on a phone's data plan, and a
- * button is predictable where a scroll trigger would fire for anyone passing by. This
- * module never imports MapLibre; it asks for `../map/terrainMap` at that moment.
+ * On a wide screen the map loads by itself when it scrolls into view. On a narrow screen, or
+ * when the browser asks to save data, it waits for "Show 3D map": the map library and the
+ * elevation tiles cost a few megabytes. This module never imports MapLibre; it asks for
+ * `../map/terrainMap` (and `../map/zoneRaster`) at that moment.
  *
  * Everything decided here is a pure function in lib/terrainRuns.ts, lib/rankRuns.ts or
  * lib/solar.ts. The map module only draws what it is given.
  */
-import { ASPECTS, type BandKey, type Cell, type RunFeature, type SlopeEntry, type SlopeIndex, type TerrainFile, type TerrainIndex, type TerrainIndexEntry } from '../data/types';
+import { ASPECTS, type Aspect, type BandKey, type Cell, type RunFeature, type SlopeEntry, type SlopeIndex, type TerrainFile, type TerrainIndex, type TerrainIndexEntry, type ZoneEntry, type ZoneIndex } from '../data/types';
 import { BAND_LABELS, CLASS_LABELS } from '../lib/classes';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
+import { mapExplainer, pisteScheme, VIEWPOINTS } from '../lib/cartography';
 import { fmtNum } from '../lib/format';
+import { DEFAULT_PREFS, loadPrefs, savePrefs, type MapPrefs, type RunColourMode } from '../lib/mapPrefs';
 import { prefersReducedMotion } from '../lib/motion';
 import { rankRuns, type RankedRun } from '../lib/rankRuns';
-import { SLOPE_LEGEND_TITLE, SLOPE_NOTE, SLOPE_TOGGLE_LABEL, SLOPE_UNAVAILABLE, slopeCaveat, slopeLegend, slopeSpec, slopeSwatchCss } from '../lib/slopeOverlay';
+import { SLOPE_LEGEND_TITLE, SLOPE_NOTE, SLOPE_TOGGLE_LABEL, SLOPE_UNAVAILABLE, slopeCaveat, slopeImageUrl, slopeLegend, slopeSpec, slopeSwatchCss } from '../lib/slopeOverlay';
 import { SCORE_STEPS, stepRange } from '../lib/scoreScale';
 import {
   clockText,
@@ -50,13 +52,21 @@ import {
   type RunFilters,
 } from '../lib/terrainRuns';
 import { hasWebGL2 } from '../lib/webgl';
-import type { CreateTerrainMap, MapStatus, TerrainMapHandle } from '../map/terrainMapTypes';
+import { ZONE_DEFAULT_OPACITY } from '../lib/zoneConstants';
+import { buildZoneLut, recolourZones, zoneAt, zoneReadout, type ZoneHit } from '../lib/zones';
+import type { CreateTerrainMap, LoadZoneRaster, MapStatus, TerrainMapHandle, ZoneRasterHandle } from '../map/terrainMapTypes';
 import { h, nextId, setChildren } from '../ui/dom';
 import { scoreChip } from '../ui/scoreChip';
+import { renderMapLegend } from './mapLegend';
 import { renderRunDetail } from './runDetail';
 
-export const SHOW_3D_LABEL = 'Show 3D terrain';
-export const HIDE_3D_LABEL = 'Hide 3D terrain';
+export const SHOW_3D_LABEL = 'Show 3D map';
+export const HIDE_3D_LABEL = 'Hide 3D map';
+export const FULLSCREEN_LABEL = 'Full screen';
+export const EXIT_FULLSCREEN_LABEL = 'Exit full screen';
+export const ZONE_UNAVAILABLE = 'The powder-map layer is not available for this resort yet. Runs are still coloured by score.';
+export const ZONE_FAILED = 'The powder-map layer could not be loaded. Runs are still coloured by score.';
+export const READOUT_HINT = 'Hover or tap the terrain to read one patch of the powder map.';
 export const NO_WEBGL_MESSAGE =
   'The 3D map needs WebGL 2, which this browser or device does not offer. Everything else on this page, including the ranked run list, works without it.';
 export const MAP_FAILED_MESSAGE = 'The 3D map could not be started. The ranked run list below still works.';
@@ -71,6 +81,8 @@ export interface TerrainResortInfo {
   lon: number;
   timezone: string;
   elevations: Record<BandKey, number>;
+  /** ISO country code; picks the piste colour convention. Absent means the European one. */
+  country?: string;
 }
 
 export interface TerrainSectionOptions {
@@ -79,6 +91,10 @@ export interface TerrainSectionOptions {
   terrainIndex: Promise<TerrainIndex | null>;
   /** Called when the 3D view opens, not before: the slope list is only needed there. Omitted means no overlay. */
   slopeIndex?: () => Promise<SlopeIndex | null>;
+  /** Called when the map is created, not before: the zone list and PNG are only needed there. Omitted means no powder layer. */
+  zoneIndex?: () => Promise<ZoneIndex | null>;
+  /** The visitor chose a patch on the map: select that band and aspect in the rose. */
+  onSelectCell?: (cell: { band: BandKey; aspect: Aspect }) => void;
   date: string;
   cells: readonly Cell[];
 }
@@ -89,6 +105,12 @@ export interface TerrainDeps {
   loadMap(): Promise<{ createTerrainMap: CreateTerrainMap }>;
   now(): Date;
   reducedMotion(): boolean;
+  loadZones(): Promise<LoadZoneRaster>;
+  /** Load the map without a press when it scrolls into view (wide screen, no data saver, IntersectionObserver). */
+  autoLoad(): boolean;
+  /** Calls `cb` once when `el` is near the viewport. Returns a function that stops watching. */
+  observe(el: Element, cb: () => void): () => void;
+  prefs: { load(): MapPrefs; save(p: MapPrefs): void };
 }
 
 const defaultDeps: TerrainDeps = {
@@ -96,6 +118,29 @@ const defaultDeps: TerrainDeps = {
   loadMap: () => import('../map/terrainMap'),
   now: () => new Date(),
   reducedMotion: prefersReducedMotion,
+  loadZones: async () => (await import('../map/zoneRaster')).loadZoneRaster,
+  autoLoad: () => {
+    try {
+      const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+      return nav.connection?.saveData !== true && typeof IntersectionObserver === 'function' && matchMedia('(min-width: 48rem)').matches;
+    } catch {
+      return false;
+    }
+  },
+  observe: (el, cb) => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          cb();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  },
+  prefs: { load: () => loadPrefs(), save: (p) => savePrefs(p) },
 };
 
 export interface TerrainSection {
@@ -172,6 +217,7 @@ export function polygonsSkippedText(n: number): string {
 export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partial<TerrainDeps> = {}): TerrainSection {
   const deps: TerrainDeps = { ...defaultDeps, ...depsIn };
   const { resort } = opts;
+  const scheme = pisteScheme(resort.country);
   let file: TerrainFile | null | undefined;
   let entry: TerrainIndexEntry | null = null;
   let cells = opts.cells;
@@ -184,11 +230,22 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   let handle: TerrainMapHandle | null = null;
   let mapRequested = 0;
   let destroyed = false;
-  let slopeOn = false;
+  let stopObserve: (() => void) | null = null;
+  const prefs: MapPrefs = { ...DEFAULT_PREFS, ...deps.prefs.load() };
+  const savePrefsNow = () => deps.prefs.save({ ...prefs });
   /** undefined: not asked yet. null: no overlay for this resort. */
   let slopeEntry: SlopeEntry | null | undefined;
   let slopeAttribution = '';
   let slopeLoad: Promise<void> | null = null;
+  // Powder-map layer: the index entry (undefined = not asked, null = none), the decoded zone image and the colour buffers.
+  let zoneEntry: ZoneEntry | null | undefined;
+  let zoneIndexLoad: Promise<void> | null = null;
+  let zoneRaster: ZoneRasterHandle | null = null;
+  let zoneBuf: Uint8ClampedArray | null = null;
+  let zoneLoading: Promise<void> | null = null;
+  let zoneFailed = false;
+  let zoneOpacity = ZONE_DEFAULT_OPACITY;
+  let lastHit: ZoneHit | null = null;
 
   const runIndex = new Map<string, RunFeature>();
 
@@ -207,18 +264,50 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   const sunInput = h('input', { type: 'range', id: sunId, class: 'sun-range', min: SUN_FIRST_MIN, max: SUN_LAST_MIN, step: SUN_STEP_MIN, value: sunMin });
   const sunOut = h('output', { class: 'sun-out', for: sunId });
   const sunText = h('div', { class: 'sun-text' });
+  /** Every sun slider on the page (the panel's, and the map toolbar's while a map is open). */
+  let sunPairs: { input: HTMLInputElement; out: HTMLElement }[] = [{ input: sunInput, out: sunOut }];
+
+  /** Pieces that exist only while a map is open. */
+  interface MapUi {
+    stage: HTMLElement;
+    mapEl: HTMLElement;
+    fsBtn: HTMLButtonElement | null;
+    powderLabel: HTMLLabelElement;
+    powderBox: HTMLInputElement;
+    opacityGroup: HTMLElement;
+    slopeToggleHost: HTMLElement;
+    readout: HTMLElement;
+    readoutText: HTMLElement;
+    readoutBtn: HTMLButtonElement;
+    legend: HTMLElement;
+    about: HTMLElement;
+  }
+  let ui: MapUi | null = null;
+  let onFullscreen: (() => void) | null = null;
 
   // ---- sun --------------------------------------------------------------------------
   function sunNow(): SunPosition {
     return solarPosition(localToInstant(date, sunMin, resort.timezone), resort.lat, resort.lon);
   }
 
+  function bindSun(input: HTMLInputElement): void {
+    input.addEventListener('input', () => {
+      sunTouched = true;
+      sunMin = Number(input.value);
+      paintSun();
+    });
+  }
+  bindSun(sunInput);
+
   function paintSun(): void {
     const sun = sunNow();
     const s = sunSummary(sun);
-    sunInput.value = String(sunMin);
-    setChildren(sunOut, clockText(sunMin));
-    sunInput.setAttribute('aria-valuetext', `${clockText(sunMin)}, ${sun.elevation <= 0 ? 'sun below the horizon' : `sun ${Math.round(sun.elevation)} degrees above the horizon`}`);
+    const valueText = `${clockText(sunMin)}, ${sun.elevation <= 0 ? 'sun below the horizon' : `sun ${Math.round(sun.elevation)} degrees above the horizon`}`;
+    for (const p of sunPairs) {
+      p.input.value = String(sunMin);
+      setChildren(p.out, clockText(sunMin));
+      p.input.setAttribute('aria-valuetext', valueText);
+    }
     setChildren(
       sunText,
       h('p', { class: 'sun-position' }, s.position),
@@ -228,17 +317,11 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     handle?.setSun(sun);
   }
 
-  sunInput.addEventListener('input', () => {
-    sunTouched = true;
-    sunMin = Number(sunInput.value);
-    paintSun();
-  });
-
   // ---- runs ---------------------------------------------------------------------------
   const visibleRuns = (): RunFeature[] => (file ? filterRuns(file.runs.features, filters) : []);
 
   function pushRunsToMap(): void {
-    handle?.setRuns(styleRuns(visibleRuns(), cells));
+    handle?.setRuns(styleRuns(visibleRuns(), cells, scheme));
   }
 
   function paintDetail(): void {
@@ -332,6 +415,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       if (selectedId && !visibleRuns().some((r) => r.properties.id === selectedId)) select(null);
       pushRunsToMap();
       paintList();
+      paintMapLegend();
     };
     setChildren(
       filterHost,
@@ -365,7 +449,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     );
   }
 
-  // ---- legend -------------------------------------------------------------------------
+  // ---- static legend (before and without a map) --------------------------------------
   setChildren(
     legendHost,
     legendItems().map((it) => {
@@ -376,26 +460,48 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     }),
   );
 
+  /** The legend over the map: only the layers that are switched on. */
+  function paintMapLegend(): void {
+    if (!ui) return;
+    setChildren(
+      ui.legend,
+      renderMapLegend({
+        powder: powderShown(),
+        runs: prefs.runs,
+        lifts: prefs.lifts,
+        slope: prefs.slope && !!slopeEntry,
+        runColour: prefs.runColour,
+        scheme,
+        difficulties: difficultiesPresent(visibleRuns()),
+      }),
+    );
+  }
+
   // ---- slope overlay ------------------------------------------------------------------
   function slopeOverlaySpec() {
     return slopeEntry ? slopeSpec(slopeEntry, document.baseURI) : null;
   }
 
   function paintSlope(): void {
+    if (!ui) return;
     if (slopeEntry === undefined) {
+      setChildren(ui.slopeToggleHost);
       setChildren(slopeHost);
       return;
     }
     if (slopeEntry === null) {
+      setChildren(ui.slopeToggleHost);
       setChildren(slopeHost, h('p', { class: 'note', 'data-slope-unavailable': '' }, SLOPE_UNAVAILABLE));
+      paintAbout();
       return;
     }
     const entry = slopeEntry;
     const input = h('input', { type: 'checkbox', class: 'slope-toggle' });
-    input.checked = slopeOn;
+    input.checked = prefs.slope;
     input.addEventListener('change', () => {
-      slopeOn = input.checked;
-      handle?.setSlopeOverlay(slopeOn ? slopeOverlaySpec() : null);
+      prefs.slope = input.checked;
+      savePrefsNow();
+      handle?.setSlopeOverlay(prefs.slope ? slopeOverlaySpec() : null);
       paintSlope();
       mount3d.querySelector<HTMLInputElement>('input.slope-toggle')?.focus();
     });
@@ -404,11 +510,11 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       sw.style.background = slopeSwatchCss(r.color, r.alpha);
       return h('li', null, sw, h('span', null, `${r.words} (${r.short})`));
     });
+    setChildren(ui.slopeToggleHost, h('label', { class: 'check' }, input, h('span', null, SLOPE_TOGGLE_LABEL)));
     setChildren(
       slopeHost,
-      h('label', { class: 'check' }, input, h('span', null, SLOPE_TOGGLE_LABEL)),
       h('p', { class: 'small slope-note' }, SLOPE_NOTE),
-      slopeOn
+      prefs.slope
         ? h(
             'div',
             { class: 'slope-info' },
@@ -419,6 +525,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
           )
         : null,
     );
+    paintMapLegend();
+    paintAbout();
   }
 
   /** Ask for the slope list once, when the 3D view first opens. Never fetches the PNG: the map does, on first switch-on. */
@@ -434,8 +542,118 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     void slopeLoad.then(() => {
       if (destroyed) return;
       paintSlope();
-      if (slopeOn && handle) handle.setSlopeOverlay(slopeOverlaySpec());
+      if (prefs.slope && handle) handle.setSlopeOverlay(slopeOverlaySpec());
     });
+  }
+
+  // ---- powder-map layer ---------------------------------------------------------------
+  const powderAvailable = (): boolean => !!zoneEntry && !zoneFailed;
+  const powderShown = (): boolean => powderAvailable() && prefs.powder;
+
+  /** Recolour the zone image for the selected day and hand it to the map: one pass over the pixels, one image update. No network. */
+  function paintZones(): void {
+    if (!handle || !zoneRaster || !zoneEntry || !prefs.powder) return;
+    zoneBuf = recolourZones(zoneRaster.rgba, buildZoneLut(cells), zoneBuf ?? undefined);
+    handle.setZoneImage({ url: zoneRaster.toUrl(zoneBuf), coordinates: zoneEntry.corners });
+  }
+
+  /** Fetch and decode the zone PNG, once per section. */
+  function loadZoneRaster(): Promise<void> {
+    const e = zoneEntry;
+    if (!e || zoneRaster || zoneFailed) return Promise.resolve();
+    zoneLoading ??= (async () => {
+      try {
+        const load = await deps.loadZones();
+        const raster = await load(slopeImageUrl(e.png, document.baseURI), e.width, e.height);
+        if (!destroyed) zoneRaster = raster;
+      } catch {
+        zoneFailed = true;
+      } finally {
+        zoneLoading = null;
+      }
+    })();
+    return zoneLoading;
+  }
+
+  function paintReadout(): void {
+    if (!ui) return;
+    const on = powderShown();
+    ui.readout.hidden = !on;
+    if (!on) return;
+    if (!lastHit) {
+      setChildren(ui.readoutText, READOUT_HINT);
+      ui.readoutBtn.hidden = true;
+      return;
+    }
+    const hit = lastHit;
+    setChildren(ui.readoutText, zoneReadout(hit, cells.find((c) => c.band === hit.band && c.aspect === hit.aspect) ?? null));
+    ui.readoutBtn.hidden = !opts.onSelectCell;
+  }
+
+  function paintZoneUi(): void {
+    if (!ui) return;
+    ui.powderLabel.hidden = !powderAvailable();
+    ui.powderBox.checked = prefs.powder;
+    ui.opacityGroup.hidden = !powderShown();
+    paintReadout();
+    paintMapLegend();
+    paintAbout();
+  }
+
+  /** Ask for the zone list once the map exists, then fetch the PNG only if the layer is on. */
+  function startZones(): void {
+    zoneIndexLoad ??= (opts.zoneIndex ? opts.zoneIndex() : Promise.resolve(null))
+      .catch(() => null)
+      .then((idx) => {
+        zoneEntry = idx?.resorts[resort.id] ?? null;
+      });
+    const mine = handle;
+    void zoneIndexLoad.then(async () => {
+      if (destroyed || handle !== mine) return;
+      paintZoneUi();
+      if (zoneEntry && prefs.powder) {
+        await loadZoneRaster();
+        if (destroyed || handle !== mine) return;
+        paintZones();
+        paintZoneUi();
+      }
+    });
+  }
+
+  function onPointer(p: { lon: number; lat: number; pinned: boolean } | null): void {
+    if (!p || !zoneRaster || !zoneEntry || !powderShown()) return;
+    const hit = zoneAt(p.lon, p.lat, { rgba: zoneRaster.rgba, width: zoneRaster.width, height: zoneRaster.height, corners: zoneEntry.corners });
+    // Off the image or on an unclassified pixel: keep the last patch, so the button stays reachable.
+    if (!hit || (lastHit && lastHit.band === hit.band && lastHit.aspect === hit.aspect && !p.pinned)) return;
+    lastHit = hit;
+    paintReadout();
+    if (p.pinned) setChildren(runStatus, `Map patch: ${ui?.readoutText.textContent ?? ''}`);
+  }
+
+  function selectLastHitInRose(): void {
+    if (!lastHit || !opts.onSelectCell) return;
+    if (document.fullscreenElement && ui?.stage === document.fullscreenElement) void document.exitFullscreen?.();
+    opts.onSelectCell({ band: lastHit.band, aspect: lastHit.aspect });
+    setChildren(runStatus, `Selected in the rose: ${ui?.readoutText.textContent ?? ''}`);
+    document.getElementById('rose-heading')?.scrollIntoView?.({ block: 'start', behavior: deps.reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  // ---- text under the map -------------------------------------------------------------
+  function paintAbout(): void {
+    if (!ui) return;
+    const resolution = zoneEntry?.ground_resolution_m ?? slopeEntry?.ground_resolution_m ?? null;
+    setChildren(
+      ui.about,
+      h('h3', { class: 'sub' }, 'What this map shows'),
+      mapExplainer(resolution).map((t) => h('p', { class: 'small' }, t)),
+      zoneEntry === null ? h('p', { class: 'small', 'data-zone-note': '' }, ZONE_UNAVAILABLE) : null,
+      zoneFailed ? h('p', { class: 'small', 'data-zone-note': '' }, ZONE_FAILED) : null,
+      h(
+        'p',
+        { class: 'small map-controls-text' },
+        'Controls over the map: switches for the powder map, slope angle, runs and lifts; a choice of colouring runs by score or by difficulty; a sun-time slider; powder-map opacity; buttons to view the resort from the north, east, south or west, from straight above, or to reset the view; and a full-screen button. All of them work with the keyboard. The ranked run list below is the way to every run, and the rose and table above give every score in words and numbers.',
+      ),
+    );
   }
 
   // ---- 3D map -------------------------------------------------------------------------
@@ -446,14 +664,14 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
 
   function showButton(label = SHOW_3D_LABEL): HTMLButtonElement {
     const btn = h('button', { type: 'button', class: 'btn show-3d' }, label);
-    btn.addEventListener('click', () => void activate());
+    btn.addEventListener('click', () => void activate(true));
     setChildren(
       mount3d,
       h(
         'div',
         { class: 'terrain-3d-prompt' },
         btn,
-        h('p', { class: 'small' }, 'The 3D view loads a map library and elevation tiles, a few megabytes in all, so it starts only when you ask. Runs are coloured by the selected day’s score.'),
+        h('p', { class: 'small' }, 'The 3D map loads a map library and elevation tiles, a few megabytes in all. It shows where on the mountain the snow is best for the selected day, with the runs and lifts on top.'),
       ),
       mapNote,
     );
@@ -462,12 +680,137 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
 
   function teardownMap(): void {
     mapRequested += 1;
+    if (onFullscreen) document.removeEventListener('fullscreenchange', onFullscreen);
+    onFullscreen = null;
+    if (ui && document.fullscreenElement === ui.stage) void document.exitFullscreen?.();
     handle?.destroy();
     handle = null;
+    ui = null;
+    sunPairs = [{ input: sunInput, out: sunOut }];
+    legendHost.hidden = false;
   }
 
-  async function activate(): Promise<void> {
-    if (!file || destroyed) return;
+  const fullscreenSupported = (stage: HTMLElement): boolean => document.fullscreenEnabled === true && typeof stage.requestFullscreen === 'function';
+
+  /** The one toolbar over the map. */
+  function buildMapUi(): MapUi {
+    const check = (label: string, checked: boolean, onChange: (on: boolean) => void, cls: string): { label: HTMLLabelElement; input: HTMLInputElement } => {
+      const input = h('input', { type: 'checkbox', class: cls });
+      input.checked = checked;
+      input.addEventListener('change', () => onChange(input.checked));
+      return { label: h('label', { class: 'check' }, input, h('span', null, label)), input };
+    };
+    const group = (label: string, ...kids: Parameters<typeof h>[2][]) => h('div', { class: 'map-group', role: 'group', 'aria-label': label }, ...kids);
+
+    const powder = check('Powder map', prefs.powder, (on) => {
+      prefs.powder = on;
+      savePrefsNow();
+      if (on) void loadZoneRaster().then(() => {
+        if (destroyed || !handle) return;
+        paintZones();
+        paintZoneUi();
+      });
+      else handle?.setZoneImage(null);
+      paintZoneUi();
+    }, 'powder-toggle');
+    powder.label.hidden = true;
+    const runsBox = check('Runs', prefs.runs, (on) => {
+      prefs.runs = on;
+      savePrefsNow();
+      handle?.setLayerVisible('runs', on);
+      paintMapLegend();
+    }, 'runs-toggle');
+    const liftsBox = check('Lifts', prefs.lifts, (on) => {
+      prefs.lifts = on;
+      savePrefsNow();
+      handle?.setLayerVisible('lifts', on);
+      paintMapLegend();
+    }, 'lifts-toggle');
+    const slopeToggleHost = h('span', { class: 'map-toggle-host' });
+
+    const colourId = nextId('run-colour');
+    const colourSelect = h('select', { id: colourId, class: 'run-colour' }, h('option', { value: 'score' }, 'Score'), h('option', { value: 'difficulty' }, 'Difficulty'));
+    colourSelect.value = prefs.runColour;
+    colourSelect.addEventListener('change', () => {
+      prefs.runColour = colourSelect.value === 'difficulty' ? 'difficulty' : 'score';
+      savePrefsNow();
+      handle?.setRunColour(prefs.runColour as RunColourMode);
+      paintMapLegend();
+    });
+
+    const sunId2 = nextId('sun-time');
+    const sun2 = h('input', { type: 'range', id: sunId2, class: 'sun-range', min: SUN_FIRST_MIN, max: SUN_LAST_MIN, step: SUN_STEP_MIN, value: sunMin });
+    const sunOut2 = h('output', { class: 'sun-out', for: sunId2 });
+    bindSun(sun2);
+    sunPairs = [{ input: sunInput, out: sunOut }, { input: sun2, out: sunOut2 }];
+
+    const opId = nextId('zone-opacity');
+    const opacity = h('input', { type: 'range', id: opId, class: 'zone-opacity', min: 0.2, max: 1, step: 0.05, value: zoneOpacity });
+    opacity.addEventListener('input', () => {
+      zoneOpacity = Number(opacity.value);
+      opacity.setAttribute('aria-valuetext', `${Math.round(zoneOpacity * 100)} percent`);
+      handle?.setZoneOpacity(zoneOpacity);
+    });
+    opacity.setAttribute('aria-valuetext', `${Math.round(zoneOpacity * 100)} percent`);
+    const opacityGroup = h('div', { class: 'map-group map-field', hidden: true }, h('label', { for: opId }, 'Powder opacity'), opacity);
+
+    const views = VIEWPOINTS.map((v) =>
+      h('button', { type: 'button', class: 'btn btn-quiet map-btn', 'data-view': v.id, 'aria-label': v.name, onClick: () => handle?.setView(v.bearing, v.pitch) }, v.label),
+    );
+    views.push(h('button', { type: 'button', class: 'btn btn-quiet map-btn', 'data-view': 'reset', 'aria-label': 'Reset the view', onClick: () => handle?.resetCamera() }, 'Reset'));
+
+    const mapEl = h('div', { class: 'terrain-map', tabindex: '-1', role: 'region', 'aria-label': 'Map of the powder map, runs and lifts in 3D. The ranked run list below is the keyboard route to every run.' });
+    const stage = h('div', { class: 'map-stage' });
+
+    let fsBtn: HTMLButtonElement | null = null;
+    if (fullscreenSupported(stage)) {
+      const btn = h('button', { type: 'button', class: 'btn btn-quiet map-btn fullscreen-toggle' }, FULLSCREEN_LABEL);
+      btn.addEventListener('click', () => {
+        if (document.fullscreenElement === stage) void document.exitFullscreen();
+        else void stage.requestFullscreen().catch(() => undefined);
+      });
+      fsBtn = btn;
+      let wasFullscreen = false;
+      onFullscreen = () => {
+        const on = document.fullscreenElement === stage;
+        stage.classList.toggle('is-fullscreen', on);
+        btn.textContent = on ? EXIT_FULLSCREEN_LABEL : FULLSCREEN_LABEL;
+        // Esc or the button ended full screen: keyboard focus goes back to the button.
+        if (wasFullscreen && !on) btn.focus();
+        wasFullscreen = on;
+      };
+      document.addEventListener('fullscreenchange', onFullscreen);
+    }
+    const hide = h('button', { type: 'button', class: 'btn btn-quiet map-btn hide-3d', onClick: () => {
+      teardownMap();
+      showButton().focus();
+    } }, HIDE_3D_LABEL);
+
+    const toolbar = h(
+      'div',
+      { class: 'terrain-toolbar map-toolbar', role: 'group', 'aria-label': 'Map controls' },
+      group('Map layers', powder.label, slopeToggleHost, runsBox.label, liftsBox.label),
+      h('div', { class: 'map-group map-field' }, h('label', { for: colourId }, 'Colour runs by'), colourSelect),
+      h('div', { class: 'map-group map-field' }, h('label', { for: sunId2 }, 'Sun time'), sun2, sunOut2),
+      opacityGroup,
+      group('Viewpoint', ...views),
+      group('Window', fsBtn, hide),
+    );
+
+    const readoutText = h('span', { class: 'map-readout-text' }, READOUT_HINT);
+    const readoutBtn = h('button', { type: 'button', class: 'btn btn-quiet map-btn', hidden: true, onClick: selectLastHitInRose }, 'Show this patch in the rose above');
+    const readout = h('div', { class: 'map-readout', hidden: true }, readoutText, readoutBtn);
+    const legend = h('div', { class: 'map-legend', role: 'group', 'aria-label': 'Map legend' });
+    const about = h('div', { class: 'map-about', id: nextId('map-about') });
+    mapEl.setAttribute('aria-describedby', about.id);
+    setChildren(stage, mapEl, toolbar, h('div', { class: 'map-bottom' }, readout, legend));
+    return { stage, mapEl, fsBtn, powderLabel: powder.label, powderBox: powder.input, opacityGroup, slopeToggleHost, readout, readoutText, readoutBtn, legend, about };
+  }
+
+  async function activate(fromUser: boolean): Promise<void> {
+    if (!file || destroyed || handle) return;
+    stopObserve?.();
+    stopObserve = null;
     if (!deps.webgl2()) {
       showMapNote(NO_WEBGL_MESSAGE);
       return;
@@ -482,31 +825,37 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     try {
       const mod = await deps.loadMap();
       if (ticket !== mapRequested || destroyed) return;
-      const mapEl = h('div', { class: 'terrain-map', tabindex: '-1', role: 'region', 'aria-label': 'Map of runs and lifts in 3D. The ranked run list below is the keyboard route to every run.' });
-      const hide = h('button', { type: 'button', class: 'btn btn-quiet', onClick: () => {
-        teardownMap();
-        showButton().focus();
-      } }, HIDE_3D_LABEL);
-      const reset = h('button', { type: 'button', class: 'btn btn-quiet', onClick: () => handle?.resetCamera() }, 'Reset view');
-      setChildren(mount3d, h('div', { class: 'terrain-toolbar' }, reset, hide), mapEl, slopeHost, mapNote);
-      handle = mod.createTerrainMap(mapEl, {
-        runs: styleRuns(visibleRuns(), cells),
+      ui = buildMapUi();
+      legendHost.hidden = true;
+      setChildren(mount3d, h('div', { class: 'powder-map' }, ui.stage, slopeHost, mapNote, ui.about));
+      handle = mod.createTerrainMap(ui.mapEl, {
+        runs: styleRuns(visibleRuns(), cells, scheme),
         lifts: liftCollection(file.lifts.features),
         camera: initialCamera(entry, resort),
         sun: sunNow(),
+        elevations: resort.elevations,
+        runColour: prefs.runColour,
+        visibility: { runs: prefs.runs, lifts: prefs.lifts },
         reducedMotion: deps.reducedMotion(),
         onRunClick: (id) => select(id),
+        onPointer,
         onStatus: onMapStatus,
       });
       if (selectedId) handle.setSelected(selectedId);
+      if (zoneOpacity !== ZONE_DEFAULT_OPACITY) handle.setZoneOpacity(zoneOpacity);
+      paintSun();
+      paintMapLegend();
+      paintAbout();
       paintSlope();
       loadSlope();
-      // The button that had focus is gone: move focus to the map region.
-      mapEl.focus({ preventScroll: true });
+      startZones();
+      // The button that had focus is gone: move focus to the map region (not when the map opened by itself on scroll).
+      if (fromUser) ui.mapEl.focus({ preventScroll: true });
     } catch {
       if (ticket !== mapRequested || destroyed) return;
-      handle = null;
-      showButton().focus();
+      teardownMap();
+      const again = showButton();
+      if (fromUser) again.focus();
       showMapNote(MAP_FAILED_MESSAGE);
     }
   }
@@ -544,7 +893,15 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       entry = idx?.resorts[resort.id] ?? null;
       if (f) for (const r of f.runs.features) runIndex.set(r.properties.id, r);
       paintBody();
-      if (f && (f.runs.features.length > 0 || f.lifts.features.length > 0)) showButton();
+      if (f && (f.runs.features.length > 0 || f.lifts.features.length > 0)) {
+        showButton();
+        if (deps.webgl2() && deps.autoLoad()) {
+          stopObserve = deps.observe(mount3d, () => {
+            stopObserve = null;
+            void activate(false);
+          });
+        }
+      }
       paintFilters();
       paintList();
       paintDetail();
@@ -560,8 +917,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   const el = h(
     'section',
     { class: 'card terrain-section', 'aria-labelledby': 'terrain-heading' },
-    h('h2', { id: 'terrain-heading' }, 'Terrain and runs'),
-    h('p', { class: 'small' }, 'Each run takes the score of the band and aspect it sits in, for the day you picked. It is a guide to which side of the mountain is best, not a rating of the run itself.'),
+    h('h2', { id: 'terrain-heading' }, 'Powder map and runs'),
+    h('p', { class: 'small' }, 'Each patch of snow and each run takes the score of the band and facing direction it sits in, for the day you picked. It shows which side of the mountain is best, not a rating of any one run.'),
     body,
     mount3d,
     h('p', { class: 'small av-disclaimer-3d' }, STANDING_DISCLAIMER),
@@ -593,12 +950,19 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       if (dateChanged && !sunTouched) sunMin = defaultSunMinutes(date, deps.now(), resort.timezone);
       paintSun();
       pushRunsToMap();
+      paintZones();
+      paintReadout();
       paintList();
       paintDetail();
     },
     destroy() {
       destroyed = true;
+      stopObserve?.();
+      stopObserve = null;
       teardownMap();
+      zoneRaster = null;
+      zoneBuf = null;
+      lastHit = null;
     },
   };
 }

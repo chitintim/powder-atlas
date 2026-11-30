@@ -44,7 +44,7 @@ describe('score step join', () => {
   });
   it('styleRuns gives each run the score and step of its band and aspect cell', () => {
     const fc = styleRuns([run('a', { aspect: 'N', band: 'mid' }), run('b', { aspect: 'S', band: 'mid' }), run('c', { aspect: 'N', band: 'top' })], cells);
-    expect(fc.features.map((f) => f.properties)).toEqual([
+    expect(fc.features.map((f) => f.properties)).toMatchObject([
       { id: 'a', name: 'Run a', score: 85, step: 4 },
       { id: 'b', name: 'Run b', score: 45, step: 2 },
       { id: 'c', name: 'Run c', score: 10, step: 0 },

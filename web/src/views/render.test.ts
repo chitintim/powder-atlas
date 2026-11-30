@@ -131,10 +131,11 @@ describe('resort page', () => {
     const h2 = [...root.querySelectorAll('h2')].map((h) => h.textContent);
     expect(h2).toEqual([
       'Powder by aspect and elevation',
+      'Powder map and runs',
+      'The same scores as a table',
       'Band summary',
       'Chance of fresh snow (ensemble)',
       'Hourly timeline',
-      'Terrain and runs',
       'Avalanche context',
       'Sources and limits',
     ]);

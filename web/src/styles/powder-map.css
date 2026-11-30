@@ -1,0 +1,62 @@
+/* ---- powder map: one large block, one toolbar over it, one legend over it ---- */
+.powder-map { display: grid; gap: var(--space-2); }
+.powder-map [hidden] { display: none !important; }
+
+/* The stage is a one-cell grid: the map, the toolbar and the legend share the cell, so nothing is positioned by pixel offsets. */
+.map-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, auto);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+.map-stage .terrain-map { grid-area: 1 / 1; height: clamp(360px, 70vh, 760px); min-width: 0; border: 0; border-radius: 0; }
+.map-stage.is-fullscreen { height: 100vh; border: 0; border-radius: 0; grid-template-rows: minmax(0, 1fr); }
+.map-stage.is-fullscreen .terrain-map { height: 100%; min-height: 0; }
+
+.map-toolbar,
+.map-bottom {
+  z-index: 2;
+  min-width: 0;
+  background: color-mix(in srgb, var(--color-surface) 93%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-text);
+}
+.map-toolbar { grid-area: 1 / 1; align-self: start; justify-self: start; margin: var(--space-2); max-width: calc(100% - 4rem); max-height: 60%; overflow: auto; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: var(--space-1) var(--space-2); margin-top: var(--space-2); }
+.map-bottom { grid-area: 1 / 1; align-self: end; justify-self: start; margin: var(--space-2) var(--space-2) 2rem; max-width: calc(100% - 5rem); max-height: 45%; overflow: auto; padding: var(--space-1) var(--space-2); }
+.map-bottom:empty { display: none; }
+
+.map-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+.map-field label { font-size: var(--text-sm); font-weight: 600; }
+.map-field select { font: inherit; font-size: var(--text-sm); min-height: 2rem; padding: 0 var(--space-2); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-control-border); border-radius: var(--radius); }
+.map-field input[type='range'] { width: 7rem; min-height: 2rem; accent-color: var(--color-accent); }
+.map-toolbar .sun-out { min-width: 3rem; font-size: var(--text-sm); }
+.map-toolbar .check { font-size: var(--text-sm); min-height: 2rem; }
+.map-toggle-host { display: contents; }
+.map-btn { min-height: 2rem; min-width: 2rem; padding: 0 var(--space-2); font-size: var(--text-sm); }
+
+.map-readout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); margin-bottom: var(--space-1); }
+.map-readout-text { font-weight: 600; }
+.map-legend-body { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.map-legend-group { min-width: 0; }
+.map-legend-title { margin: 0; font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); }
+.map-legend .legend { margin-top: var(--space-1); gap: 0 var(--space-3); font-size: var(--text-xs); }
+.map-legend .legend-swatch { width: 0.9rem; height: 0.9rem; }
+.legend-step { border-radius: 2px; }
+.legend-line { border-radius: 2px; height: 0.3rem; width: 1.4rem; border-color: transparent; }
+.legend-dashed { border: 0; border-top: 2px dashed var(--color-muted); border-radius: 0; height: 0; width: 1.4rem; background: none; align-self: center; }
+.legend-lift { border: 0; border-top: 3px solid #141b26; border-radius: 0; height: 0; width: 1.4rem; background: none; align-self: center; }
+.map-about { max-width: 60ch; }
+.map-about p { margin: var(--space-1) 0; }
+
+/* Narrow screens: the toolbar, the map and the legend stack in normal flow, so the controls never hide the terrain. */
+@media (max-width: 47.99rem) {
+  .map-stage { grid-template-rows: auto auto auto; }
+  .map-stage .terrain-map { grid-area: 2 / 1; }
+  .map-toolbar { grid-area: 1 / 1; justify-self: stretch; max-width: none; max-height: none; margin: 0; border-width: 0 0 1px; border-radius: 0; }
+  .map-bottom { grid-area: 3 / 1; justify-self: stretch; align-self: stretch; max-width: none; max-height: none; margin: 0; border-width: 1px 0 0; border-radius: 0; }
+  .map-stage.is-fullscreen { grid-template-rows: auto minmax(0, 1fr) auto; }
+}
