@@ -16,6 +16,8 @@ web/dist/
 # Data caches (keep the repo lean)
 data/cache/
 data/raw/
+# Forecast archive (grows with every online run; see docs/design/10_forecast_archive.md)
+data/archive/
 *.grib*
 *.nc
 *.tif

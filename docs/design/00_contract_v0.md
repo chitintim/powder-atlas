@@ -348,3 +348,48 @@ Rules:
   (the design multiplies it by 1.25 and adds buffers). Rail times from airports to stations are
   not in the file; a person adds them. The target can be a ski-area road a few km from the
   village, so times are to the ski area, not to a bed.
+
+## Model card file
+
+`web/public/data/model.json` (about 35 kB, git-ignored, written by `powder_atlas.pipeline` after the
+resort files; a failure to write it never fails the run; also
+`uv run python -m powder_atlas.export.model_card`). It describes the score for the "how it works"
+page and is computed from the code, never typed by hand. Pydantic: `export/model_card.py`.
+Top level: `schema_version` (1), `generated_at`, `score`, `density_rules`, `combination`,
+`known_weakness`, `parameters`, `classes`, `flags`, `limits`.
+
+- `score`: `{formula, components[6], example}`. A component (contract order depth, density, wind,
+  surface, layering, underneath) is `{key, label, one_line, input: {name, unit}, kind, curve,
+  anchors, cases, basis, source}`. `kind` is `"curve"` (depth, density: `curve` is 49 or 57
+  `[x, y]` points sampled from the real function, `anchors` the documented points, `cases` null)
+  or `"cases"` (the other four: `cases` is `[{when, value}]`, `curve` and `anchors` null).
+  `example` is spec worked example 1: `{description, components, score}` (77).
+- `density_rules[]`: `{key (kuchera | hedstrom_pomeroy | crocus), label, formula_text, inputs[],
+  source, x_axis, y_axis, curves[]}`; a curve is `{label, wind_ms (null or m/s), curve: [[°C,
+  kg/m3], ...]}`; Crocus has two (2 and 8 m/s).
+- `parameters[]`: one entry for EVERY field of `ModelParams`: `{name, value, unit, basis
+  (HEURISTIC | literature | definition), source (or null), what_it_does}`. A test fails when a
+  field has no entry. `known_weakness` quotes `docs/evaluation/03_density_model.md`; `limits[]`
+  are the standing limits of the spec, section 11.
+
+## Forecast archive
+
+Every online run keeps its forecast so skill can later be measured by lead time (design note
+`10_forecast_archive.md`). Local, git-ignored, never served: `data/archive/YYYY/MM/<run time UTC,
+ISO basic>/` holding `meta.json`, `forecast.jsonl.gz` (pipeline) and `probability.jsonl.gz`
+(ensemble run, same folder if it ran within 6 h after the pipeline run, else its own folder).
+- `meta.json`: `{schema_version, run_time_utc, mode (online | offline-replay), git_commit (or null),
+  package_version, params_hash (12 hex, stable hash of every ModelParams value), resort_count,
+  probability_resort_count, weighted_api_cost (or null), files: {name: {bytes, sha256, rows}}}`.
+- `forecast.jsonl.gz`, one line per resort and day (today and forecast days, not past days):
+  `{resort, date, kind, issue (the fetch time), lead_days (valid date minus the resort's local
+  date at issue), lead_h (to 09:00 local), confidence, source (model covering the 09:00 hour),
+  best, scores[24], classes[24], bands: {base|mid|top: {new_snow_24h_cm, new_snow_density_kg_m3,
+  temp_min_c, temp_max_c, wet_bulb_max_c, rain_mm, wind_max_kmh, freezing_level_m}}}`; cells in
+  contract order (band, then aspect).
+- `probability.jsonl.gz`, one line per resort and day: `{resort, date, kind, issue, lead_days,
+  lead_h, model, bands: {band: {n_members, snow_p10_cm, snow_p50_cm, snow_p90_cm, p_ge_5cm,
+  p_ge_15cm, p_ge_30cm, p_rain, p_powder_day, p_cold_all_day, precip_p10_mm, precip_p50_mm,
+  precip_p90_mm, precip_spread_mm}}}`.
+- Offline replays are not archived unless `--archive`; `--no-archive` and `--archive-dir` exist on
+  both commands. `uv run python -m powder_atlas.archive.cli list | verify-layout`.

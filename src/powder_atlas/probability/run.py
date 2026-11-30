@@ -335,6 +335,30 @@ def run(
     return written, failed, stop
 
 
+def _archive(args: argparse.Namespace, written: list[str], client: EnsembleClient) -> None:
+    """Keep this run's quantiles and member shares (additive; never fails the run)."""
+    from powder_atlas.archive.hooks import archive_probability
+
+    def files() -> list[dict]:
+        return [
+            ProbabilityFile.model_validate_json(
+                (Path(args.out) / f"{rid}.json").read_text(encoding="utf-8")
+            ).model_dump(mode="json")
+            for rid in written
+        ]
+
+    archive_probability(
+        files,
+        lambda: {r.id: r.timezone for r in load_registry().resorts},
+        offline=client.offline,
+        force=args.archive,
+        disabled=args.no_archive or not written,
+        archive_dir=args.archive_dir,
+        out_is_default=Path(args.out).resolve() == DEFAULT_OUT.resolve(),
+        cost=round(client.spent, 1),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--resort", action="append", help="resort id (repeatable); default all")
@@ -343,6 +367,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR))
     ap.add_argument("--blended-dir", default=str(DEFAULT_BLENDED))
     ap.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
+    ap.add_argument(
+        "--archive",
+        action="store_true",
+        help="keep this run in the forecast archive even with --offline (online runs always do)",
+    )
+    ap.add_argument("--no-archive", action="store_true", help="do not archive this run")
+    ap.add_argument("--archive-dir", default=None, help="archive folder (default data/archive)")
     args = ap.parse_args(argv)
     client = EnsembleClient(
         args.cache_dir,
@@ -366,6 +397,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     for rid, why in failed.items():
         print(f"failed {rid}: {why}", file=sys.stderr)
+    _archive(args, written, client)
     if isinstance(stop, RateLimited):
         print(f"error: rate limited, stopped: {stop}", file=sys.stderr)
         return 3

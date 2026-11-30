@@ -203,6 +203,25 @@ def summarize(out: PipelineOutcome) -> list[str]:
     return lines
 
 
+def _after_run(args: argparse.Namespace, out: PipelineOutcome, now: datetime) -> None:
+    """Model card and forecast archive: additive, never fail the run."""
+    if not out.results:
+        return
+    from powder_atlas.archive.hooks import archive_pipeline
+    from powder_atlas.export.model_card import write_model_card_tolerant
+
+    write_model_card_tolerant(Path(args.out) / "model.json", now)
+    archive_pipeline(
+        [r.doc for r in out.results],
+        now=now,
+        offline=args.offline,
+        force=args.archive,
+        disabled=args.no_archive,
+        archive_dir=args.archive_dir,
+        out_is_default=Path(args.out).resolve() == DEFAULT_OUT.resolve(),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--resort", action="append", help="resort id (repeatable); default all")
@@ -223,16 +242,24 @@ def main(argv: list[str] | None = None) -> int:
         default=STALE_AFTER_H,
         help="status becomes 'stale' when the weather data is older than this at build time",
     )
+    ap.add_argument(
+        "--archive",
+        action="store_true",
+        help="keep this run in the forecast archive even with --offline (online runs always do)",
+    )
+    ap.add_argument("--no-archive", action="store_true", help="do not archive this run")
+    ap.add_argument("--archive-dir", default=None, help="archive folder (default data/archive)")
     args = ap.parse_args(argv)
 
     t0 = time.perf_counter()
+    now = parse_now(args.now)
     registry = load_registry(Path(args.registry) if args.registry else None)
     try:
         out = run_pipeline(
             registry,
             resort_ids=args.resort,
             out_dir=Path(args.out),
-            now=parse_now(args.now),
+            now=now,
             offline=args.offline,
             blended_dir=Path(args.blended_dir),
             debug=args.debug,
@@ -250,6 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         return 3 if isinstance(e, BudgetExceeded) else 2
     for line in summarize(out):
         print(line)
+    _after_run(args, out, now)
     print(f"total {time.perf_counter() - t0:.1f} s. Weather data by Open-Meteo.com (CC BY 4.0).")
     if out.stopped:
         kind = "budget" if isinstance(out.stopped, BudgetExceeded) else "rate limit"
