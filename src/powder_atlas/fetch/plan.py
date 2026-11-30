@@ -55,7 +55,7 @@ from dataclasses import dataclass
 # Look-back and look-ahead in days. The single place to change them; the client, the cost
 # estimate and the tests all read these.
 PAST_DAYS = 10
-FORECAST_DAYS = 7
+FORECAST_DAYS = 8
 
 LEVELS_HPA: tuple[int, ...] = (925, 850, 800, 700, 600, 500)
 

@@ -235,5 +235,5 @@ def test_cache_file_is_plain_json(tmp_path):
 
 def test_cost_estimate_scales_beyond_14_days(tmp_path):
     client, _, _ = make_client(tmp_path, ok)
-    # 44 variables, 1 location, 17 days -> 4.4 * 17/14
-    assert estimate_cost(44, 1, 1, PAST_DAYS + FORECAST_DAYS) == pytest.approx(4.4 * 17 / 14)
+    # 44 variables, 1 location, 18 days -> 4.4 * 18/14
+    assert estimate_cost(44, 1, 1, PAST_DAYS + FORECAST_DAYS) == pytest.approx(4.4 * 18 / 14)

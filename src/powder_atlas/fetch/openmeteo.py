@@ -11,7 +11,7 @@ Request settings (decision D3 plus the test calls in ``plan.py``):
   the model's own cell height. With ``nan`` the temperature is the raw cell value and the
   response ``elevation`` is the cell height. We never use Open-Meteo's own downscaling.
 * ``timezone=GMT``, ``wind_speed_unit=ms``, ``past_days=PAST_DAYS`` (10) and
-  ``forecast_days=FORECAST_DAYS`` (7); both are named settings in ``plan.py``.
+  ``forecast_days=FORECAST_DAYS`` (8); both are named settings in ``plan.py``.
 * Several coordinates per request: ``latitude=a,b,c&longitude=x,y,z&elevation=nan,nan,nan``.
   The answer is a JSON list with one object per coordinate (a single coordinate gives a plain
   object; :meth:`OpenMeteoClient.forecast` always returns a list).
