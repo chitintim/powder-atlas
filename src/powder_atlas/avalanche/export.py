@@ -24,7 +24,8 @@ MF_LICENCE = "Licence Ouverte 2.0"
 MF_ATTRIBUTION = "Source: Météo-France — Bulletin d'estimation du risque d'avalanche"
 MF_LABEL = "Read today's bulletin at Météo-France"
 NO_BULLETIN_MSG = (
-    "No official avalanche bulletin is published for this area. That is not a sign of safety."
+    "We have no avalanche bulletin source for this area. That is not a sign of safety. "
+    "Check local sources before you go."
 )
 
 

@@ -19,7 +19,8 @@ MF_GENERAL = "https://meteofrance.com/meteo-montagne"
 JAN_BASE = "https://data.nadare.jp/avalanche_areas"
 UAC_SALT_LAKE = "https://utahavalanchecenter.org/forecast/salt-lake"
 NO_BULLETIN = (
-    "No official avalanche bulletin is published for this area. That is not a sign of safety."
+    "We have no avalanche bulletin source for this area. That is not a sign of safety. "
+    "Check local sources before you go."
 )
 
 # Basis: design 06 section 4 and research 05 section A.7 (JAN area pages, tested HTTP 200).
@@ -180,7 +181,7 @@ def _japan(r) -> RegionAssignment:
                 else ""
             ),
         )
-    extra = JAN_NONE_NOTES.get(r.id, "No official bulletin found (research 05 section A.7).")
+    extra = JAN_NONE_NOTES.get(r.id, "No bulletin source found in research 05 section A.7.")
     return RegionAssignment(
         resort_id=r.id,
         provider=None,

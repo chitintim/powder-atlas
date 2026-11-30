@@ -114,7 +114,11 @@ def test_other_statuses_have_no_bulletin():
     assert ut.status == "link_only" and ut.provider is None and ut.official_url
     no = roundtrip(build_resort(NONE, None, now))
     assert no.status == "no_official_bulletin" and no.bulletin is None
-    assert "That is not a sign of safety." in no.message
+    assert no.message == (
+        "We have no avalanche bulletin source for this area. That is not a sign of safety. "
+        "Check local sources before you go."
+    )
+    assert "no official" not in no.message.lower()
     none_season = roundtrip(build_resort(MF, None, now, searched_back_to="2026-10-01"))
     assert none_season.status == "none_in_season" and none_season.bulletin is None
     failed = roundtrip(build_resort(MF, None, now, load_failed=True))

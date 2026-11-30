@@ -47,7 +47,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "needs-human-check",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No JAN area confirmed (not covered in research 05)."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No JAN area confirmed (not covered in research 05)."
   },
   {
     "resort_id": "asahidake",
@@ -77,7 +77,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "high",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No bulletin source found in research 05 section A.7."
   },
   {
     "resort_id": "appi-kogen",
@@ -87,7 +87,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "high",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No bulletin source found in research 05 section A.7."
   },
   {
     "resort_id": "zao-onsen",
@@ -97,7 +97,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "high",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No bulletin source found in research 05 section A.7."
   },
   {
     "resort_id": "geto-kogen",
@@ -107,7 +107,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "high",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No bulletin source found in research 05 section A.7."
   },
   {
     "resort_id": "myoko",
@@ -127,7 +127,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "high",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No bulletin source found in research 05 section A.7."
   },
   {
     "resort_id": "hakuba",
@@ -147,7 +147,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "high",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No bulletin source found in research 05 section A.7."
   },
   {
     "resort_id": "madarao",
@@ -157,7 +157,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "needs-human-check",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. Named as uncovered in research 05. It lies near the Myoko area, but no match is confirmed."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. Named as uncovered in research 05. It lies near the Myoko area, but no match is confirmed."
   },
   {
     "resort_id": "lotte-arai",
@@ -167,7 +167,7 @@
     "official_url": null,
     "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
     "confidence": "needs-human-check",
-    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No JAN area confirmed. It lies near the Myoko area, but research 05 does not say it is covered."
+    "note": "We have no avalanche bulletin source for this area. That is not a sign of safety. Check local sources before you go. No JAN area confirmed. It lies near the Myoko area, but research 05 does not say it is covered."
   },
   {
     "resort_id": "kagura",

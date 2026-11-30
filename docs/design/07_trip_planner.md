@@ -29,7 +29,9 @@ and labelled estimates. It cannot say which flights exist or what they cost.
   resort) in 142 min, 137.6 km, free-flow, no winter effects (research 09 §C.1,
   §C.3).
 - Reaching London by 08:00 Monday needs a Geneva departure around 05:30 to
-  06:00 London time; whether one exists is unverified (research 09 §E.4).
+  06:00 London time by research 09's rule; with our extra arrival buffer at
+  London the latest departure is about 04:20 London time (§7). Whether such a
+  flight exists is unverified (research 09 §E.4).
 - Winter notes (passes, Saturday traffic, winter-equipment rules, Hokkaido
   tyres, Japan driving permit) are mostly unverified note fields (research 09
   §C.4).
@@ -81,7 +83,7 @@ All times are instants in UTC minutes; buffer names are `rules.buffers` fields.
 function evaluate(rules, resort, home, gateway, days):
   drive = transfer(gateway, resort).min * rules.winterDriveFactor
   if drive > rules.maxDriveMin: return infeasible("drive too long")
-  block = flightBlockMin(home.iata, gateway.iata)      // elapsed; user can edit
+  block = flightBlockMin(home.iata, gateway.iata)      // elapsed; an assumption, user can edit
 
   // OUTBOUND window [earliest_dep, latest_dep]
   earliest_dep = leaveHome + home.transferMin + airportMin
@@ -93,7 +95,7 @@ function evaluate(rules, resort, home, gateway, days):
   // RETURN window [earliest_ret, latest_ret]
   last_exit    = zoned(resort.tz, days.last, liftClose) + leaveSlopeMin
   earliest_ret = last_exit + drive + carDropAndCheckinMin
-  latest_ret   = (rules.backHomeBy - home.transferMin) - block
+  latest_ret   = (rules.backHomeBy - home.transferMin - arrivalBagsMin) - block
   ret          = { from: earliest_ret, to: latest_ret, slack: latest_ret - earliest_ret }
 
   feasible = outbound.slack >= 0 and ret.slack >= 0
@@ -101,6 +103,11 @@ function evaluate(rules, resort, home, gateway, days):
   return { feasible, outbound, ret, liftHoursMax, drive, notes }
 ```
 
+- The return leg also subtracts `arrivalBagsMin`: border control and bags at
+  the home airport take about as long as at the gateway.
+- Flight times are assumptions. The table value is an approximate elapsed
+  (block) time, shown in the UI as "flight time, check the schedule", and the
+  user can edit it.
 - Positive slack is a window in minutes; negative slack is how far the plan
   fails, and the UI lists fixes (less sleep, later first lift, closer gateway,
   later deadline). The engine does not know which flights exist, so it prints windows as
@@ -136,9 +143,9 @@ Every number not marked "research" is an **assumption to check**.
 | A1 | Leave the door, Friday | 17:30 London | assumption |
 | A2 | Door to LHR, and LHR to door | 60 min | assumption |
 | A3 | Airport buffer | 90 min | research 09 §E.1 |
-| A4 | LHR to GVA, elapsed | 100 min | assumption; check schedules |
-| A5 | Bags and immigration; car pickup | 45 min; 30 min | research 09 §E.1 |
-| A6 | Drive GVA to a Tarentaise-type resort | 142 min × 1.25 = 177.5, rounded to 178 | 142 is research 09 §C.3 for one approximate point; the 1.25 is an assumption |
+| A4 | LHR to GVA, elapsed | 115 min | assumption (scheduled time is about 1 h 50 to 2 h, recalled); check schedules |
+| A5 | Bags and immigration (also on arrival at LHR); car pickup | 45 min; 30 min | research 09 §E.1 |
+| A6 | Drive GVA to an approximate Tarentaise point (not a resort; Val d'Isère is further) | 142 min × 1.25 = 177.5, rounded to 178 | 142 is research 09 §C.3 for one approximate point; the 1.25 is an assumption |
 | A7 | Lifts | 09:00 to 16:30 | research 09 §E.1 |
 | A8 | Sleep; morning prep; lift exit to car | 6 h; 45 min; 60 min | sleep: research 09 §E.1; others assumed |
 | A9 | Car drop and check-in, return | 120 min | research 09 §E.1 |
@@ -150,33 +157,33 @@ Times are CET (Geneva) unless marked UK, which is CET minus 1 hour.
 **Outbound, 6 hours of sleep.** Earliest departure: 17:30 + 60 + 90 = 20:00 UK.
 At the resort by 09:00 − 6 h − 45 min = 02:15 Saturday. Land by 02:15 − 178 − 30
 − 45 min = 02:15 − 253 min = 22:02 Friday CET = 21:02 UK. Latest departure
-21:02 − 100 min = 19:22 UK. Window 20:00 to 19:22: slack −38 min.
-**Infeasible by 38 minutes.** Fix: sleep 5 h 22 min or less, or a drive 38
+21:02 − 115 min = 19:07 UK. Window 20:00 to 19:07: slack −53 min.
+**Infeasible by 53 minutes.** Fix: sleep 5 h 7 min or less, or a drive 53
 minutes shorter.
 
 **Outbound, 4 hours of sleep (Tim's story).** At the resort by
 09:00 − 4 h − 45 min = 04:15. Land by 04:15 − 253 min = 00:02 Saturday CET =
-23:02 UK Friday. Latest departure 23:02 − 100 min = 21:22 UK. Window 20:00 to
-21:22 UK, slack +82 min. Door to resort on the latest plan: 17:30 to 03:15 UK =
+23:02 UK Friday. Latest departure 23:02 − 115 min = 21:07 UK. Window 20:00 to
+21:07 UK, slack +67 min. Door to resort on the latest plan: 17:30 to 03:15 UK =
 9 h 45 min, inside the 10 hour placeholder cap. "The last flight" fits only if
-it leaves LHR by 21:22; research 09 §E.4 recalls last departures at 20:00 to
+it leaves LHR by 21:07; research 09 §E.4 recalls last departures at 20:00 to
 21:00, unverified.
 
 **Return (independent of sleep).** Leave the slope 16:30 + 60 = 17:30 Sunday.
 Car returned and checked in at Geneva: 17:30 + 178 + 120 = 17:30 + 298 min =
-22:28 CET = 21:28 UK. Land at LHR by 08:00 − 60 min = 07:00 Monday UK, so the
-latest departure is 07:00 UK − 100 min = 05:20 UK = 06:20 CET. Window: Sunday
-22:28 to Monday 06:20 CET, 7 h 52 min, all at night; it needs a flight in that
-gap and none is known. The 06:20 flight needs check-in by 04:20 CET and a drive
-starting at 04:20 − 178 min = 01:22 CET, straight after a day on snow: flagged
-"likely unrealistic". A Monday 10:00 deadline moves the start to 03:22 CET,
-still night. Lift hours: Saturday 7.5 h plus Sunday 7.5 h = 15.0 h, only if the
+22:28 CET = 21:28 UK. Land at LHR by 08:00 − 60 − 45 = 06:15 Monday UK (home transfer and
+arrival bags), so the latest departure is 06:15 UK − 115 min = 04:20 UK =
+05:20 CET. Window: Sunday 22:28 to Monday 05:20 CET, 6 h 52 min, all at night;
+it needs a flight in that gap and none is known. The 05:20 flight needs car
+drop and check-in by 03:20 CET and a drive starting at 03:20 − 178 min = 00:22
+CET, straight after a day on snow: flagged "likely unrealistic". A Monday 10:00
+deadline moves the start to 02:22 CET, still night. Lift hours: Saturday 7.5 h plus Sunday 7.5 h = 15.0 h, only if the
 return flight leaves at 22:28 or later. For a flight at T, Sunday lifts end at
 T − 5 h 58 min (60 + 178 + 120 = 358 min); a 20:00 flight gives lifts until
 14:02, so 5.0 h on Sunday.
 
-The app prints "Outbound LHR to GVA: depart 20:00 to 21:22 (needs 4 h sleep).
-Return GVA to LHR: depart 22:28 Sunday to 06:20 Monday. Up to 15.0 lift hours."
+The app prints "Outbound LHR to GVA: depart 20:00 to 21:07 UK (needs 4 h sleep).
+Return GVA to LHR: depart 22:28 Sunday to 05:20 Monday CET. Up to 15.0 lift hours."
 
 ## 8. Cost, deep links, privacy
 
@@ -234,7 +241,7 @@ an identifier (research 09 §F).
 3. Do you want a bring-your-own-key mode (which provider?) or an OpenSky
    account for departure hints?
 4. Does a Sunday-night Geneva to London flight, or a Monday departure before
-   06:30 CET, exist? Read a real timetable (research 09, question 4).
+   05:30 CET, exist? Read a real timetable (research 09, question 4).
 5. Which home airports and gateways belong in v1 (the §4 list is a guess), and
    do we accept hand-typed Honshu train times?
 6. Confirm licences: OurAirports, UK CAA CSVs, Geofabrik (research 09, question 3).

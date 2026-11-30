@@ -32,7 +32,8 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
       "outlook": [
         {"date": "2026-11-30", "kind": "today", "best_score": 78,
          "best_cell": {"band": "top", "aspect": "N"},
-         "class": "cold_powder", "new_snow_24h_cm": 22, "headline": "…"}
+         "class": "cold_powder", "confidence": "low | medium | high",
+         "new_snow_24h_cm": 22, "headline": "…"}
       ]
     }
   ]
@@ -49,6 +50,7 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
 {
   "schema_version": 1,
   "id": "kiroro",
+  "status": "ok | stale",
   "resort": { "…": "the registry entry, verbatim" },
   "generated_at": "2026-11-30T16:00:00Z",
   "sources": [
@@ -73,7 +75,8 @@ All under `web/public/data/` (generated, git-ignored, never hand-edited).
       ],
       "cells": [
         {"band": "top", "aspect": "N", "score": 78, "class": "cold_powder",
-         "powder_depth_cm": 32, "surface_density_kg_m3": 65,
+         "powder_depth_cm": 32, "powder_depth_low_cm": 26, "powder_depth_high_cm": 40,
+         "surface_density_kg_m3": 65,
          "components": {"depth": 0.90, "density": 0.95, "wind": 0.80,
                         "surface": 1.00, "layering": 1.00, "underneath": 0.90},
          "flags": ["wind_affected"],
@@ -101,6 +104,8 @@ Rules:
 - `score` is an integer 0–100. Components are written with 3 decimals, and
   `score = round(100 × product of the six written components)`. The front end
   may rely on that, within ±1.
+- Depths are written to the nearest 1 cm below 20 cm and the nearest 5 cm from
+  20 cm up; densities to the nearest 5 kg/m³.
 - `refill_lift_hours_cm` is new snow between 09:00 and 16:00 local time on
   that date.
 - `class` is one of: `cold_powder`, `powder`, `heavy_powder`, `settled_powder`,
@@ -146,6 +151,19 @@ note (for example "sparse OSM data").
 
 The front end ranks runs by joining each run's `band` and `aspect` to the
 day's `cells`.
+
+### Slope overlay — `web/public/terrain/slope/{id}.png` + `index.json` (committed)
+
+A transparent palette PNG per resort: slope under 30 degrees is clear; 30-35, 35-40, 40-45 and
+over 45 degrees are four violet shades. It covers the resort bbox plus 500 m, in Web-Mercator
+pixel space, so a MapLibre `image` source with the four `corners` ([lon, lat], top-left,
+top-right, bottom-right, bottom-left) lines up exactly. `index.json` holds, per resort, `png`,
+`corners`, `size_px`, `ground_resolution_m`, `dem_source` (`mapterhorn z12` or
+`aws-terrarium z13`), `classes` (`min_deg`, `max_deg` or null, `color`, `alpha`),
+`share_by_class` and `generated_at`, and top-level `attribution` by source. Built by
+`python -m powder_atlas.terrain.slope` (Horn 3 x 3 slope from terrarium DEM tiles). The page
+loads the PNG only when the visitor switches the layer on, and always prints the resolution
+caveat: it is terrain information, not an avalanche forecast.
 
 ## Avalanche files
 
@@ -197,8 +215,10 @@ Rules:
   no danger colours.
 - `none_in_season`: the open-data files hold no bulletin for the massif.
   `link_only`: a link and no bulletin (Japan Avalanche Network areas, Utah, or
-  French files that could not be loaded). `no_official_bulletin`: nothing
-  official exists for the area; the message says "That is not a sign of safety."
+  French files that could not be loaded). `no_official_bulletin`: we have
+  no bulletin source for the area; the message says "We have no avalanche
+  bulletin source for this area. That is not a sign of safety. Check local
+  sources before you go."
   For all three `bulletin` is `null`. `provider` is `meteo-france`, `jan` or `null`.
 - Times: `issued_at`, `valid_from`, `valid_until` are local time with offset
   (Europe/Paris). The BRA has no separate start field, so `valid_from` equals

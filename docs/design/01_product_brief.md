@@ -28,8 +28,8 @@ the answer in plain words.
   storms (research 08 §A). The planner does not know which area wins on which
   day.
 - Needs all 18 Japanese areas side by side, a day strip, the difference
-  between bands (rain at the base, dry at the top), and an honest note where no
-  official avalanche bulletin exists.
+  between bands (rain at the base, dry at the top), and an honest note where we
+  have no avalanche bulletin source.
 
 ## Questions the app answers
 
@@ -58,7 +58,9 @@ The gaps come from research 07 §5.
   Ours is modelled, not observed, and says so (research 07 §5 item 3).
 - The Alps and Japan together, with Japan-specific physics (research 07 §5
   item 4; research 08).
-- Honest uncertainty instead of one precise number (research 07 §7).
+- Honest uncertainty instead of one precise number (research 07 §7): depths
+  and densities are rounded and shown as ranges, and the app says when it does
+  not know what lies under new snow (early season, dry spells).
 - Official avalanche context next to the score, never mixed with it
   (`06_safety_and_risk.md`).
 - A free 3D view that ranks runs by the snow in their cell. FATMAP closed in
@@ -102,8 +104,13 @@ The gaps come from research 07 §5.
 - 24 cells per resort (3 bands × 8 directions), each with a 0 to 100 score,
   a class, flags and a "why".
 - Map, ranked list, day strip, resort page (rose, band table, hourly
-  timeline, provenance), 3D view with runs coloured by their cell's score.
-- The French BRA excerpt, and links for Japan.
+  timeline, provenance), 3D view with runs coloured by their cell's score and a
+  slope-angle overlay (30 degrees and steeper) as a toggle.
+- Avalanche context in its own file per resort: the French BRA excerpt while it
+  is current, always with a link to today's bulletin; links for the Japan
+  Avalanche Network areas and for Utah; and, where we have no source, the
+  words "We have no avalanche bulletin source for this area. That is not a sign
+  of safety. Check local sources before you go."
 - Everything precomputed and served as static files.
 
 ### Explicitly not in v0
@@ -111,7 +118,9 @@ The gaps come from research 07 §5.
 - Track-out (how fast snow gets skied out), lift status, base depth, grooming
   or closures.
 - Ensemble probabilities (decision D8, later).
-- Slope-angle overlay, true cast shadows, off-piste zones.
+- Machine learning. The v0 density is rules only. An ML model stays behind a
+  flag and is not expected to be decided this season (`05_evaluation_plan.md`).
+- True cast shadows, off-piste zones.
 - The trip planner (designed, built later).
 - Any avalanche rating or route advice of our own.
 - Accounts, reports, alerts, other languages or imperial units.
@@ -122,7 +131,8 @@ The gaps come from research 07 §5.
    and our own files, and no request carries a key.
 2. All generated files validate against `00_contract_v0.md`.
 3. One pipeline run costs 400 weighted Open-Meteo calls or fewer
-   (`03_data_architecture.md` §5).
+   (`03_data_architecture.md` §5; measured about 295 to 303 with a 7-day
+   look-back, about 370 with the 10-day look-back now used).
 4. Every cell has a "why" of 2 to 5 sentences with no unexplained jargon.
 5. Every avalanche panel carries the disclaimer, source, issue time, validity
    and link; a test fails the build if one is missing.

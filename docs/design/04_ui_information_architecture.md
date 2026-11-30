@@ -18,10 +18,16 @@ An unknown id shows the "not found" state (§9) with a link to `#/`.
 Home: region chips (four regions plus All); the Utah benchmarks (`benchmark-us`)
 sit under a "Benchmarks" chip, "used to check the model" (assumption). The day
 strip has 10 days: past days muted and labelled "Past, model estimate", today
-marked in text, forecast days with a confidence mark. One map marker per
-resort shows `best_score`; a tap opens a card with a link. The ranked list
-sorts by `best_score` for the day, ties by name, and is the main view on small
-screens. Every page ends with the attribution strings and a link to `#/about`.
+marked in text, forecast days with a confidence mark (past days show none).
+One map marker per resort shows `best_score`, with a 1.5 px dark outline
+(`#10202E`) so the lightest fill meets 3 to 1 on any basemap; a tap opens a
+card with a link. A resort whose best cell has no fresh snow shows "No fresh
+snow in the last days" instead of a score band. The ranked list sorts by
+`best_score` for the day, ties by `new_snow_72h_cm`, then by name, and is the
+main view on small screens. Every day headline and list row ends with "Read the
+avalanche bulletin first." and the live bulletin link where one exists, or "We
+have no avalanche bulletin source for this area." The line is the same for
+every score. Every page ends with the attribution strings and a link to `#/about`.
 
 Resort, top to bottom: header (name, local name, region, data age); a one-line
 avalanche notice linking to the full panel, kept high so it is never buried
@@ -46,15 +52,20 @@ timeline; terrain and runs; full avalanche panel; provenance.
   good"), never colour alone.
 - Caption wherever a score leads: "Powder quality for skiing. Not a safety
   rating. Not lift status." Scores are integers; one or two points mean nothing.
+  A cell of class `unknown` shows "No fresh snow data" and no score or band
+  (the JSON keeps `score: 0`); it is never called "Poor". A dry-spell cell
+  (class `firm`, no new snow in the window) says "No fresh snow in the last N
+  days. We do not know the state of the old snow." The colour scale starts at
+  "Poor" only for cells that have fresh snow.
 
 ## 3. Components and the contract fields behind them
 
 | Component | Shows | Fields |
 |---|---|---|
 | Map marker, list row | score and label; name, region, best cell ("Top, north"), class label, new snow 24 h (mid), headline, data age | `index.resorts[].outlook[day]`: `best_score`, `best_cell`, `class`, `new_snow_24h_cm`, `headline`; `name`, `region`, lat, lon |
-| Day strip | date, kind, confidence mark | `outlook[].date`; `days[].kind`, `confidence` |
+| Day strip | date, kind, confidence mark | `outlook[].date`, `kind`, `confidence`; on the resort page also `days[].kind`, `confidence` and a tick "snow in lift hours" from `refill_lift_hours_cm` |
 | Rose | 24 cells: 3 rings (bands) × 8 sectors (directions) | `days[].cells[]`: `band`, `aspect`, `score`, `class`, `flags` |
-| Why panel | selected cell: score, class, flags, why sentences, six component bars, loose-snow depth, surface density | `score`, `class`, `flags`, `why[]`, `components`, `powder_depth_cm`, `surface_density_kg_m3` |
+| Why panel | selected cell: score, class, flags, why sentences, six component bars, loose-snow depth, surface density | `score`, `class`, `flags`, `why[]`, `components`, `powder_depth_cm`, `powder_depth_low_cm`, `powder_depth_high_cm`, `surface_density_kg_m3` |
 | Band table | per band: new snow 24 h and 72 h, density, snow during lift hours, temperature, wet-bulb max, wind and direction, rain, freezing level, sunshine | `days[].bands_summary[]` |
 | Hourly timeline | per band temperature, wet-bulb, snowfall, rain, wind, density; freezing level, cloud | `hourly.time`, `hourly.freezing_level_m`, `hourly.cloud_cover_pct`, `hourly.bands.*` |
 | Terrain and runs | runs coloured by cell score; ranked list; lifts | `terrain/{id}.json` run properties (`band`, `aspect`, `difficulty`, `grooming`, `length_m`, `slope_*_deg`) joined to `cells`; `terrain/index.json` for counts, bounding box, camera, coverage note |
@@ -62,14 +73,19 @@ timeline; terrain and runs; full avalanche panel; provenance.
 | Provenance | models and hours, licences, run time, notes | `sources[]`, `attribution[]`, `generated_at`, `notes[]` |
 
 - Label `refill_lift_hours_cm` "New snow during lift hours (cm)" unless
-  `02_powder_quality_model.md` defines it otherwise. `index.json` has no `kind`;
-  derive it from the date and `timezone` (Japan and France can disagree about
-  "today" near midnight UTC).
+  `02_powder_quality_model.md` defines it otherwise. `index.json` carries `kind`
+  and `confidence` in every outlook entry, so the home page needs no resort
+  file. The pipeline computes `kind` in the resort's time zone at generation
+  (Japan and France can disagree about "today" near midnight UTC).
+- Depths show as a range with "about" ("About 30 cm, 25 to 40 cm"), from
+  `powder_depth_low_cm` and `powder_depth_high_cm`; densities as "about 65
+  kg/m³". Values are already rounded in the JSON.
 - A run with `aspect: null` (flatter than 6°, per the contract) has no cell
   score and shows without colour. `wind_affected` is both a class and a flag;
   show the flag only when the class is something else.
 - Past days (`kind: past`) are archived forecasts, not measurements (research
-  01 §9 item 8): label them "model estimate".
+  01 §9 item 8): label them "model estimate". Their confidence is never
+  "high".
 
 ### Why panel and confidence
 
@@ -77,8 +93,12 @@ Shows the `why` sentences in order (most limiting first), then six labelled
 bars (Loose snow depth, Snow lightness, Wind, Surface, Layering, What is
 underneath), "Score = 100 × product of the six" and the lowest factor named.
 Confidence is Low, Medium or High in words, a three-step icon and one line of
-cause (decision D8). Footer: "Modelled from forecasts. It does not know
-grooming, traffic, closures or real snow depth."
+cause (decision D8); the icon tooltip says "Rough guide, not measured."
+Footer: "Modelled from forecasts. It does not know grooming, traffic, closures
+or real snow depth. Snowfall comes from one forecast grid cell (2.5 to 25 km)
+and is the same at every height; the real top is probably snowier, the real
+base less snowy, and the amounts are uncertain by tens of percent." The same
+sentence sits under the band table.
 
 ## 4. Wording rules
 
@@ -86,7 +106,8 @@ grooming, traffic, closures or real snow depth."
   letters on first use) and "band" with metres ("Top, 1,180 m"). Every number
   has a unit; density "65 kg/m³" is glossed once as "very light; water is
   1,000".
-- No avalanche vocabulary for our own output and no "go", "no-go",
+- No avalanche vocabulary for our own output ("slab", "loaded", "danger",
+  "risk", "safe", "stable") and no "go", "no-go",
   "recommended route" or "best line" (research 05 §C.2). Run ranking means snow
   quality only. Hedge where true; heuristic numbers are not shown as facts.
 
@@ -103,20 +124,20 @@ grooming, traffic, closures or real snow depth."
 | `melt_freeze_crust` | Frozen crust | Hard surface from melting and refreezing. May soften if it warms. |
 | `rain_crust` | Rain crust | Hard crust where rain fell and froze. |
 | `wet_snow` | Wet snow | Wet or melting, heavy and sticky. |
-| `firm` | Firm | Packed or hard, little loose snow on top. |
-| `unknown` | Not enough information | The model cannot say. Score shown with a warning. |
+| `firm` | Firm | Packed or hard, little loose snow on top. With no new snow in the window: old snow, state unknown. |
+| `unknown` | Not enough information | The model cannot say. No score is shown. |
 
 | Flag key | Label | Meaning |
 |---|---|---|
 | `wind_affected` | Wind moved this snow | Wind has reshaped the surface here. |
-| `wind_loaded` | Wind added snow here | Slope faces away from the wind, so snow collected. Depth, not stability. |
+| `wind_loaded` | Wind moved snow here | Wind-drifted snow has collected here: the slope faces away from the wind. Describes depth and surface, not stability. |
 | `wind_scoured` | Wind stripped this slope | Slope faces the wind, so there is less snow. |
 | `sun_affected` | Sun has worked on this | Sun may have crusted or warmed this direction. |
 | `rain_on_snow` | Rain fell on snow | Rain fell during the period. |
 | `refrozen` | Refrozen | Melted snow has frozen again. |
 | `upside_down` | Heavy on top of light | Denser snow over lighter snow skis worse than depth suggests. |
 | `right_side_up` | Light on top of heavy | The lightest snow is on top, which skis best. |
-| `thin_cover_unknown` | Cover may be thin | The model does not know the base depth. |
+| `thin_cover_unknown` | Cover may be thin | Under 40 cm of skiable snow, and we do not know what is underneath. In early season the model may show little or no snow on the ground. |
 | `rain_snow_line_near` | Rain–snow line close | Rain may fall at this height or just below. |
 
 ## 5. Accessibility
@@ -159,19 +180,23 @@ v0 (decision D11; research 06 §A, §B):
   of their cell on the chosen day, with a white casing; lifts thin dashed grey.
 - Ranked run list beside the view, sorted by cell score: name (or "Unnamed
   run"), score and label, difficulty, length, mean and maximum slope. Selecting
-  a row moves the camera. Filters: difficulty; ungroomed runs.
-- Caption, always visible: "Ranked by modelled snow quality only. It does not
+  a row moves the camera. By default the list shows
+  `piste:type=downhill` runs only. Ungroomed or off-piste tagged runs sit
+  behind a switch, are listed apart, and every row says "Ungroomed. May be
+  outside the controlled area." Filter: difficulty.
+- Caption, always visible, above the list: "Ranked by modelled snow quality only. It does not
   say whether a run is open, groomed, patrolled or safe. Map data can be wrong."
   Difficulty and grooming come from OpenStreetMap and are not safety
   information (research 06 §C6 item 7).
 - Hillshade lit from the sun's position with a time slider (about 07:00 to
   18:00 local, on the chosen date). Caption: "Shading shows sun direction, not
   shadows cast by other mountains." (research 06 §D3).
-- No slope-angle overlay in v0.
-Later: slope-angle overlay (classes 27–30, 30–35, 35–40, 40–45, over 45
-degrees, not avalanche colours, titled "Terrain steepness. Not a hazard
-rating.", with the DEM caveat; research 05 §B.1, §B.2; `06_safety_and_risk.md`
-§5), cast shadows from precomputed masks (research 06 §D3), contours, ortho
+- Slope-angle overlay, a toggle that is off by default: 30 degrees and steeper
+  in four classes (30–35, 35–40, 40–45, over 45), violet shades, not
+  avalanche colours, titled "Terrain steepness. Not a hazard rating.", with the
+  DEM resolution caveat (research 05 §B.1, §B.2; `06_safety_and_risk.md` §5).
+  The image loads only when the toggle is switched on.
+Later: cast shadows from precomputed masks (research 06 §D3), contours, ortho
 drape, self-hosted tiles. Off-piste zones need their own safety review first.
 
 ## 8. Empty, stale and error states
@@ -181,10 +206,10 @@ drape, self-hosted tiles. Off-piste zones need their own safety review first.
 | Loading, data age | files in flight; every page | skeleton rows and "Loading forecasts" in a live region; always "Updated 2026-11-30 16:00 UTC (5 hours ago)" |
 | May be out of date | older than 24 h (assumption) | top notice "This forecast may be out of date." |
 | Out of date | older than 72 h (assumption) | scores greyed, banner "Out of date. Do not rely on it." |
-| Resort stale or missing | `status.state` (proposed, `03_data_architecture.md` §7) | stale: "Last good data from {time}" in text and icon; missing: listed, "No forecast yet for this resort." |
+| Resort stale or missing | `status` in the resort file (`ok` or `stale`, `00_contract_v0.md`); no file means missing | stale: "Last good data from {time}" in text and icon; missing: listed, "No forecast yet for this resort." |
 | Load failure, unknown id | fetch error; bad route | "Could not load forecasts" with retry and a link to about; "We do not know this resort." with a link home |
 | Low confidence, class `unknown`, past day | fields | words and icon; nothing is hidden |
-| Avalanche none, expired, current | `avalanche` | panels in `06_safety_and_risk.md` §3 |
+| Avalanche none, expired, current | `avalanche` file; state decided in the browser at view time | panels in `06_safety_and_risk.md` §3; an expired rating is never printed outside its closed fold |
 | WebGL2 missing, tile host fails | map fails; 3 tile errors in a row | list and tables only, "The map needs WebGL2"; or switch to the fallback style or terrain with a visible note |
 | Storage blocked, offline | try and catch, fetch error | everything works, choices not remembered; v0 does not cache data offline |
 
