@@ -113,7 +113,7 @@ Rules:
 - Numbers are plain JSON numbers; missing values are `null`, never `NaN`.
 - `hourly.time` is local time with offset; all hourly arrays have its length.
 - `cells` always has 24 entries, ordered band (`base`, `mid`, `top`) then aspect.
-- `avalanche` is `null` until the avalanche stage fills it (see its own design note).
+- `avalanche` stays `null` in the resort file. Avalanche context is its own file per resort, described in "Avalanche files" below.
 
 ### `web/public/terrain/{id}.json` — static per-resort terrain (committed)
 
@@ -146,6 +146,84 @@ note (for example "sparse OSM data").
 
 The front end ranks runs by joining each run's `band` and `aspect` to the
 day's `cells`.
+
+## Avalanche files
+
+Written by `uv run python -m powder_atlas.avalanche.run` to
+`web/public/data/avalanche/{resort_id}.json` (generated, git-ignored). One file
+for every registry resort, 36 in total. The resort-to-region table is
+`registry/avalanche_regions.json` (hand-checked, committed).
+
+```json
+{
+  "schema_version": 1, "resort_id": "val-disere", "generated_at": "2026-11-30T20:00:00Z",
+  "provider": "meteo-france", "region": {"id": "6", "name": "Haute-Tarentaise"},
+  "status": "current | expired | none_in_season | no_official_bulletin | link_only",
+  "official_url": "https://meteofrance.com/meteo-montagne/haute-tarentaise",
+  "official_label": "Read today's bulletin at Météo-France",
+  "message": "Plain-English sentence for this status.",
+  "bulletin": {
+    "issued_at": "2026-11-28T16:00:00+01:00", "valid_from": "2026-11-28T16:00:00+01:00",
+    "valid_until": "2026-11-29T18:00:00+01:00", "hours_since_expiry": 27.0,
+    "massif_id": 6, "amended": false,
+    "danger": {"max": 2,
+      "by_elevation": [{"above_m": 1800, "level": 2}, {"below_m": 1800, "level": 1}],
+      "evolution": [{"zone": "above", "altitude_m": 2400, "loc": ">2400", "evolurisque": 3}],
+      "comment_fr": "…", "tendency_next_day": {"max": 2, "date": "2026-11-30"}},
+    "aspects_flagged": ["N", "NE", "E"], "aspects_comment_fr": null,
+    "texts_fr": [{"title": "…", "body": "…"}],
+    "snow_depth": {"date": "2026-11-28", "limit_south_m": 1400, "limit_north_m": 1300,
+      "levels": [{"altitude_m": 2000, "north_cm": 110, "south_cm": 90}]},
+    "new_snow": {"altitude_m": 1800,
+      "days": [{"date": "2026-11-25", "min_cm": 3, "max_cm": 3, "rain_mm": 0}]},
+    "weather": {"wind_altitudes_m": [2500, 3500],
+      "steps": [{"date": "2026-11-29T06:00:00", "wind1_kmh": 5, "wind1_dir": "N",
+                 "wind2_kmh": 20, "wind2_dir": "NO", "freezing_level_m": 3100,
+                 "rain_snow_limit_m": null}]},
+    "source_file": "https://files.data.gouv.fr/meteofrance/data/BULLETIN/BRA/…xml"},
+  "licence": "Licence Ouverte 2.0",
+  "attribution": "Source: Météo-France — Bulletin d'estimation du risque d'avalanche",
+  "disclaimer": "Avalanche information is context only. It is not advice on whether to go. Always read the full official bulletin."
+}
+```
+
+Rules:
+
+- `status` comes only from the validity window. `current` means the build time
+  is before `valid_until`; at that instant and after it the status is
+  `expired`. An expired bulletin is never `current`. `hours_since_expiry` is
+  `null` while current. The front end makes `official_url` the main action
+  and shows an expired bulletin only in a dated "for reference" fold, with
+  no danger colours.
+- `none_in_season`: the open-data files hold no bulletin for the massif.
+  `link_only`: a link and no bulletin (Japan Avalanche Network areas, Utah, or
+  French files that could not be loaded). `no_official_bulletin`: nothing
+  official exists for the area; the message says "That is not a sign of safety."
+  For all three `bulletin` is `null`. `provider` is `meteo-france`, `jan` or `null`.
+- Times: `issued_at`, `valid_from`, `valid_until` are local time with offset
+  (Europe/Paris). The BRA has no separate start field, so `valid_from` equals
+  `issued_at`. `generated_at` is UTC.
+- Danger levels are copied from `RISQUE1`, `RISQUE2` and `RISQUEMAXI` as
+  integers 1 to 5 and never computed. A value outside 1 to 5 or an empty one
+  is dropped, not guessed. `by_elevation` holds `above_m` (from `RISQUE2`) and
+  `below_m` (from `RISQUE1`) at the published altitude; with no altitude it
+  holds one row with only `level`. `evolution` repeats `EVOLURISQUE1` (zone
+  `below`) and `EVOLURISQUE2` (zone `above`) as published, with the `LOC` text;
+  `null` when both are empty. What the value means in time is defined in
+  Météo-France's guide; do not paraphrase it. `tendency_next_day` is
+  `RISQUEMAXIJ2` with its date.
+- `aspects_flagged` is the `PENTE` flags that are true, in order N to NW;
+  `null` if the element is absent.
+- `texts_fr` is French, unchanged. Where the XML has a title (`STABILITE/TITRE`,
+  `RisqueJ2`) it is used; other blocks carry a short French label (Résumé,
+  Qualité de la neige, Météo, Avis, Vigilance). Never translate or reword.
+- `snow_depth`, `new_snow` and `weather` are copied as published. In
+  `weather`, a value of -1 (not applicable) becomes `null`. Not mapped:
+  `SitAvalTyp` codes, the `BSH` 7-day archive, `TEMPSSENSIBLE`, `MERNUAGES`,
+  `ACCIDENTEL`/`NATUREL` (already inside `RESUME`) and the image names.
+- Absent fields are `null`. Source: Météo-France BRA via data.gouv.fr
+  (Licence Ouverte 2.0), key-less. The files run about two days behind, so
+  most bulletins are `expired` by the time they are read.
 
 ## What is not in v0
 

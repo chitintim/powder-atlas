@@ -1,0 +1,10 @@
+{"type": "FeatureCollection", "features": [
+ {"type": "Feature", "properties": {"code": 1, "title": "Ring", "mountain": "Test"},
+  "geometry": {"type": "Polygon", "coordinates": [
+    [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]],
+    [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]]}},
+ {"type": "Feature", "properties": {"code": 2, "title": "Two Parts", "mountain": "Test"},
+  "geometry": {"type": "MultiPolygon", "coordinates": [
+    [[[20, 0], [30, 0], [30, 10], [20, 10], [20, 0]]],
+    [[[40, 0], [50, 0], [45, 10], [40, 0]]]]}}
+]}

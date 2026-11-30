@@ -1,0 +1,362 @@
+[
+  {
+    "resort_id": "niseko-united",
+    "provider": "jan",
+    "region_id": "niseko",
+    "region_name": "Niseko-Yotei-Yoichi",
+    "official_url": "https://data.nadare.jp/avalanche_areas/niseko/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "high",
+    "note": "Stated in research 05 section A.7. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied."
+  },
+  {
+    "resort_id": "rusutsu",
+    "provider": "jan",
+    "region_id": "niseko",
+    "region_name": "Niseko-Yotei-Yoichi",
+    "official_url": "https://data.nadare.jp/avalanche_areas/niseko/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "needs-human-check",
+    "note": "Research 05 says Rusutsu is under this area 'at best'. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied. This resort may be at the edge of, or outside, the area."
+  },
+  {
+    "resort_id": "kiroro",
+    "provider": "jan",
+    "region_id": "niseko",
+    "region_name": "Niseko-Yotei-Yoichi",
+    "official_url": "https://data.nadare.jp/avalanche_areas/niseko/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "needs-human-check",
+    "note": "Research 05 says Kiroro is under this area 'at best'. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied. This resort may be at the edge of, or outside, the area."
+  },
+  {
+    "resort_id": "furano",
+    "provider": "jan",
+    "region_id": "tokachi",
+    "region_name": "Daisetsu-Tokachi",
+    "official_url": "https://data.nadare.jp/avalanche_areas/tokachi/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "needs-human-check",
+    "note": "Research 05 says Furano is 'partly' in this area. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied. This resort may be at the edge of, or outside, the area."
+  },
+  {
+    "resort_id": "tomamu",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "needs-human-check",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No JAN area confirmed (not covered in research 05)."
+  },
+  {
+    "resort_id": "asahidake",
+    "provider": "jan",
+    "region_id": "tokachi",
+    "region_name": "Daisetsu-Tokachi",
+    "official_url": "https://data.nadare.jp/avalanche_areas/tokachi/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "needs-human-check",
+    "note": "Our guess from geography; not stated in research 05. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied. This resort may be at the edge of, or outside, the area."
+  },
+  {
+    "resort_id": "kamui-ski-links",
+    "provider": "jan",
+    "region_id": "tokachi",
+    "region_name": "Daisetsu-Tokachi",
+    "official_url": "https://data.nadare.jp/avalanche_areas/tokachi/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "needs-human-check",
+    "note": "Research 05 says Kamui is 'partly' in this area. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied. This resort may be at the edge of, or outside, the area."
+  },
+  {
+    "resort_id": "hakkoda",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "high",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+  },
+  {
+    "resort_id": "appi-kogen",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "high",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+  },
+  {
+    "resort_id": "zao-onsen",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "high",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+  },
+  {
+    "resort_id": "geto-kogen",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "high",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+  },
+  {
+    "resort_id": "myoko",
+    "provider": "jan",
+    "region_id": "myoko",
+    "region_name": "Myoko",
+    "official_url": "https://data.nadare.jp/avalanche_areas/myoko/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "high",
+    "note": "Stated in design 06 section 4. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied."
+  },
+  {
+    "resort_id": "nozawa-onsen",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "high",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+  },
+  {
+    "resort_id": "hakuba",
+    "provider": "jan",
+    "region_id": "hakuba",
+    "region_name": "Hakuba",
+    "official_url": "https://data.nadare.jp/avalanche_areas/hakuba/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "high",
+    "note": "Stated in design 06 section 4. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied."
+  },
+  {
+    "resort_id": "shiga-kogen",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "high",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No official bulletin found (research 05 section A.7)."
+  },
+  {
+    "resort_id": "madarao",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "needs-human-check",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. Named as uncovered in research 05. It lies near the Myoko area, but no match is confirmed."
+  },
+  {
+    "resort_id": "lotte-arai",
+    "provider": null,
+    "region_id": null,
+    "region_name": null,
+    "official_url": null,
+    "how_assigned": "no bulletin area found in research 05 section A.7 or design 06 section 4",
+    "confidence": "needs-human-check",
+    "note": "No official avalanche bulletin is published for this area. That is not a sign of safety. No JAN area confirmed. It lies near the Myoko area, but research 05 does not say it is covered."
+  },
+  {
+    "resort_id": "kagura",
+    "provider": "jan",
+    "region_id": "kagura",
+    "region_name": "Kagura-Tanigawa-Hotaka",
+    "official_url": "https://data.nadare.jp/avalanche_areas/kagura/latest",
+    "how_assigned": "hand assignment from research 05 section A.7 and design 06 section 4 (JAN publishes no polygons)",
+    "confidence": "high",
+    "note": "Stated in design 06 section 4. The Japan Avalanche Network is a private non-profit, not a government service. Link only; content is all rights reserved and is not copied."
+  },
+  {
+    "resort_id": "val-disere",
+    "provider": "meteo-france",
+    "region_id": "6",
+    "region_name": "Haute-Tarentaise",
+    "official_url": "https://meteofrance.com/meteo-montagne/haute-tarentaise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "needs-human-check",
+    "note": "Point-in-polygon: Haute-Tarentaise (code 6); 78% of a 7x7 grid over the resort box is inside it, 5.1 km from the nearest massif edge. Neighbouring massifs under the box: Vanoise (13%), Haute-Maurienne (9%). 10% of the box is outside every French massif (border). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com. Needs a check: only 78% of the resort box is in this massif."
+  },
+  {
+    "resort_id": "tignes",
+    "provider": "meteo-france",
+    "region_id": "6",
+    "region_name": "Haute-Tarentaise",
+    "official_url": "https://meteofrance.com/meteo-montagne/haute-tarentaise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "needs-human-check",
+    "note": "Point-in-polygon: Haute-Tarentaise (code 6); 78% of a 7x7 grid over the resort box is inside it, 4.1 km from the nearest massif edge. Neighbouring massifs under the box: Vanoise (13%), Haute-Maurienne (9%). 10% of the box is outside every French massif (border). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com. Needs a check: only 78% of the resort box is in this massif."
+  },
+  {
+    "resort_id": "val-thorens",
+    "provider": "meteo-france",
+    "region_id": "10",
+    "region_name": "Vanoise",
+    "official_url": "https://meteofrance.com/meteo-montagne/vanoise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Vanoise (code 10); 100% of a 7x7 grid over the resort box is inside it, 6.3 km from the nearest massif edge. This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "meribel",
+    "provider": "meteo-france",
+    "region_id": "10",
+    "region_name": "Vanoise",
+    "official_url": "https://meteofrance.com/meteo-montagne/vanoise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Vanoise (code 10); 100% of a 7x7 grid over the resort box is inside it, 11.8 km from the nearest massif edge. This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "courchevel",
+    "provider": "meteo-france",
+    "region_id": "10",
+    "region_name": "Vanoise",
+    "official_url": "https://meteofrance.com/meteo-montagne/vanoise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Vanoise (code 10); 100% of a 7x7 grid over the resort box is inside it, 11.1 km from the nearest massif edge. This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "les-arcs",
+    "provider": "meteo-france",
+    "region_id": "6",
+    "region_name": "Haute-Tarentaise",
+    "official_url": "https://meteofrance.com/meteo-montagne/haute-tarentaise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "needs-human-check",
+    "note": "Point-in-polygon: Haute-Tarentaise (code 6); 78% of a 7x7 grid over the resort box is inside it, 4.7 km from the nearest massif edge. Neighbouring massifs under the box: Beaufortain (12%), Vanoise (10%). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com. Needs a check: only 78% of the resort box is in this massif."
+  },
+  {
+    "resort_id": "la-plagne",
+    "provider": "meteo-france",
+    "region_id": "10",
+    "region_name": "Vanoise",
+    "official_url": "https://meteofrance.com/meteo-montagne/vanoise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Vanoise (code 10); 84% of a 7x7 grid over the resort box is inside it, 5.7 km from the nearest massif edge. Neighbouring massifs under the box: Beaufortain (8%), Haute-Tarentaise (8%). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "chamonix",
+    "provider": "meteo-france",
+    "region_id": "3",
+    "region_name": "Mont-Blanc",
+    "official_url": "https://meteofrance.com/meteo-montagne/mont-blanc",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Mont-Blanc (code 3); 100% of a 7x7 grid over the resort box is inside it, 5.0 km from the nearest massif edge. This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "la-grave",
+    "provider": "meteo-france",
+    "region_id": "15",
+    "region_name": "Oisans",
+    "official_url": "https://meteofrance.com/meteo-montagne/oisans",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Oisans (code 15); 86% of a 7x7 grid over the resort box is inside it, 2.4 km from the nearest massif edge. Neighbouring massifs under the box: Grandes Rousses (14%). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "alpe-d-huez",
+    "provider": "meteo-france",
+    "region_id": "12",
+    "region_name": "Grandes Rousses",
+    "official_url": "https://meteofrance.com/meteo-montagne/grandes-rousses",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Grandes Rousses (code 12); 80% of a 7x7 grid over the resort box is inside it, 3.9 km from the nearest massif edge. Neighbouring massifs under the box: Oisans (10%), Belledonne (10%). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "les-deux-alpes",
+    "provider": "meteo-france",
+    "region_id": "15",
+    "region_name": "Oisans",
+    "official_url": "https://meteofrance.com/meteo-montagne/oisans",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Oisans (code 15); 98% of a 7x7 grid over the resort box is inside it, 3.4 km from the nearest massif edge. Neighbouring massifs under the box: Grandes Rousses (2%). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "serre-chevalier",
+    "provider": "meteo-france",
+    "region_id": "16",
+    "region_name": "Pelvoux",
+    "official_url": "https://meteofrance.com/meteo-montagne/pelvoux",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "needs-human-check",
+    "note": "Point-in-polygon: Pelvoux (code 16); 59% of a 7x7 grid over the resort box is inside it, 1.2 km from the nearest massif edge. Neighbouring massifs under the box: Thabor (39%), Queyras (2%). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com. Needs a check: only 59% of the resort box is in this massif; point is 1.2 km from the massif edge."
+  },
+  {
+    "resort_id": "sainte-foy-tarentaise",
+    "provider": "meteo-france",
+    "region_id": "6",
+    "region_name": "Haute-Tarentaise",
+    "official_url": "https://meteofrance.com/meteo-montagne/haute-tarentaise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Haute-Tarentaise (code 6); 100% of a 7x7 grid over the resort box is inside it, 5.2 km from the nearest massif edge. This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "la-rosiere",
+    "provider": "meteo-france",
+    "region_id": "6",
+    "region_name": "Haute-Tarentaise",
+    "official_url": "https://meteofrance.com/meteo-montagne/haute-tarentaise",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Haute-Tarentaise (code 6); 100% of a 7x7 grid over the resort box is inside it, 3.7 km from the nearest massif edge. 16% of the box is outside every French massif (border). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "flaine",
+    "provider": "meteo-france",
+    "region_id": "1",
+    "region_name": "Chablais",
+    "official_url": "https://meteofrance.com/meteo-montagne/chablais",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Chablais (code 1); 90% of a 7x7 grid over the resort box is inside it, 4.4 km from the nearest massif edge. Neighbouring massifs under the box: Mont-Blanc (10%). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "avoriaz",
+    "provider": "meteo-france",
+    "region_id": "1",
+    "region_name": "Chablais",
+    "official_url": "https://meteofrance.com/meteo-montagne/chablais",
+    "how_assigned": "point-in-polygon of registry point against the official massif polygons (data.gouv liste-massifs-2026.geojson, Licence Ouverte 2.0); bbox centre and 7x7 grid checked",
+    "confidence": "high",
+    "note": "Point-in-polygon: Chablais (code 1); 100% of a 7x7 grid over the resort box is inside it, 3.6 km from the nearest massif edge. 16% of the box is outside every French massif (border). This ski area may reach into neighbouring massifs. Check their bulletins too. Per-massif page at meteofrance.com."
+  },
+  {
+    "resort_id": "alta",
+    "provider": null,
+    "region_id": "uac-salt-lake",
+    "region_name": "Salt Lake (Utah Avalanche Center)",
+    "official_url": "https://utahavalanchecenter.org/forecast/salt-lake",
+    "how_assigned": "Little and Big Cottonwood Canyons are in the Salt Lake forecast region (our reading; not checked against a polygon)",
+    "confidence": "needs-human-check",
+    "note": "The Utah Avalanche Center publishes a forecast. Research 05 found no clearly licensed feed, so this is a link only. Check the region and URL by hand."
+  },
+  {
+    "resort_id": "snowbird",
+    "provider": null,
+    "region_id": "uac-salt-lake",
+    "region_name": "Salt Lake (Utah Avalanche Center)",
+    "official_url": "https://utahavalanchecenter.org/forecast/salt-lake",
+    "how_assigned": "Little and Big Cottonwood Canyons are in the Salt Lake forecast region (our reading; not checked against a polygon)",
+    "confidence": "needs-human-check",
+    "note": "The Utah Avalanche Center publishes a forecast. Research 05 found no clearly licensed feed, so this is a link only. Check the region and URL by hand."
+  }
+]
