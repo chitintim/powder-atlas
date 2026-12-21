@@ -4,6 +4,7 @@ import { STANDING_DISCLAIMER } from '../config/disclaimer';
 import { compass16, dayParts, fmtInstant, fmtNum } from '../lib/format';
 import { h, s, setChildren } from '../ui/dom';
 import { noData } from '../ui/noData';
+import '../styles/avalanche.css';
 
 /** Design 06 section 1, word for word. Shown in every state of the avalanche panel, under the 3D view and on the about page. */
 export const AVALANCHE_RULE = STANDING_DISCLAIMER;

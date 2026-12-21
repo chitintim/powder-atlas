@@ -135,7 +135,19 @@ export interface BandSummary {
   rain_mm: number | null;
   freezing_level_m: number | null;
   sunshine_h: number | null;
+  /**
+   * Snow depth on the ground at this band (the thinner of the north and south slopes), in cm. Evidence for the
+   * thin-cover rule, never an amount of powder. Optional: older files and the sample data do not have it.
+   */
+  ground_depth_cm?: number | null;
+  /** Where `ground_depth_cm` comes from: a bulletin reading, the weather-model cell, or nothing. */
+  ground_depth_source?: GroundDepthSource | null;
+  /** The date of that evidence (a bulletin reading can be a few days old). */
+  ground_depth_date?: string | null;
 }
+
+export const GROUND_DEPTH_SOURCES = ['bulletin', 'model cell', 'none'] as const;
+export type GroundDepthSource = (typeof GROUND_DEPTH_SOURCES)[number];
 
 export const CONTEXT_BASES = ['description', 'rule'] as const;
 export type ContextBasis = (typeof CONTEXT_BASES)[number];
@@ -463,6 +475,12 @@ export interface ProbabilityBandDay {
   p_ge_30cm: number;
   p_rain: number;
   p_powder_day: number;
+  /** Share of members that stay below freezing all day (0 to 1). Optional: newer files only. */
+  p_cold_all_day?: number;
+  /** 24 h precipitation (water equivalent, mm) across members. Optional: newer files only. */
+  precip_24h_mm?: { p10: number; p50: number; p90: number };
+  /** Spread of the members' 24 h precipitation, mm. Optional: newer files only. */
+  precip_spread_mm?: number;
   display: ProbabilityDisplay;
 }
 
@@ -479,7 +497,7 @@ export interface ProbabilityFile {
   fetched_at: string | null;
   /** Hours between the model run and the fetch (optional; newer files only). */
   run_age_hours?: number | null;
-  model: { id: string; members: number; resolution_km: number; provider: string };
+  model: { id: string; members: number; resolution_km: number; provider: string; /** Height of the ensemble's own grid cell, m. Optional: newer files only. */ grid_cell_elevation_m?: number };
   attribution: string[];
   /** Plain-language caveats. The first one is the "not calibrated" caveat and is shown word for word. */
   notes: string[];

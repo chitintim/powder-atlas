@@ -59,6 +59,7 @@ import { h, nextId, setChildren } from '../ui/dom';
 import { scoreChip } from '../ui/scoreChip';
 import { renderMapLegend } from './mapLegend';
 import { renderRunDetail } from './runDetail';
+import '../styles/terrain.css';
 
 export const SHOW_3D_LABEL = 'Show 3D map';
 export const HIDE_3D_LABEL = 'Hide 3D map';

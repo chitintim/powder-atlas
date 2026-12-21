@@ -1,0 +1,6 @@
+/* Ensemble section: plain text, no score colours. */
+.ensemble-diff, .ensemble-model, .ensemble-attr { color: var(--color-muted); }
+.ensemble-cue { margin: var(--sp-2) 0; padding-left: var(--sp-3); border-left: 2px solid var(--color-control-border); font-weight: var(--fw-medium); }
+.ensemble-rows { margin: var(--sp-2) 0; padding-left: var(--sp-5); }
+.ensemble-caveat { margin: var(--sp-2) 0; }
+.ensemble-table td { white-space: nowrap; }

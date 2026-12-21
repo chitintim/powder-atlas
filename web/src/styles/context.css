@@ -1,0 +1,7 @@
+/* Context and lift notes: plain text, no score colours. */
+.context-block, .lift-notes-block { margin: 0 0 var(--sp-4); padding-left: var(--sp-4); border-left: 2px solid var(--color-control-border); max-width: var(--prose); }
+.context-title, .lift-notes-title { font-size: var(--fs-md); margin: 0 0 var(--sp-2); }
+.context-lines, .lift-notes-lines { margin: 0; padding-left: var(--sp-4); }
+.context-lines li, .lift-notes-lines li { margin: var(--sp-1) 0; }
+.context-source { color: var(--color-muted); font-size: var(--fs-sm); }
+.context-standing, .lift-notes-standing { color: var(--color-muted); margin: var(--sp-2) 0 0; }

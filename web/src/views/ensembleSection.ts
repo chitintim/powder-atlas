@@ -18,6 +18,7 @@ import {
 } from '../lib/ensemble';
 import { dayParts } from '../lib/format';
 import { h, setChildren } from '../ui/dom';
+import '../styles/ensemble.css';
 
 export interface EnsembleSection {
   el: HTMLElement;

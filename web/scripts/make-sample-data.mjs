@@ -375,6 +375,11 @@ function buildResort(id) {
         temp_min_c: r1(x.tmin), temp_max_c: r1(x.tmax), wet_bulb_max_c: r1(x.wbMax),
         wind_max_kmh: x.windMax, wind_dir_deg: x.windDir,
         rain_mm: r1(x.rain), freezing_level_m: x.freezing, sunshine_h: r1(x.sun),
+        // Ground-depth evidence, shaped like the real files: French resorts read a bulletin (a few days old, one value per
+        // band); the others use the weather-model cell (the same value for every band, dated that day). Never an amount of powder.
+        ...(res.country === 'FR'
+          ? { ground_depth_cm: Math.round(20 + elev[b] / 25 + x.snow72), ground_depth_source: 'bulletin', ground_depth_date: dateOf(d - 3) }
+          : { ground_depth_cm: Math.round(25 + agg.mid[d].snow72), ground_depth_source: 'model cell', ground_depth_date: dateOf(d) }),
       };
     });
     const aspWord = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' }[best.aspect];
@@ -521,6 +526,10 @@ IDS.forEach((id, ri) => {
         return {
           band, n_members: N_MEMBERS, new_snow_cm: { p10: r1(p10), p50: r1(p50), p90: r1(p90) },
           p_ge_5cm: g5, p_ge_15cm: g15, p_ge_30cm: g30, p_rain: rain, p_powder_day: powder,
+          // Newer optional fields, derived from the values above (no extra random draws, so the rest of the file is unchanged).
+          p_cold_all_day: share(band === 'top' ? 0.9 : band === 'mid' ? 0.6 : 0.3),
+          precip_24h_mm: { p10: r1(p10 / 8), p50: r1(p50 / 8), p90: r1(p90 / 8) },
+          precip_spread_mm: r1((p90 - p10) / 8),
           display: {
             new_snow: `typical ${Math.round(p50)} cm, plausible range ${Math.round(p10)}-${Math.round(p90)} cm`,
             p_ge_5cm: dispPct(g5), p_ge_15cm: dispPct(g15), p_ge_30cm: dispPct(g30), p_rain: dispPct(rain), p_powder_day: dispPct(powder), powder_day_words: words,

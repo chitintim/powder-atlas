@@ -1,5 +1,6 @@
 import type { Day } from '../data/types';
 import { h } from '../ui/dom';
+import '../styles/context.css';
 
 export const CONTEXT_TITLE = 'The weather behind it';
 export const CONTEXT_STANDING = 'Background only. These lines do not change the score.';

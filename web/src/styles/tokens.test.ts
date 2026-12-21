@@ -1,10 +1,13 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest';
 import { SCORE_STEPS, contrastRatio } from '../lib/scoreScale';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const read = (name: string): string => readFileSync(new URL(name, import.meta.url), 'utf8');
 const components = read('./components.css');
+const avalanche = read('./avalanche.css');
+/** Every stylesheet in this folder, so a new one is policed without editing this list. */
+const SHEETS = readdirSync(`${process.cwd()}/src/styles`).filter((f) => f.endsWith('.css')).sort();
 const raw = read('./tokens.css');
 
 type Tokens = Record<string, string>;
@@ -125,21 +128,22 @@ function rules(css: string): { selectors: string[]; body: string }[] {
 
 describe('component CSS', () => {
   it('controls that draw a boundary use the control token', () => {
-    const all = rules(components);
+    const all = [...rules(components), ...rules(avalanche)];
     for (const sel of ['.select', '.input', '.segmented', '.day-strip', '.tag', '.btn-quiet', '.chip-btn', '.avalanche .av-box']) {
       const r = all.find((x) => x.selectors.includes(sel) && /border(-color)?:/.test(x.body));
       expect(r, sel).toBeDefined();
       expect(r?.body, sel).toContain('--color-control-border');
     }
-    expect(components).toMatch(/\.av-aspects path\.is-flagged \{ fill: var\(--color-control-border\)/);
+    expect(avalanche).toMatch(/\.av-aspects path\.is-flagged \{ fill: var\(--color-control-border\)/);
   });
   it('the danger grid cannot push the page wider than 320 px', () => {
-    expect(components).toMatch(/\.av-danger \{[^}]*grid-template-columns: minmax\(0, max-content\) minmax\(0, 1fr\)/);
-    expect(components).toMatch(/@media \(max-width: 30rem\) \{[^}]*\.av-danger \{ grid-template-columns: minmax\(0, 1fr\)/);
+    expect(avalanche).toMatch(/\.av-danger \{[^}]*grid-template-columns: minmax\(0, max-content\) minmax\(0, 1fr\)/);
+    expect(avalanche).toMatch(/@media \(max-width: 30rem\) \{[^}]*\.av-danger \{ grid-template-columns: minmax\(0, 1fr\)/);
   });
   it('outdated data are greyed, never faded with opacity (opacity broke contrast)', () => {
-    for (const f of ['./components.css', './pages.css', './base.css', './outlook.css', './model.css', './trip.css', './powder-map.css']) {
-      expect(read(f), f).not.toMatch(/opacity:\s*0?\.\d/);
+    expect(SHEETS.length).toBeGreaterThan(10);
+    for (const f of SHEETS) {
+      expect(read(`./${f}`), f).not.toMatch(/opacity:\s*0?\.\d/);
     }
   });
 });

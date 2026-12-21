@@ -6,6 +6,7 @@ import { homeTagText, indexDay } from '../lib/ensemble';
 import { dayParts, fmtNum } from '../lib/format';
 import { SCORE_STEPS, scoreStep, stepRange } from '../lib/scoreScale';
 import { buildHash } from '../lib/router';
+import { commonToday, offsetFromDate } from '../lib/shareDate';
 import { presentRegions } from '../lib/regions';
 import { h, setChildren } from '../ui/dom';
 import { createDayStrip } from '../ui/dayStrip';
@@ -15,6 +16,7 @@ import { NOTICE_TEXT } from './avalancheSection';
 import { renderDataAge } from './dataAge';
 import type { View, ViewContext } from './types';
 import type { HomeMap } from '../map/homeMap';
+import '../styles/home.css';
 
 export interface RankedResort {
   resort: IndexResort;
@@ -43,10 +45,14 @@ export function rankResorts(resorts: readonly IndexResort[], offset: number, reg
 
 export const NO_DATA_TEXT = 'No data for this day';
 
-export function createHomeView(ctx: ViewContext, initial: { region: string | null; day: number | null }): View {
+export function createHomeView(ctx: ViewContext, initial: { region: string | null; day: number | null; date?: string | null }): View {
   const { store, session } = ctx;
   session.region = initial.region ?? session.region;
-  session.day = initial.day ?? session.day;
+  // A shared absolute date (?date=) wins over an offset (?day=); the home list counts days from each resort's own today,
+  // so the date is turned into an offset from the date most resorts call today. Out of range: fall back to the offset.
+  const today = initial.date ? commonToday(store.index.resorts) : null;
+  const fromDate = initial.date && today ? offsetFromDate(initial.date, today) : null;
+  session.day = fromDate ?? initial.day ?? session.day;
   const regions = presentRegions(store.index.resorts.map((r) => r.region));
   if (session.region && !regions.includes(session.region)) session.region = null;
 

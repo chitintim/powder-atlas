@@ -1,5 +1,6 @@
 import type { Day } from '../data/types';
 import { h } from '../ui/dom';
+import '../styles/context.css';
 
 export const LIFT_NOTES_TITLE = 'On the lifts that day';
 export const LIFT_NOTES_STANDING =

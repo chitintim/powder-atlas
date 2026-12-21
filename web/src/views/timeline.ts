@@ -5,6 +5,7 @@ import { dayBoundaries, extent, linePath, linearScale, niceRange, nowIndex, sumS
 import { clear, h, s } from '../ui/dom';
 import { noData, valueOrNoData } from '../ui/noData';
 import { createRadioGroup } from '../ui/radioGroup';
+import '../styles/timeline.css';
 
 const HOUR_W = 5;
 const TOP = 30;

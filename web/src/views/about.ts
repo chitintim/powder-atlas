@@ -5,6 +5,7 @@ import { h } from '../ui/dom';
 import { AVALANCHE_RULE } from './avalancheSection';
 import { NOT_MODELLED } from './provenance';
 import type { View } from './types';
+import '../styles/about.css';
 
 export const REPO_URL = 'https://github.com/chitintim/powder-atlas';
 

@@ -48,6 +48,30 @@ describe('shell', () => {
     expect(root.textContent).toContain('context only');
     expect(document.activeElement?.id).toBe('page-heading');
   });
+  it('has the header navigation, in order, with the current page marked', async () => {
+    const root = await mountAt('#/outlook?sort=snow');
+    expect([...root.querySelectorAll('.site-nav a')].map((a) => a.textContent)).toEqual(['Resorts', 'Outlook', 'Trip planner (beta)', 'How it works', 'About']);
+    expect([...root.querySelectorAll('.site-nav a')].map((a) => a.getAttribute('href'))).toEqual(['#/', '#/outlook', '#/trip', '#/model', '#/about']);
+    expect(root.querySelector('nav.site-nav')?.getAttribute('aria-label')).toBe('Main');
+    expect(root.querySelector('.site-nav a[aria-current="page"]')?.textContent).toBe('Outlook');
+    expect((await mountAt('#/resort/kiroro')).querySelector('.site-nav a[aria-current="page"]')?.textContent).toBe('Resorts');
+    expect((await mountAt('#/about')).querySelector('.site-nav a[aria-current="page"]')?.textContent).toBe('About');
+  });
+  it('opens the new routes by URL without changing the header navigation', async () => {
+    const cases: [string, string, string][] = [
+      ['#/resorts', 'Resorts', 'resorts-directory'],
+      ['#/more', 'More', 'more'],
+      ['#/compare?r=kiroro,hakuba', 'Compare resorts', 'compare'],
+      ['#/best?from=2026-12-01&to=2026-12-03', 'Best days for my dates', 'best-days'],
+    ];
+    for (const [hash, heading, cls] of cases) {
+      const root = await mountAt(hash);
+      expect(root.querySelector('main h1#page-heading')?.textContent, hash).toBe(heading);
+      expect(root.querySelector(`main .${cls}`), hash).not.toBeNull();
+      expect(root.querySelectorAll('.site-nav a'), hash).toHaveLength(5);
+      expect(document.title, hash).toBe(`${heading} — powder-atlas`);
+    }
+  });
   it('unknown routes and resorts show a heading, not a blank page', async () => {
     expect((await mountAt('#/nope')).querySelector('h1')?.textContent).toBe('Page not found');
     expect((await mountAt('#/resort/atlantis')).querySelector('h1')?.textContent).toBe('Resort not found');

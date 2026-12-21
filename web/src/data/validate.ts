@@ -11,6 +11,7 @@ import {
   CONFIDENCES,
   DAY_KINDS,
   FLAGS,
+  GROUND_DEPTH_SOURCES,
   RESORT_STATUSES,
   SNOW_CLASSES,
   type Aspect,
@@ -335,6 +336,10 @@ function bandSummary(v: unknown, path: string): BandSummary {
     rain_mm: n('rain_mm', 0, 2000),
     freezing_level_m: n('freezing_level_m', -1000, 12000),
     sunshine_h: n('sunshine_h', 0, 24),
+    // Optional evidence of the ground depth: checked when present, null counts as absent.
+    ...(o.ground_depth_cm === undefined || o.ground_depth_cm === null ? {} : { ground_depth_cm: ranged(o.ground_depth_cm, `${path}.ground_depth_cm`, 0, 3000) }),
+    ...(o.ground_depth_source === undefined || o.ground_depth_source === null ? {} : { ground_depth_source: oneOf(o.ground_depth_source, GROUND_DEPTH_SOURCES, `${path}.ground_depth_source`) }),
+    ...(o.ground_depth_date === undefined || o.ground_depth_date === null ? {} : { ground_depth_date: dateStr(o.ground_depth_date, `${path}.ground_depth_date`) }),
   };
 }
 
@@ -856,7 +861,31 @@ function probBand(v: unknown, path: string): ProbabilityBandDay {
     p_powder_day: pctString(d.p_powder_day, `${path}.display.p_powder_day`),
     powder_day_words: nonEmpty(d.powder_day_words, `${path}.display.powder_day_words`),
   };
-  return { band: oneOf(o.band, BAND_KEYS, `${path}.band`), n_members: n, new_snow_cm, p_ge_5cm, p_ge_15cm, p_ge_30cm, p_rain, p_powder_day, display };
+  // Optional newer fields: checked when present.
+  let precip: { p10: number; p50: number; p90: number } | null = null;
+  if (o.precip_24h_mm !== undefined && o.precip_24h_mm !== null) {
+    const pr = obj(o.precip_24h_mm, `${path}.precip_24h_mm`);
+    precip = {
+      p10: ranged(pr.p10, `${path}.precip_24h_mm.p10`, 0, 2000),
+      p50: ranged(pr.p50, `${path}.precip_24h_mm.p50`, 0, 2000),
+      p90: ranged(pr.p90, `${path}.precip_24h_mm.p90`, 0, 2000),
+    };
+    if (precip.p10 > precip.p50 || precip.p50 > precip.p90) fail(`${path}.precip_24h_mm`, 'expected p10 <= p50 <= p90');
+  }
+  return {
+    band: oneOf(o.band, BAND_KEYS, `${path}.band`),
+    n_members: n,
+    new_snow_cm,
+    p_ge_5cm,
+    p_ge_15cm,
+    p_ge_30cm,
+    p_rain,
+    p_powder_day,
+    ...(o.p_cold_all_day === undefined || o.p_cold_all_day === null ? {} : { p_cold_all_day: fraction(o.p_cold_all_day, `${path}.p_cold_all_day`) }),
+    ...(precip ? { precip_24h_mm: precip } : {}),
+    ...(o.precip_spread_mm === undefined || o.precip_spread_mm === null ? {} : { precip_spread_mm: ranged(o.precip_spread_mm, `${path}.precip_spread_mm`, 0, 2000) }),
+    display,
+  };
 }
 
 export function validateProbabilityFile(input: unknown): ProbabilityFile {
@@ -896,7 +925,7 @@ export function validateProbabilityFile(input: unknown): ProbabilityFile {
     generated_at: instant(o.generated_at, 'generated_at'),
     fetched_at: o.fetched_at === undefined || o.fetched_at === null ? null : instant(o.fetched_at, 'fetched_at'),
     ...(o.run_age_hours === undefined || o.run_age_hours === null ? {} : { run_age_hours: ranged(o.run_age_hours, 'run_age_hours', 0, 24 * 365) }),
-    model: { id: nonEmpty(m.id, 'model.id'), members, resolution_km: ranged(m.resolution_km, 'model.resolution_km', 0.1, 1000), provider: str(m.provider ?? '', 'model.provider') },
+    model: { id: nonEmpty(m.id, 'model.id'), members, resolution_km: ranged(m.resolution_km, 'model.resolution_km', 0.1, 1000), provider: str(m.provider ?? '', 'model.provider'), ...(m.grid_cell_elevation_m === undefined || m.grid_cell_elevation_m === null ? {} : { grid_cell_elevation_m: ranged(m.grid_cell_elevation_m, 'model.grid_cell_elevation_m', -500, 9000) }) },
     attribution: strList(o.attribution ?? [], 'attribution'),
     notes,
     bands,

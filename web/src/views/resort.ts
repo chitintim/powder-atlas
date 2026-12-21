@@ -2,7 +2,7 @@ import { ASPECTS, BAND_KEYS, type BandKey, type Cell, type Day, type ResortFile 
 import { BAND_LABELS, LIMITS_LINE, SCORE_CAPTION, confidenceText, readScore, regionLabel } from '../lib/classes';
 import { dataInstant } from '../lib/dataAge';
 import { scoreStep } from '../lib/scoreScale';
-import { offsetOf } from '../lib/days';
+import { isOffset, offsetOf } from '../lib/days';
 import { dayParts, fmtUnit } from '../lib/format';
 import { capitalise } from '../lib/days';
 import { buildHash } from '../lib/router';
@@ -24,6 +24,7 @@ import { createTerrainSection, type TerrainSection } from './terrainSection';
 import { createTimeline } from './timeline';
 import type { View, ViewContext } from './types';
 import { announceText, renderWhy } from './whyPanel';
+import '../styles/resort.css';
 
 const COUNTRY: Record<string, string> = { JP: 'Japan', FR: 'France', US: 'United States', CH: 'Switzerland', AT: 'Austria', IT: 'Italy' };
 
@@ -106,7 +107,66 @@ function watchSections(bar: HTMLElement, root: HTMLElement): () => void {
   return () => io.disconnect();
 }
 
-export function createResortView(ctx: ViewContext, id: string, dayParam: number | null): View {
+/** What a section can draw from: the file, the pieces `build()` made, and the hosts that `paintDay()` refills. */
+export interface SectionParts {
+  file: ResortFile;
+  sample: boolean;
+  heading3: HTMLElement;
+  rose: Rose;
+  whyPanel: HTMLElement;
+  status: HTMLElement;
+  terrain: TerrainSection;
+  tableHost: HTMLElement;
+  summaryHost: HTMLElement;
+  ensemble: ReturnType<typeof createEnsembleSection>;
+  timeline: ReturnType<typeof createTimeline>;
+  avalanche: ReturnType<typeof createAvalancheSection>;
+}
+
+/**
+ * One section of the resort page. `id` is the id of its heading: the jump chip links to it and the block carries it as
+ * `data-chip-target`. `label` is the chip text and the block's small heading above the section. The page draws the
+ * sections in this order; adding, moving or removing one is an edit to this list only.
+ */
+export interface SectionDef {
+  id: string;
+  label: string;
+  create(p: SectionParts): HTMLElement;
+}
+
+export const SECTIONS: readonly SectionDef[] = [
+  {
+    id: 'rose-heading',
+    label: 'Snow',
+    create: (p) =>
+      h(
+        'section',
+        { class: 'rose-section', 'aria-labelledby': 'rose-heading' },
+        h('h2', { id: 'rose-heading' }, 'Powder by aspect and elevation'),
+        h('p', { class: 'score-caption' }, SCORE_CAPTION),
+        p.heading3,
+        h('div', { class: 'rose-layout' }, p.rose.el, h('div', { class: 'why-wrap' }, p.whyPanel, p.status)),
+        h('p', { class: 'limits-line' }, LIMITS_LINE, ' ', jumpLink('prov-heading', 'Sources and limits')),
+      ),
+  },
+  // The map sits right after the rose: the rose says which cells are good, the map shows where they are.
+  { id: 'terrain-heading', label: 'Map', create: (p) => p.terrain.el },
+  // The rose as a table (the text route to every cell) follows the map, so the map is not pushed down the page.
+  { id: 'rose-table-heading', label: 'Table', create: (p) => h('section', { 'aria-labelledby': 'rose-table-heading' }, h('h2', { id: 'rose-table-heading' }, 'The same scores as a table'), p.tableHost) },
+  { id: 'summary-heading', label: 'Bands', create: (p) => h('section', { 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), p.summaryHost) },
+  { id: 'ensemble-heading', label: 'Ensemble', create: (p) => p.ensemble.el },
+  { id: 'timeline-heading', label: 'Timeline', create: (p) => h('section', { 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), p.timeline.el) },
+  { id: 'avalanche-heading', label: 'Avalanche', create: (p) => p.avalanche.el },
+  { id: 'prov-heading', label: 'Sources', create: (p) => renderProvenance(p.file, p.sample) },
+];
+
+const block = (eyebrow: string, target: string, section: HTMLElement): HTMLElement => h('div', { class: 'block', 'data-chip-target': target }, h('p', { class: 'eyebrow', 'aria-hidden': 'true' }, eyebrow), section);
+
+/**
+ * `dayParam` is the `?day=` offset, `dateParam` the shared absolute `?date=`; the date wins when this resort has that
+ * day, otherwise the offset (or the session's day) is used.
+ */
+export function createResortView(ctx: ViewContext, id: string, dayParam: number | null, dateParam: string | null = null): View {
   const { store, session } = ctx;
   const entry = store.index.resorts.find((r) => r.id === id);
   const root = h('div', { class: 'resort' });
@@ -164,6 +224,12 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     const dayByDate = new Map(file.days.map((d) => [d.date, d]));
     const todayIdx = Math.max(0, file.days.findIndex((d) => d.kind === 'today'));
     let date = pickDate(file.days, session.day);
+    const wanted = dateParam === null ? -1 : file.days.findIndex((d) => d.date === dateParam);
+    if (wanted >= 0) {
+      date = dateParam as string;
+      const offset = offsetOf(wanted, todayIdx);
+      if (isOffset(offset)) session.day = offset;
+    }
     let userPicked = false;
     let selected: RoseCoord = (() => {
       const b = bestCell(dayByDate.get(date) as Day);
@@ -282,22 +348,12 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       },
     });
 
-    const sections: { label: string; target: string }[] = [
-      { label: 'Snow', target: 'rose-heading' },
-      { label: 'Map', target: 'terrain-heading' },
-      { label: 'Table', target: 'rose-table-heading' },
-      { label: 'Bands', target: 'summary-heading' },
-      { label: 'Ensemble', target: 'ensemble-heading' },
-      { label: 'Timeline', target: 'timeline-heading' },
-      { label: 'Avalanche', target: 'avalanche-heading' },
-      { label: 'Sources', target: 'prov-heading' },
-    ];
-    const block = (eyebrow: string, target: string, section: HTMLElement): HTMLElement => h('div', { class: 'block', 'data-chip-target': target }, h('p', { class: 'eyebrow', 'aria-hidden': 'true' }, eyebrow), section);
+    const parts: SectionParts = { file, sample: store.sample, heading3, rose, whyPanel, status, terrain, tableHost, summaryHost, ensemble, timeline, avalanche };
     const subbar = h(
       'div',
       { class: 'subbar' },
       h('div', { class: 'controls' }, strip.el),
-      h('nav', { 'aria-label': 'Sections of this page' }, h('ul', { class: 'subbar-chips' }, sections.map((x) => h('li', null, jumpLink(x.target, x.label, 'chip-link'))))),
+      h('nav', { 'aria-label': 'Sections of this page' }, h('ul', { class: 'subbar-chips' }, SECTIONS.map((x) => h('li', null, jumpLink(x.id, x.label, 'chip-link'))))),
     );
     document.documentElement.classList.add('has-subbar');
     clear(body);
@@ -310,28 +366,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       confidence,
       contextHost,
       liftHost,
-      block(
-        'Snow',
-        'rose-heading',
-        h(
-          'section',
-          { class: 'rose-section', 'aria-labelledby': 'rose-heading' },
-          h('h2', { id: 'rose-heading' }, 'Powder by aspect and elevation'),
-          h('p', { class: 'score-caption' }, SCORE_CAPTION),
-          heading3,
-          h('div', { class: 'rose-layout' }, rose.el, h('div', { class: 'why-wrap' }, whyPanel, status)),
-          h('p', { class: 'limits-line' }, LIMITS_LINE, ' ', jumpLink('prov-heading', 'Sources and limits')),
-        ),
-      ),
-      // The map sits right after the rose: the rose says which cells are good, the map shows where they are.
-      block('Map', 'terrain-heading', terrain.el),
-      // The rose as a table (the text route to every cell) follows the map, so the map is not pushed down the page.
-      block('Table', 'rose-table-heading', h('section', { 'aria-labelledby': 'rose-table-heading' }, h('h2', { id: 'rose-table-heading' }, 'The same scores as a table'), tableHost)),
-      block('Bands', 'summary-heading', h('section', { 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), summaryHost)),
-      block('Ensemble', 'ensemble-heading', ensemble.el),
-      block('Timeline', 'timeline-heading', h('section', { 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), timeline.el)),
-      block('Avalanche', 'avalanche-heading', avalanche.el),
-      block('Sources', 'prov-heading', renderProvenance(file, store.sample)),
+      ...SECTIONS.map((x) => block(x.label, x.id, x.create(parts))),
     );
     const stopWatch = watchSections(subbar, body);
     terrainDestroy = () => {

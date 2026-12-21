@@ -51,3 +51,49 @@ describe('model route', () => {
     expect(buildHash({ name: 'model' })).toBe('#/model');
   });
 });
+
+describe('new routes and absolute dates', () => {
+  it('parses and builds the resorts and more pages', () => {
+    expect(parseHash('#/resorts')).toEqual({ name: 'resorts', q: null });
+    expect(parseHash('#/resorts?q=nise%20ko')).toEqual({ name: 'resorts', q: 'nise ko' });
+    expect(buildHash({ name: 'resorts', q: 'nise ko' })).toBe('#/resorts?q=nise%20ko');
+    expect(buildHash({ name: 'resorts', q: null })).toBe('#/resorts');
+    expect(parseHash('#/more')).toEqual({ name: 'more' });
+    expect(buildHash({ name: 'more' })).toBe('#/more');
+  });
+  it('parses compare ids, drops bad ones and caps the list at four', () => {
+    expect(parseHash('#/compare?r=kiroro,niseko,hakkoda')).toEqual({ name: 'compare', ids: ['kiroro', 'niseko', 'hakkoda'], day: null });
+    expect(parseHash('#/compare?r=a,A!,b,a&day=+2')).toEqual({ name: 'compare', ids: ['a', 'b'], day: 2 });
+    expect(parseHash('#/compare?r=a,b,c,d,e,f').name).toBe('compare');
+    expect((parseHash('#/compare?r=a,b,c,d,e,f') as { ids: string[] }).ids).toEqual(['a', 'b', 'c', 'd']);
+    expect(parseHash('#/compare')).toEqual({ name: 'compare', ids: [], day: null });
+    expect(buildHash({ name: 'compare', ids: ['a', 'b'], day: 1 })).toBe('#/compare?r=a,b&day=+1');
+    expect(buildHash({ name: 'compare', ids: [], day: null })).toBe('#/compare');
+  });
+  it('parses the best-days range and ignores bad dates', () => {
+    expect(parseHash('#/best?from=2026-12-26&to=2026-12-28&region=hokkaido')).toEqual({ name: 'best', from: '2026-12-26', to: '2026-12-28', region: 'hokkaido' });
+    expect(parseHash('#/best?from=2026-02-30&to=x')).toEqual({ name: 'best', from: null, to: null, region: null });
+    expect(buildHash({ name: 'best', from: '2026-12-26', to: '2026-12-28', region: 'hokkaido' })).toBe('#/best?from=2026-12-26&to=2026-12-28&region=hokkaido');
+    expect(buildHash({ name: 'best', from: null, to: null, region: null })).toBe('#/best');
+  });
+  it('reads an absolute date on home, resort, outlook and compare; a route has a date key only when the link had a valid one', () => {
+    expect(parseHash('#/?date=2026-12-24')).toEqual({ name: 'home', region: null, day: null, date: '2026-12-24' });
+    expect(parseHash('#/resort/kiroro?date=2026-12-24')).toEqual({ name: 'resort', id: 'kiroro', day: null, date: '2026-12-24' });
+    expect(parseHash('#/outlook?date=2026-12-24')).toMatchObject({ name: 'outlook', date: '2026-12-24' });
+    expect(parseHash('#/compare?r=a,b&date=2026-12-24')).toEqual({ name: 'compare', ids: ['a', 'b'], day: null, date: '2026-12-24' });
+    expect('date' in parseHash('#/resort/kiroro?date=2026-12-99')).toBe(false);
+    expect('date' in parseHash('#/resort/kiroro?date=tomorrow')).toBe(false);
+  });
+  it('keeps both date and day when a link has both (views let date win) and old day links alone', () => {
+    expect(parseHash('#/resort/kiroro?day=+2&date=2026-12-24')).toEqual({ name: 'resort', id: 'kiroro', day: 2, date: '2026-12-24' });
+    expect(parseHash('#/resort/kiroro?day=+2')).toEqual({ name: 'resort', id: 'kiroro', day: 2 });
+  });
+  it('writes date after region and day, and round-trips', () => {
+    expect(buildHash({ name: 'home', region: 'hokkaido', day: 1, date: '2026-12-24' })).toBe('#/?region=hokkaido&day=+1&date=2026-12-24');
+    expect(buildHash({ name: 'resort', id: 'kiroro', day: null, date: '2026-12-24' })).toBe('#/resort/kiroro?date=2026-12-24');
+    expect(buildHash({ name: 'resort', id: 'kiroro', day: null, date: null })).toBe('#/resort/kiroro');
+    for (const h of ['#/resorts?q=kiroro', '#/more', '#/compare?r=a,b&day=+1', '#/compare?r=a,b,c&date=2026-12-24', '#/best?from=2026-12-26&to=2026-12-28', '#/resort/kiroro?date=2026-12-24', '#/?region=french-alps&date=2026-12-24', '#/outlook?sort=snow&date=2026-12-24']) {
+      expect(buildHash(parseHash(h))).toBe(h);
+    }
+  });
+});

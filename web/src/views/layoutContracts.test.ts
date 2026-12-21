@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { describe, expect, it, vi } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createApp } from '../app';
 import { sampleStore } from '../testing/sampleFixtures';
 
@@ -26,6 +26,13 @@ vi.stubGlobal('fetch', async (u: string) => {
 });
 
 const sheet = (name: string): string => readFileSync(`${process.cwd()}/src/styles/${name}.css`, 'utf8');
+
+/** Every stylesheet in src/styles, in cascade order: the shared three first, then the rest by name, so a new file is policed automatically. */
+function sheetNames(): string[] {
+  const first = ['tokens', 'base', 'components'];
+  const rest = readdirSync(`${process.cwd()}/src/styles`).filter((f) => f.endsWith('.css')).map((f) => f.slice(0, -4)).filter((n) => !first.includes(n)).sort();
+  return [...first, ...rest];
+}
 
 interface Rule {
   selector: string;
@@ -59,7 +66,7 @@ function withoutAtRules(css: string): string {
 /** Top-level rules in cascade order; rules inside @media are left out (they only restyle for size). */
 function rules(): Rule[] {
   const out: Rule[] = [];
-  for (const key of ['tokens', 'base', 'components', 'pages', 'powder-map', 'outlook', 'model', 'trip']) {
+  for (const key of sheetNames()) {
     const css = withoutAtRules(sheet(key).replace(/\/\*[\s\S]*?\*\//g, ''));
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const sel of (m[1] as string).split(',')) out.push({ selector: sel.trim(), body: m[2] as string });
   }
@@ -137,5 +144,6 @@ describe('the css reader itself', () => {
     expect(ALL.some((r) => r.selector === '.rank-link' && shadowOf(r.body) !== null)).toBe(true);
     expect(ALL.some((r) => r.selector === '.avalanche .av-box' && hasBorder(r.body))).toBe(true);
     expect(ALL.length).toBeGreaterThan(300);
+    expect(sheetNames()).toEqual(expect.arrayContaining(['tokens', 'home', 'resort', 'avalanche', 'outlook', 'trip']));
   });
 });

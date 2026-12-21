@@ -1,0 +1,32 @@
+/* Resort page: hourly timeline. Tokens only. */
+.tl-frame { display: flex; align-items: flex-start; border-radius: var(--r-surface); background: var(--color-surface); box-shadow: var(--shadow-card); overflow: hidden; }
+.tl-axis { flex: none; }
+.tl-scroll { overflow-x: auto; flex: 1; min-width: 0; }
+.tl-chart { display: block; }
+.tl-day-line, .tl-grid { stroke: var(--color-hairline); stroke-width: 1; }
+.tl-day-label { font: var(--fw-strong) var(--fs-xs) var(--font-sans); fill: var(--color-text); }
+.tl-axis-line { stroke: var(--color-control-border); stroke-width: 1; }
+.tl-tick { font: var(--fw-regular) var(--fs-xs) var(--font-sans); fill: var(--color-muted); }
+.tl-axis-title { font: var(--fw-strong) var(--fs-xs) var(--font-sans); fill: var(--color-text); }
+.tl-snow { fill: var(--color-accent); }
+.tl-rain { fill: var(--color-rain); }
+.tl-zero { stroke: var(--color-text); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.tl-zero-label { font: var(--fw-strong) var(--fs-xs) var(--font-sans); fill: var(--color-text); }
+.tl-temp { fill: none; stroke-width: 2; }
+.tl-temp-top { stroke: var(--color-text); }
+.tl-temp-mid { stroke: var(--color-accent); }
+.tl-temp-base { stroke: var(--color-muted); }
+.tl-wind { fill: none; stroke: var(--color-wind); stroke-width: 2; }
+.tl-now { stroke: var(--color-text); stroke-width: 2; }
+.tl-now-label { font: var(--fw-strong) var(--fs-xs) var(--font-sans); fill: var(--color-text); }
+.tl-legend { list-style: none; padding: 0; margin: var(--sp-3) 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-sm); }
+.tl-legend li { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.sw { display: inline-block; width: var(--sp-5); height: var(--sp-2); }
+.sw-snow { background: var(--color-accent); }
+.sw-rain { background: var(--color-rain); }
+.sw-line { height: 0; border-top: 3px solid var(--color-text); }
+.sw-top { border-top-style: solid; }
+.sw-mid { border-top-style: dashed; border-top-color: var(--color-accent); }
+.sw-base { border-top-style: dotted; border-top-color: var(--color-muted); }
+.sw-wind { height: 0; border-top: 3px solid var(--color-wind); }
+.tl-details .table-wrap { max-height: 24rem; overflow: auto; }
