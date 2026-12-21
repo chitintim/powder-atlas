@@ -15,7 +15,8 @@
 .og-table thead th { position: sticky; top: 0; z-index: 3; font-weight: 650; white-space: nowrap; padding: var(--space-2) var(--space-1); border-bottom: 2px solid var(--color-control-border); }
 .og-table .og-first { position: sticky; left: 0; z-index: 2; text-align: left; width: 11rem; min-width: 11rem; max-width: 11rem; border-right: 1px solid var(--color-border); font-weight: 600; }
 .og-table thead .og-first { z-index: 4; }
-.og-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+.og-visible { display: contents; }
+.og-name { display: block; line-height: 2.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
 .og-table .og-region th { position: sticky; left: 0; text-align: left; background: var(--color-bg); font-size: var(--text-sm); text-transform: none; letter-spacing: 0.02em; padding: var(--space-2); border-bottom: 1px solid var(--color-control-border); }
 .og-table .og-region th { z-index: 1; }
 .og-day { min-width: 5.4rem; }
@@ -29,7 +30,6 @@
 .og-ens { overflow-wrap: anywhere; max-width: 5rem; }
 .og-empty .og-link { color: var(--color-muted); }
 /* Past days: quieter but readable; a rule separates them from today. */
-.og-past .score-chip { opacity: 0.8; }
 .og-past, .og-table thead .og-past { color: var(--color-muted); }
 .og-past .og-link { color: var(--color-muted); }
 .og-table .og-today { border-left: 3px solid var(--color-control-border); }

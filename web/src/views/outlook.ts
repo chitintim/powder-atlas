@@ -61,7 +61,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     const cls = `og-day${offset < 0 ? ' og-past' : ''}${offset === 0 ? ' og-today' : ''}`;
     const href = buildHash({ name: 'resort', id: row.resort.id, day: offset });
     if (!day) {
-      return h('td', { class: `${cls} og-empty` }, h('a', { href, class: 'og-link', 'aria-label': cellName(row.resort.name, offset, null, null) }, h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'og-small' }, NO_DATA_CELL)));
+      return h('td', { class: `${cls} og-empty` }, h('a', { href, class: 'og-link' }, h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, null, null)), h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'og-small', 'aria-hidden': 'true' }, NO_DATA_CELL)));
     }
     const ens = ensembleBit(probIndex, row.resort.id, day.date);
     const unknown = readScore(day.class, scoreStep(day.best_score).label, day.new_snow_24h_cm).kind === 'unknown';
@@ -72,12 +72,19 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
       { class: cls },
       h(
         'a',
-        { href, class: 'og-link', 'aria-label': cellName(row.resort.name, offset, day, ens) },
-        scoreChip(unknown ? null : day.best_score, 'score-chip og-chip'),
-        h('span', { class: 'og-small og-date' }, `${parts.weekday} ${parts.day}`),
-        snow ? h('span', { class: 'og-snow' }, snow) : null,
-        day.confidence === 'low' ? h('span', { class: 'og-small og-lowconf' }, 'low conf.') : null,
-        ens ? h('span', { class: 'og-small og-ens', title: ens.full }, ens.short) : null,
+        { href, class: 'og-link' },
+        // The accessible name is the full sentence as hidden text; the visible parts are hidden from screen readers,
+        // so the name never disagrees with what a sighted visitor reads (WCAG 2.5.3).
+        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens)),
+        h(
+          'span',
+          { class: 'og-visible', 'aria-hidden': 'true' },
+          scoreChip(unknown ? null : day.best_score, 'score-chip og-chip'),
+          h('span', { class: 'og-small og-date' }, `${parts.weekday} ${parts.day}`),
+          snow ? h('span', { class: 'og-snow' }, snow) : null,
+          day.confidence === 'low' ? h('span', { class: 'og-small og-lowconf' }, 'low conf.') : null,
+          ens ? h('span', { class: 'og-small og-ens', title: ens.full }, ens.short) : null,
+        ),
       ),
     );
   }

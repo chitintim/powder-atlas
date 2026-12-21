@@ -8,12 +8,37 @@
       name="description"
       content="powder-atlas: free, key-less powder forecasts per resort, elevation band and aspect, with 3D terrain and avalanche context."
     />
-    <title>powder-atlas</title>
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#f3f6fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d121a" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://chitintim.github.io/powder-atlas/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="powder-atlas" />
+    <meta property="og:title" content="powder-atlas: where is the powder good?" />
+    <meta
+      property="og:description"
+      content="Powder-snow scores for ski resorts by elevation band and slope direction, from free open weather-model data, with 3D terrain and links to the official avalanche bulletins."
+    />
+    <meta property="og:url" content="https://chitintim.github.io/powder-atlas/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="powder-atlas: where is the powder good?" />
+    <meta
+      name="twitter:description"
+      content="Powder-snow scores for ski resorts by elevation band and slope direction, from free open weather-model data."
+    />
+    <title>powder-atlas: powder-snow forecasts by resort, elevation and slope direction</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
   </head>
   <body>
     <div id="app"><p class="boot">Loading powder-atlas…</p></div>
-    <noscript><p class="boot">powder-atlas needs JavaScript to draw its maps and charts.</p></noscript>
+    <noscript>
+      <p class="boot">
+        powder-atlas needs JavaScript to show its forecasts, maps and charts. Please turn JavaScript on and reload. It
+        scores the powder snow at ski resorts from weather-model data. It is a model, not a guarantee: always read the
+        official avalanche bulletin.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

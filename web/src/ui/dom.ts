@@ -31,7 +31,15 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Attrs |
   const el = document.createElement(tag);
   applyAttrs(el, attrs);
   append(el, children);
+  if (tag === 'div' && el.classList.contains('table-wrap')) scrollRegion(el);
   return el;
+}
+
+/** A sideways-scrolling table holder must be reachable by keyboard and have a name (axe: scrollable-region-focusable). */
+function scrollRegion(el: HTMLElement): void {
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', el.querySelector('caption')?.textContent?.trim() || 'Table. Scroll sideways to see more columns.');
 }
 
 export function s<K extends keyof SVGElementTagNameMap>(tag: K, attrs?: Attrs | null, ...children: Child[]): SVGElementTagNameMap[K] {

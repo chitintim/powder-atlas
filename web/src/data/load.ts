@@ -77,7 +77,8 @@ export async function loadIndex(fetchFn?: FetchLike, allowSample: boolean = SAMP
 export async function loadResort(id: string, sample: boolean, fetchFn?: FetchLike): Promise<ResortFile> {
   if (!/^[a-z0-9-]+$/.test(id)) throw new DataLoadError(`"${id}" is not a valid resort id.`);
   const path = sample ? `sample-data/resorts/${id}.json` : `data/resorts/${id}.json`;
-  const raw = await fetchJsonOrNull(path, fetchFn);
+  // Revalidate on every load (a cheap 304 when unchanged), so a redeploy is never half-served from a stale cache.
+  const raw = await fetchJsonOrNull(path, fetchFn, FRESH);
   if (raw === null) throw new DataLoadError(`No data file for "${id}".`);
   const file = validateResortFile(raw);
   if (file.id !== id) throw new DataLoadError(`The file for "${id}" says it is "${file.id}".`);

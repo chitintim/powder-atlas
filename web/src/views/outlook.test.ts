@@ -50,9 +50,9 @@ describe('outlook view', () => {
     expect(links).toHaveLength(10);
     const tomorrow = links[4] as HTMLAnchorElement;
     expect(tomorrow.getAttribute('href')).toBe('#/resort/kiroro?day=+1');
-    expect(tomorrow.getAttribute('aria-label')).toBe('Kiroro, Tomorrow, Tue 1 Dec local date: score 10, poor, settled powder, powder day in 35 % of ensemble members (mid band).');
+    expect(tomorrow.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, Tomorrow, Tue 1 Dec local date: score 10, poor, settled powder, powder day in 35 % of ensemble members (mid band).');
     const d5 = links[5] as HTMLAnchorElement;
-    expect(d5.getAttribute('aria-label')).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8 cm new snow, low confidence.');
+    expect(d5.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8 cm new snow, low confidence.');
     expect(d5.textContent).toContain('62');
     expect(d5.textContent).toContain('8 cm');
     expect(d5.textContent).toContain('low conf.');
@@ -67,8 +67,8 @@ describe('outlook view', () => {
   it('shows an en dash and "no data" for a missing day', async () => {
     const { el } = await mount();
     const cell = el.querySelector('tr[data-resort-id="short"] td:last-child') as HTMLElement;
-    expect(cell.textContent).toBe(`–no data`);
-    expect(cell.querySelector('a')?.getAttribute('aria-label')).toBe('Shorty, In 6 days: no data.');
+    expect(cell.textContent).toBe('Shorty, In 6 days: no data.–no data');
+    expect(cell.querySelector('a [data-cell-name]')?.textContent).toBe('Shorty, In 6 days: no data.');
   });
   it('marks ensemble shares of 5 % or more only, once the probability index has loaded', async () => {
     const { el } = await mount();
@@ -78,7 +78,7 @@ describe('outlook view', () => {
     expect(tags[0]?.textContent).toBe('35 % of members');
     expect(tags[0]?.getAttribute('title')).toBe('Powder day in 35 % of ensemble members (mid band)');
     const link = tags[0]?.closest('a');
-    expect(link?.getAttribute('aria-label')).toContain('powder day in 35 % of ensemble members (mid band)');
+    expect(link?.querySelector('[data-cell-name]')?.textContent).toContain('powder day in 35 % of ensemble members (mid band)');
   });
   it('works with no probability index', async () => {
     const { el } = await mount({}, fixtureStore(fixtureResorts(), null));
@@ -139,7 +139,7 @@ describe('outlook view', () => {
   });
   it('writes generated strings without avalanche or promise words', async () => {
     const { el } = await mount({ region: null });
-    const names = [...el.querySelectorAll('td a')].map((a) => a.getAttribute('aria-label') ?? '');
+    const names = [...el.querySelectorAll('td a')].map((a) => a.querySelector('[data-cell-name]')?.textContent ?? '');
     const generated = [...names, el.querySelector('.og-summary')?.textContent ?? '', el.querySelector('.og-sort-help')?.textContent ?? '', ...[...el.querySelectorAll('.og-ens')].map((e) => e.getAttribute('title') ?? '')];
     expect(generated.length).toBeGreaterThan(40);
     for (const t of generated) expect(t).not.toMatch(/\b(safe|safely|risk|risky|danger|dangerous|guarantee|will)\b/i);

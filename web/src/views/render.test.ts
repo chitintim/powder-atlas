@@ -54,6 +54,17 @@ describe('shell', () => {
   });
 });
 
+// The home map loads when it scrolls into view and the browser is idle: both fire at once here.
+class ImmediateObserver {
+  constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    this.cb([{ isIntersecting: true }]);
+  }
+  disconnect() {}
+}
+vi.stubGlobal('IntersectionObserver', ImmediateObserver);
+vi.stubGlobal('requestIdleCallback', (cb: () => void) => cb());
+
 describe('home', () => {
   it('lists resorts best first for today and survives the map failing', async () => {
     const root = await mountAt('#/');

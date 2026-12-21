@@ -34,6 +34,17 @@ vi.mock('maplibre-gl', () => {
   return { Map: FakeMap, Marker: FakeMarker, NavigationControl, setWorkerUrl() {} };
 });
 
+// The home map loads when it scrolls into view and the browser is idle: both fire at once here.
+class ImmediateObserver {
+  constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    this.cb([{ isIntersecting: true }]);
+  }
+  disconnect() {}
+}
+vi.stubGlobal('IntersectionObserver', ImmediateObserver);
+vi.stubGlobal('requestIdleCallback', (cb: () => void) => cb());
+
 const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
 };

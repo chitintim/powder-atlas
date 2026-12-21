@@ -58,6 +58,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   const mapNote = h('p', { class: 'note', role: 'status', hidden: true });
   let map: HomeMap | null = null;
   let destroyed = false;
+  let disconnectMapWatch: (() => void) | null = null;
 
   const regionSel = h('select', { id: 'region-select', class: 'select' });
   regionSel.append(h('option', { value: '' }, 'All regions'));
@@ -202,7 +203,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
       h(
         'section',
         { class: 'map-pane', 'aria-labelledby': 'map-heading' },
-        h('h2', { id: 'map-heading', class: 'visually-hidden' }, 'Map'),
+        h('h2', { id: 'map-heading', class: 'visually-hidden' }, 'Map of the resorts'),
         h('a', { class: 'skip-inline', href: '#list-heading', onClick: (ev: Event) => { ev.preventDefault(); listHeading.setAttribute('tabindex', '-1'); listHeading.focus(); } }, 'Skip the map to the ranked list'),
         mapEl,
         mapNote,
@@ -232,31 +233,57 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     renderList(true);
   });
 
-  // Lazy map: the list is already on screen.
-  void import('../map/homeMap')
-    .then(({ createHomeMap }) => {
-      if (destroyed) return;
-      map = createHomeMap(mapEl, {
-        index: store.index,
-        offset: session.day,
-        visible,
-        onHover: (id) => markItem(id),
-        onOpen: (id) => {
-          location.hash = buildHash({ name: 'resort', id, day: session.day });
-        },
+  // Lazy map: the list is already on screen. The MapLibre chunk (about 300 kB gzip) loads only once the map is on
+  // screen (or about to be) and the browser is idle, so the list is interactive first.
+  function startMap(): void {
+    if (destroyed) return;
+    // Open the connection to the style host while the chunk downloads.
+    document.head.append(h('link', { rel: 'preconnect', href: 'https://tiles.openfreemap.org', crossorigin: '' }));
+    void import('../map/homeMap')
+      .then(({ createHomeMap }) => {
+        if (destroyed) return;
+        map = createHomeMap(mapEl, {
+          index: store.index,
+          offset: session.day,
+          visible,
+          onHover: (id) => markItem(id),
+          onOpen: (id) => {
+            location.hash = buildHash({ name: 'resort', id, day: session.day });
+          },
+        });
+      })
+      .catch(() => {
+        mapEl.hidden = true;
+        mapNote.hidden = false;
+        mapNote.textContent = 'The map could not load (it needs WebGL). The ranked list has the same information.';
       });
-    })
-    .catch(() => {
-      mapEl.hidden = true;
-      mapNote.hidden = false;
-      mapNote.textContent = 'The map could not load (it needs WebGL). The ranked list has the same information.';
-    });
+  }
+  const whenIdle = (fn: () => void): void => {
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+    if (ric) ric(fn, { timeout: 3000 });
+    else setTimeout(fn, 200);
+  };
+  if (typeof IntersectionObserver === 'undefined') {
+    startMap();
+  } else {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        whenIdle(startMap);
+      },
+      { rootMargin: '200px 0px' },
+    );
+    io.observe(mapEl);
+    disconnectMapWatch = () => io.disconnect();
+  }
 
   return {
     el,
     title: 'Where is the powder good?',
     destroy() {
       destroyed = true;
+      disconnectMapWatch?.();
       map?.destroy();
       map = null;
     },
