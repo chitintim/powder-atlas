@@ -4,10 +4,20 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import date
 
 import numpy as np
 
 from .bandmet import BandMet, ResortMet
+from .ground import (
+    NORTH_GROUP,
+    SOUTH_GROUP,
+    GroundContext,
+    GroundEvidence,
+    aspect_group,
+    gate_fires,
+    ground_evidence,
+)
 from .params import DEFAULT_PARAMS, ModelParams
 from .state import CellState, Cohort, newest_storm_stack, powder_run
 
@@ -48,6 +58,9 @@ class CellSnapshot:
     # cell's score, looking back one storm gap (7 h) further than its first cohort (the whole
     # window if the cell has no snow); 0 means none.
     data_gap_hours: int = 0
+    # Best evidence of snow on the ground for this cell's band and slope group (spec 5.5 D8,
+    # amended 2026-12-21), or None when the snapshot was built without any. Used by the text.
+    ground: GroundEvidence | None = None
 
 
 # ---------------------------------------------------------------------------------------
@@ -139,10 +152,19 @@ def cell_snapshot(
     p: ModelParams,
     gate: bool = False,
     gap: np.ndarray | None = None,
+    ground: GroundEvidence | None = None,
 ) -> CellSnapshot:
     cohorts = cell.cohorts
     top_down = list(reversed(cohorts))
     depth, mass, ender, run = powder_run(cohorts, p)
+    if ground is not None:
+        # The floor is the snow our own model keeps BENEATH the powder run (the ender and every
+        # older cohort of the window): the new snow cannot vouch for its own base. HEURISTIC.
+        floor_cm = 0.0
+        if ender is not None:
+            i0 = next(i for i, co in enumerate(cohorts) if co is ender)
+            floor_cm = sum(100.0 * co.m / co.rho for co in cohorts[: i0 + 1])
+        gate = gate_fires(ground, floor_cm, p)
     rho_pack, w10, _ = layer_bulk(top_down, p.n_surf_cm)
     rho_s = rho_pack
     if depth > 0:
@@ -201,25 +223,44 @@ def cell_snapshot(
         depth_low_cm=d_lo,
         depth_high_cm=d_hi,
         data_gap_hours=gap_hours,
+        ground=ground,
     )
 
 
-def make_collector(params: ModelParams = DEFAULT_PARAMS, snow_depth_m: np.ndarray | None = None):
+def make_collector(
+    params: ModelParams = DEFAULT_PARAMS,
+    snow_depth_m: np.ndarray | None = None,
+    ground: GroundContext | None = None,
+):
     """The ``collect`` callback for ``model.run_band``: derive all 8 aspects at hour ``h``.
 
-    ``snow_depth_m`` is the model's own snow depth at the grid cell (hourly). It is used only as
-    an early-season gate (below ``gate_snow_depth_m``), never as an amount.
+    ``snow_depth_m`` is the model's own snow depth at the grid cell (hourly) and ``ground`` the
+    resort's bulletin snow-depth table with the dates. Together they give the best evidence of
+    snow on the ground per band and slope group (``snow/ground.py``); the early-season gate
+    fires only when that evidence is thin. None of it is ever reported as an amount of powder.
     """
+    ctx = ground or GroundContext(bulletin=None, today=date.today(), snap_dates={})
 
     def collect(cells: list[CellState], hist, met: BandMet, h: int) -> list[CellSnapshot]:
         lo = max(0, h - 23)
         sl = slice(lo, h + 1)
         t24 = float(np.nanmean(met.temp_c[sl])) if np.isfinite(met.temp_c[sl]).any() else 0.0
         rain24 = float(met.rain_mm[sl].sum())
-        gate = False
-        if snow_depth_m is not None and h < len(snow_depth_m):
-            sd = snow_depth_m[h]
-            gate = bool(np.isfinite(sd) and sd < params.gate_snow_depth_m)
+        cell_m: float | None = None
+        if snow_depth_m is not None and h < len(snow_depth_m) and np.isfinite(snow_depth_m[h]):
+            cell_m = float(snow_depth_m[h])
+        ev = {
+            g: ground_evidence(
+                height_m=met.height_m,
+                group=g,
+                model_cell_m=cell_m,
+                snap_date=ctx.snap_dates.get(h),
+                bulletin=ctx.bulletin,
+                today=ctx.today,
+                p=params,
+            )
+            for g in (NORTH_GROUP, SOUTH_GROUP)
+        }
         e24 = hist.eroded_mm[sl].sum(axis=0)
         d24 = hist.deposited_mm[sl].sum(axis=0)
         rsl = bool(met.rsl_hour[lo : h + 8].any())
@@ -239,8 +280,9 @@ def make_collector(params: ModelParams = DEFAULT_PARAMS, snow_depth_m: np.ndarra
                     rsl,
                     h,
                     params,
-                    gate,
+                    False,
                     getattr(hist, "gap", None),
+                    ev[aspect_group(ASPECT_NAMES[a])],
                 )
             )
         return out

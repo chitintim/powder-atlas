@@ -112,6 +112,50 @@ GATE_SENTENCE = (
 )
 
 
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _day_month(iso: str | None) -> str | None:
+    try:
+        y, m, d = (int(x) for x in (iso or "").split("-"))
+        return f"{d} {_MONTHS[m - 1]}"
+    except (ValueError, IndexError):
+        return None
+
+
+def gate_sentence(s: CellSnapshot, p: ModelParams = DEFAULT_PARAMS) -> str:
+    """The early-season sentence, naming its evidence (spec 8.1, amended 2026-12-21).
+
+    Without evidence on the snapshot it is the generic ``GATE_SENTENCE``. Never says how safe
+    anything is: it reports a snow depth and its source, nothing else.
+    """
+    ev = s.ground
+    if ev is None or ev.depth_cm is None:
+        return GATE_SENTENCE
+    tail = ", so new snow may sit on grass or rocks."
+    if ev.source == "bulletin":
+        when = _day_month(ev.date)
+        slopes = "north" if ev.group == "north" else "south"
+        alt = int(50 * math.floor((ev.altitude_m or 0) / 50.0 + 0.5))
+        head = f"The avalanche bulletin of {when}" if when else "The avalanche bulletin"
+        if ev.depth_cm < 0.5:
+            if ev.limit_m:
+                return (
+                    f"{head} puts the snow limit on {slopes} slopes at {ev.limit_m:,} m, "
+                    f"and this band is at {alt:,} m{tail}"
+                )
+            return f"{head} gives no snow at {alt:,} m on {slopes} slopes{tail}"
+        return f"{head} gives about {_cm(ev.depth_cm, p)} cm at {alt:,} m on {slopes} slopes{tail}"
+    if ev.depth_cm < 0.5:
+        return f"The weather model has no snow on the ground in this grid cell{tail}"
+    cm = _cm(ev.depth_cm, p)
+    return f"The weather model has about {cm} cm on the ground in this grid cell{tail}"
+
+
+def _is_gate_sentence(x: str) -> bool:
+    return x == GATE_SENTENCE or x.endswith(", so new snow may sit on grass or rocks.")
+
+
 def density_word(rho: float, p: ModelParams = DEFAULT_PARAMS) -> str:
     """Skier word for a snow density. The bins use the DISPLAYED (5 kg/m3) value, so a sentence
     never says "very light" next to a number above the bin; the last bin is the class cut
@@ -227,7 +271,7 @@ def why_sentences(
         else:
             out.append("We do not know what the old surface is: it may be firm, icy or bare.")
         out.append(
-            GATE_SENTENCE
+            gate_sentence(s, p)
             if s.base_gate
             else "This tool tracks new snow only. It does not know the snow depth on the ground."
         )
@@ -276,7 +320,7 @@ def why_sentences(
             if s.under in _UNDER_NAME:
                 out.append(f"That new snow lies on a {_UNDER_NAME[s.under]}: expect to feel it.")
             elif s.base_gate:
-                out.append(GATE_SENTENCE)
+                out.append(gate_sentence(s, p))
                 gate_said = True
     if cls == "settled_powder" and s.hours_since_snow != float("inf"):
         n = int(s.hours_since_snow // 24)
@@ -296,7 +340,7 @@ def why_sentences(
     ):
         if f == "gate":
             if s.base_gate and not gate_said and n_flag < 2 and not any("crust" in x for x in out):
-                out.append(GATE_SENTENCE)
+                out.append(gate_sentence(s, p))
                 gate_said = True
                 n_flag += 1
             continue
@@ -313,7 +357,7 @@ def why_sentences(
         used["density"] = True
     # A crust and "grass or rocks" never go together: the crust is the more specific statement.
     if any("crust" in x for x in out):
-        out = [x for x in out if x != GATE_SENTENCE]
+        out = [x for x in out if not _is_gate_sentence(x)]
     if "right_side_up" in flags and len(out) < p.why_max_sentences:
         out.append(_flag_sentence("right_side_up", s) or "")
     if s.t24_c <= p.cold_context_t_c and not mentions_temp and len(out) < p.why_max_sentences:
@@ -479,7 +523,9 @@ def day_confidence(
                 break
     gap = bool((~res.valid[win]).any()) or data_gap_hours > 0
     fallback = mid.profile_fallback is not None and bool(mid.profile_fallback[win].any())
-    if _handover_precip_mismatch(fc, snap_h, p):
+    # Precipitation that was substituted from other models (an artefact day in the
+    # primary model) is weaker evidence: the day is never better than low confidence.
+    if _handover_precip_mismatch(fc, snap_h, p) or fc.has_substituted_precip(lo, hi):
         return "low"
 
     models = [m for m, a in fc.precip_by_model_mm.items() if np.isfinite(a[win]).any()]

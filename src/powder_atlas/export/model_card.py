@@ -667,6 +667,19 @@ PARAM_META: dict[str, tuple[str, str, str | None, str]] = {
         "m",
         "Early-season gate: the model's own snow depth below this caps the underneath component.",
     ),
+    "gate_model_cell_m": H(
+        "m",
+        "Early-season gate when the only evidence is the weather model's coarse cell depth: "
+        "below this the underneath component is capped (a bulletin figure uses the value above).",
+    ),
+    "ground_max_age_days": H(
+        "days", "A bulletin snow-depth table older than this is not used as ground evidence."
+    ),
+    "ground_extrap_m": H(
+        "m",
+        "A bulletin table end value is held this far beyond its lowest or highest altitude; "
+        "farther out there is no bulletin evidence.",
+    ),
     "gate_underneath_cap": H(
         "0 to 1", "Cap on the underneath component when the early-season gate fires."
     ),

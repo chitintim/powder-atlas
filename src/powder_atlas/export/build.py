@@ -33,6 +33,19 @@ from powder_atlas.score.explain import (
     score_cell,
 )
 from powder_atlas.snow.bandmet import BANDS
+from powder_atlas.snow.ground import (
+    ATTRIBUTION_METEO_FRANCE,
+    NO_EVIDENCE,
+    NORTH_GROUP,
+    SOURCE_BULLETIN,
+    SOUTH_GROUP,
+    BulletinGround,
+    GroundContext,
+    GroundEvidence,
+    bulletin_for_resort,
+    ground_evidence,
+    load_cached_bulletins,
+)
 from powder_atlas.snow.model import run_resort
 from powder_atlas.snow.params import DEFAULT_PARAMS, ModelParams
 from powder_atlas.snow.snapshot import band_summary, make_collector
@@ -228,7 +241,38 @@ def _providers(sources: list[SourceInfo]) -> list[str]:
     return seen
 
 
-def _attribution(providers: list[str]) -> list[str]:
+@lru_cache(maxsize=1)
+def _cached_bulletins() -> dict[str, BulletinGround]:
+    """Snow-depth tables from the avalanche stage's cached bulletin XML (no network; once)."""
+    return load_cached_bulletins()
+
+
+def _band_ground(
+    height_m: float,
+    cell_m: float | None,
+    snap_date: date,
+    bulletin: BulletinGround | None,
+    today: date,
+    p: ModelParams,
+) -> GroundEvidence:
+    """One piece of evidence per band for the files: the thinner of the two slope groups."""
+    evs = [
+        ground_evidence(
+            height_m=height_m,
+            group=g,
+            model_cell_m=cell_m,
+            snap_date=snap_date,
+            bulletin=bulletin,
+            today=today,
+            p=p,
+        )
+        for g in (NORTH_GROUP, SOUTH_GROUP)
+    ]
+    have = [e for e in evs if e.depth_cm is not None]
+    return min(have, key=lambda e: e.depth_cm or 0.0) if have else NO_EVIDENCE
+
+
+def _attribution(providers: list[str], bulletin_used: bool = False) -> list[str]:
     out = [ATTRIBUTION_OPEN_METEO]
     if providers:
         out.append(
@@ -236,6 +280,8 @@ def _attribution(providers: list[str]) -> list[str]:
             f"derived from model data of {', '.join(providers)} via Open-Meteo."
         )
     out.append(ATTRIBUTION_RESORTS)
+    if bulletin_used:
+        out.append(ATTRIBUTION_METEO_FRANCE)
     return out
 
 
@@ -247,12 +293,16 @@ def build_resort(
     params: ModelParams = DEFAULT_PARAMS,
     stale_after_h: float = STALE_AFTER_H,
     avalanche_url_table: dict[str, str | None] | None = None,
+    bulletins: dict[str, BulletinGround] | None = None,
 ) -> ResortResult:
     """Run the model for one resort and build both documents (validated).
 
     ``avalanche_url_table`` maps resort id to the official avalanche page (default: read from
     ``registry/avalanche_regions.json``). ``status`` is ``"stale"`` when ``now`` is more than
     ``stale_after_h`` hours after the time the weather data was fetched (``fc.fetched_at``).
+    ``bulletins`` maps a massif key (``avalanche.bra.norm_name``) to its newest snow-depth table
+    (default: read from the avalanche stage's cache in ``data/cache/avalanche/``; pass ``{}`` for
+    none). The tables are ground evidence for the early-season gate only (spec 5.5 D8).
     """
     tz = ZoneInfo(resort.timezone)
     now = now.astimezone(UTC)
@@ -276,6 +326,14 @@ def build_resort(
         float(resort.elevation.mid_m),
         float(resort.elevation.top_m),
     )
+    table = _cached_bulletins() if bulletins is None else bulletins
+    bulletin = bulletin_for_resort(resort.id, table)
+    ground_ctx = GroundContext(
+        bulletin=bulletin,
+        today=today,
+        snap_dates={h: d for d, h in snaps.items()},
+    )
+    bulletin_used = False
     run = run_resort(
         fc,
         resort.lat,
@@ -283,7 +341,7 @@ def build_resort(
         elev,
         sorted(snaps.values()),
         params,
-        collect=make_collector(params, fc.snow_depth_m),
+        collect=make_collector(params, fc.snow_depth_m, ground_ctx),
     )
     dates = local_dates(fc.time_utc, tz)
     day_idx: dict[date, np.ndarray] = {}
@@ -309,6 +367,16 @@ def build_resort(
         summaries = []
         for band in BANDS:
             bs = band_summary(run.met.bands[band], run.met, h, day_idx[d], params)
+            sd_h = float(fc.snow_depth_m[h]) if h < len(fc.snow_depth_m) else float("nan")
+            ev = _band_ground(
+                run.met.bands[band].height_m,
+                sd_h if math.isfinite(sd_h) else None,
+                d,
+                bulletin,
+                today,
+                params,
+            )
+            bulletin_used = bulletin_used or ev.source == SOURCE_BULLETIN
             summaries.append(
                 sc.BandSummary(
                     band=band,
@@ -326,6 +394,13 @@ def build_resort(
                     rain_mm=_num(bs["rain_mm"], 1),
                     freezing_level_m=_int(bs["freezing_level_m"]),
                     sunshine_h=_num(bs["sunshine_h"], 1),
+                    ground_depth_cm=(
+                        None
+                        if ev.depth_cm is None
+                        else float(depth_for_display(ev.depth_cm, params))
+                    ),
+                    ground_depth_source=ev.source,  # type: ignore[arg-type]
+                    ground_depth_date=ev.date,
                 )
             )
         cells = [_cell_doc(c, params) for c in scored]
@@ -374,6 +449,8 @@ def build_resort(
     age_h = (now - fetched).total_seconds() / 3600.0
     stale = age_h > stale_after_h
     notes = list(NOTES)
+    if (precip_note := fc.precip_note()) is not None:
+        notes.insert(0, precip_note)
     if stale:
         notes.insert(
             0,
@@ -387,7 +464,7 @@ def build_resort(
         fetched_at=_stamp(fetched),
         status="stale" if stale else "ok",
         sources=_sources(fc),
-        attribution=_attribution(_providers(fc.sources)),
+        attribution=_attribution(_providers(fc.sources), bulletin_used),
         bands=[sc.BandInfo(key=k, elevation_m=int(e)) for k, e in zip(BANDS, elev, strict=True)],
         aspects=list(sc.ASPECTS),
         days=day_docs,

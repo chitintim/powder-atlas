@@ -195,6 +195,12 @@ resort `png`, `width`, `height`, `corners`, `ground_resolution_m`, `band_thresho
   whose 09:00 local snapshot the weather data do not reach is left out, never
   mislabelled. Daily fields that need a full local day are `null` when fewer
   than 22 of its 24 hours are available.
+- Each `bands_summary` entry may carry ground evidence for the thin-cover
+  rule: `ground_depth_cm` (snow depth on the ground at this band in cm, the
+  thinner of north-facing and south-facing slopes; evidence, not an amount of
+  powder; `null` when the source is "none"), `ground_depth_source`
+  ("bulletin", "model cell" or "none") and `ground_depth_date` (ISO date of
+  the evidence; `null` for "none"). All optional.
 - Each `index.json` resort entry may carry `avalanche_url`: the official
   avalanche page for its area from `registry/avalanche_regions.json`, or
   `null` when there is none; optional, and a link only.

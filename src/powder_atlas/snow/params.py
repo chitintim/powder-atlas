@@ -143,6 +143,14 @@ class ModelParams:
     # snapshot, `underneath` is capped. The model depth is a gate only, never reported. M1.
     gate_snow_depth_m: float = 0.30  # HEURISTIC, to tune
     gate_underneath_cap: float = 0.40  # HEURISTIC, to tune
+    # Amended 2026-12-21 (docs/evaluation/08_ground_evidence.md). The gate fires on the BEST
+    # evidence of snow on the ground. A bulletin snow-depth figure uses ``gate_snow_depth_m``
+    # (above). The weather model's cell depth is a coarse average of valleys and peaks and read
+    # 29 cm at Val Thorens against 40 to 110 cm in the bulletin, so it fires only below this
+    # lower value (m). HEURISTIC, from 16 French resorts on one day: see the note.
+    gate_model_cell_m: float = 0.05  # HEURISTIC
+    ground_max_age_days: int = 7  # a bulletin table older than this is not used. HEURISTIC
+    ground_extrap_m: float = 300.0  # table end held this far beyond its rows, then none. HEURISTIC
     pk_const_cm_kg_m3: float = 3464.0  # 0.8 * 43.3 * 100, SNOWPACK; adapted from Jamieson 1998
     pk_layer_cm: float = 30.0  # top part of the run used for the penetration depth. HEURISTIC
     layer_min_swe_mm: float = 5.0  # layering index: least storm mass. HEURISTIC, to tune

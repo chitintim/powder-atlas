@@ -149,6 +149,9 @@ class ResortForecast:
     # Per-model raw series kept for the confidence step (decision D8). (T,) each.
     precip_by_model_mm: dict[str, np.ndarray] = field(default_factory=dict)
     temp_by_model_c: dict[str, np.ndarray] = field(default_factory=dict)
+    # True where ``precip_mm`` is not one model's own value but a median of other models (the
+    # blend's artefact rule, ``fetch.blend.apply_precip_rule``). ``None`` = nothing substituted.
+    precip_substituted: np.ndarray | None = None
 
     # ------------------------------------------------------------------ checks
 
@@ -202,12 +205,48 @@ class ResortForecast:
             for m, a in d.items():
                 if a.shape != (n,):
                     problems.append(f"{kind}[{m}]: shape {a.shape}, need ({n},)")
+        if self.precip_substituted is not None and self.precip_substituted.shape != (n,):
+            problems.append(f"precip_substituted: shape {self.precip_substituted.shape}")
         if not np.isfinite(self.temp_2m_c).any():
             problems.append("temp_2m_c has no finite value at all")
         if problems:
             raise ForecastValidationError(f"{self.resort_id}: " + "; ".join(problems))
 
     # --------------------------------------------------------------- helpers
+
+    def has_substituted_precip(self, lo: int, hi: int) -> bool:
+        """True if any hour index in ``[lo, hi)`` has substituted precipitation."""
+        s = self.precip_substituted
+        return s is not None and bool(s[max(lo, 0) : hi].any())
+
+    def precip_substituted_days(self) -> list[str]:
+        """Local dates (ISO) that contain substituted precipitation hours."""
+        if self.precip_substituted is None or not self.precip_substituted.any():
+            return []
+        zone = ZoneInfo(self.timezone)
+        starts = self.time_utc[self.precip_substituted] - np.timedelta64(1, "h")
+        secs = starts.astype("datetime64[s]").astype("int64")
+        return sorted({datetime.fromtimestamp(int(s), tz=zone).date().isoformat() for s in secs})
+
+    def precip_note(self) -> str | None:
+        """Plain-words note for the resort file when precipitation was substituted, else None."""
+        days = self.precip_substituted_days()
+        if not days:
+            return None
+        primary = self.sources[0].model_id if self.sources else "the primary model"
+        others = sorted(
+            {
+                m
+                for lab in np.unique(self.model_by_hour["precip"][self.precip_substituted])
+                for m in str(lab).removeprefix("median(").removesuffix(")").split(",")
+            }
+        )
+        return (
+            f"On past day(s) {', '.join(days)} (local dates) {primary} reported no precipitation "
+            f"at all while {' and '.join(others)} each reported more than 1 mm, which looks like "
+            f"a gap in {primary}'s recent hours. Precipitation for those days is the average of "
+            f"the other models, not a measurement and not scaled. Confidence for those days is low."
+        )
 
     def daily_precip_by_model(
         self, tz: str | None = None
@@ -252,6 +291,8 @@ class ResortForecast:
             arrays[f"precip_by_model_mm/{m}"] = a
         for m, a in self.temp_by_model_c.items():
             arrays[f"temp_by_model_c/{m}"] = a
+        if self.precip_substituted is not None and self.precip_substituted.any():
+            arrays["precip_substituted"] = np.asarray(self.precip_substituted, dtype=bool)
         meta = {
             "schema_version": SCHEMA_VERSION,
             "resort_id": self.resort_id,
@@ -292,6 +333,9 @@ class ResortForecast:
                 levels_hpa=tuple(int(x) for x in meta["levels_hpa"]),
                 precip_by_model_mm=sub("precip_by_model_mm/"),
                 temp_by_model_c=sub("temp_by_model_c/"),
+                precip_substituted=z["precip_substituted"]
+                if "precip_substituted" in z.files
+                else None,
                 **{name: z[name] for name in (*SURFACE_FIELDS, *PROFILE_FIELDS)},
             )
 

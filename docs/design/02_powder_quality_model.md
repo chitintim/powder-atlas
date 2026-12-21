@@ -65,7 +65,8 @@ Non-goals (v0 says so in the UI):
 | Radiation | `ghi_wm2`, `dni_wm2`, `dhi_wm2` | required for the sun terms; if all three are NaN in an hour, use 0 and flag the hour |
 | Cloud | `cloud_pct` | `c = cloud_pct / 100` (a fraction), used once, in `LW_net` (5.3 e); NaN means 50 % |
 | Display only | `gust_10m_ms`, `freezing_level_m`, `dewpoint_2m_c` | not used by the score |
-| Gate only | `snow_depth_m` | Amended 2026-11-30 (review M1): the model's own snow depth at the grid cell is used ONLY as an early-season gate (5.5 D8), never as a depth we report (research 01 §3.5, §9: models diverge) |
+| Gate only | `snow_depth_m` | Amended 2026-11-30 (review M1): the model's own snow depth at the grid cell is used ONLY as an early-season gate (5.5 D8), never as a depth we report (research 01 §3.5, §9: models diverge). Amended 2026-12-21: it is the second-best ground evidence, after a fresh Météo-France bulletin snow-depth table (5.5 D8) |
+| Ground evidence, optional | bulletin snow-depth table of the resort's massif (date, snow limits, depth in cm at 3 altitudes, north and south columns) | Amended 2026-12-21: read from the avalanche stage's cached XML, no new request. Only the snow-depth table is read; nothing of the bulletin's danger assessment enters the score. Licence Ouverte 2.0 |
 | Profile | `levels_hpa` = 925, 850, 800, 700, 600, 500; `temp_c`, `rh_pct`, `wind_ms`, `wind_dir_deg`, `geopot_m` shape (T, L) | 800 hPa is often NaN for IFS; NaN levels are skipped |
 | Confidence | `precip_by_model_mm`, `temp_by_model_c`, `model_by_hour` | section 8.3 |
 | Registry | `lat`, `lon`, `timezone`, `elevation.{base_m, mid_m, top_m}` | band heights |
@@ -475,10 +476,24 @@ sun that fell before the last snowfall and could not touch the new surface; the 
 only melt energy counts); `rain24`, eroded `E24`, deposited `D24` over 24 h. Hours since snow `hs = h - last_snow_h`.
 Mean band temperature over 24 h `T24`.
 
-D8 Early-season gate (Amended 2026-11-30, review M1). `gate` is true if the model's own snow depth `snow_depth_m` at the
-grid cell, at the snapshot hour, is finite and below 0.30 m. It is a gate only, never a depth we report. When it is
-true, `underneath` is capped at 0.40 and the why text says so (8.1). The window itself starts with no snow, so below
-the first cohort we never know the ground; the gate is the only information we have about it.
+D8 Early-season gate (Amended 2026-11-30, review M1; amended 2026-12-21, `docs/evaluation/08_ground_evidence.md`).
+`gate` is true when the BEST evidence of snow on the ground at this band and slope group is thin. It is a gate only,
+never a depth we report as powder. When it is true, `underneath` is capped at 0.40 and the why text says so, naming its
+evidence (8.1). The window itself starts with no snow, so below the first cohort we never know the ground.
+Evidence, best first (`snow/ground.py`):
+(a) A Météo-France bulletin snow-depth table of the resort's massif, at most `ground_max_age_days` = 7 days old on the
+build date (HEURISTIC). The depth at the band height is linear in altitude between the table rows; below the table's
+stated snow limit for the slope group it is 0; beyond the lowest or highest row by at most `ground_extrap_m` = 300 m the
+end value is held, farther out there is no bulletin evidence (HEURISTIC). The bulletin's north column serves aspects
+N, NE, E, NW and its south column SE, S, SW, W (HEURISTIC: the bulletin does not define its columns; E is arbitrary).
+(b) Else the model's cell depth at the snapshot hour, lapse-free, coarse (it averages valleys and peaks).
+(c) A floor: the snow our own model keeps beneath the powder run of this cell (the ender cohort and everything older;
+the new snow cannot vouch for its own base; HEURISTIC, narrower than "all modelled snow").
+`gate` is true if `max(evidence, floor) < limit`, with `limit` = `gate_snow_depth_m` = 0.30 m for a bulletin figure
+and `gate_model_cell_m` = 0.05 m for the model cell (HEURISTIC; the data support no higher value, see the note). With no
+evidence (no bulletin, model depth missing) `gate` is false and the `thin_cover_unknown` logic is unchanged.
+Files: each day's band summary gets `ground_depth_cm` (the thinner of the two slope groups, rounded by the display rule,
+the floor NOT included), `ground_depth_source` (`bulletin`, `model cell`, `none`) and `ground_depth_date`.
 
 D7 Band summaries (flat-field, as fallen, aspect independent; for `bands_summary`): new snow 24 h = `100 * sum
 S_h/rho_new,h` over (t-24, t], 72 h likewise; `new_snow_density` = `sum S / sum(S/rho_new)` over 24 h (null if no
@@ -529,7 +544,8 @@ so there is no headroom. The flag and the "why" sentence carry it.
 0.40, melt-freeze crust 0.55, rain crust 0.65, wet 0.35. Amended 2026-11-30 (review M1): `unknown` was 0.15, which made
 ignorance score better than a known crust (5 cm over unknown ground 0.24, over a known rain crust 0.11) and let a first
 storm over grass score "fair". Now an unknown base gives 0.65 to 1.0 depending on `r`, plus the flag, and when the
-early-season gate (D8) fires the component is capped at 0.40. A deep powder (`d >= Pk`) hides any base.
+early-season gate (D8) fires the component is capped at 0.40 (amended 2026-12-21: the gate now reads the best
+ground evidence, not only the model cell). A deep powder (`d >= Pk`) hides any base.
 
 Scale check: great day (30 cm, 80 kg/m3, calm, dry, known base) about 0.8; fine day (20 cm, 100 kg/m3) about 0.6; dust on
 crust about 0.1.
@@ -701,7 +717,7 @@ new-snow thresholds appear anywhere near our numbers.
 | surface: sun only | "The sun has warmed this slope, so the surface is getting heavy." |
 | layering < 0.95 | "Heavier snow sits on top of lighter snow (an upside-down storm), so skis may sink through." |
 | underneath < 0.75 | "That new snow lies on a {hard rain crust / melt-freeze crust / sun crust / wind-packed layer (hard, dense snow) / layer of wet snow}: expect to feel it." |
-| early-season gate (D8) | "The weather model has little or no snow on the ground here, so new snow may sit on grass or rocks." (limiting sentence if `underneath` is limiting and not a crust, else a flag-level sentence before `thin_cover_unknown`) |
+| early-season gate (D8) | Names its evidence (amended 2026-12-21). Model cell: "The weather model has about 15 cm on the ground in this grid cell, so new snow may sit on grass or rocks." ("no snow" for 0). Bulletin: "The avalanche bulletin of 18 Dec gives about 14 cm at 1,750 m on south slopes, so new snow may sit on grass or rocks."; below the snow limit: "The avalanche bulletin of 18 Dec puts the snow limit on north slopes at 1,600 m, and this band is at 1,100 m, so ...". Without evidence on the snapshot: "The weather model has little or no snow on the ground here, so new snow may sit on grass or rocks." (limiting sentence if `underneath` is limiting and not a crust, else a flag-level sentence before `thin_cover_unknown`) |
 | `wind_scoured` | "Wind has stripped snow from this slope; expect a firm, thin cover." |
 | `wind_loaded` | "Wind-drifted snow has collected here: a hard, packed layer is on top." |
 | `rain_on_snow` | "Rain fell on the snowpack in the last day." |
@@ -829,6 +845,7 @@ unless the source says "recalled".
 | albedo min, max, tau cold, tau melt, S_alpha; `alb0` | 0.5, 0.85, 1000, 100, 10; 0.70 | -, -, h, h, kg/m2; - | Essery 2015 Eq. 10 (max from FSM2 code); `alb0` HEURISTIC | `alb0` 0.55 to 0.8 | 05§5 |
 | `n_surf_cm`, `D_dust`, `D_unknown` (M1) | 10, 10, 40 | cm | HEURISTIC | 5 to 15; 5 to 20; 30 to 60 | 05§5 |
 | early-season gate: model snow depth below, `underneath` cap (M1) | 0.30, 0.40 | m, - | HEURISTIC | 0.1 to 0.5; 0.3 to 0.6 | 05§5 |
+| Amended 2026-12-21, ground evidence (5.5 D8): `gate_snow_depth_m` now applies to a bulletin figure; `gate_model_cell_m` for the model cell alone; `ground_max_age_days`; `ground_extrap_m` | 0.30; 0.05; 7; 300 | m; m; days; m | HEURISTIC (`docs/evaluation/08_ground_evidence.md`: no French case under 15 cm to calibrate the 0.05) | 0.03 to 0.15; 3 to 10; 0 to 500 | 05§5 |
 | hand-over: fade, precipitation window and ratio for `low` confidence (M11); offset correction | 48, 72, 2; OFF | h, h, -; - | HEURISTIC | - | 05§3 |
 | display rounding: depth below 20 cm / step above; density step (M6; one rule, halves up, for text and files) | 1 / 5; 5 | cm; kg/m3 | convention | - | - |
 | text (8): `why_limit`, `why_layer_limit`, `why_asset`, `why_max_sentences`; `cold_context_t_c`; density bins (last = heavy cut); `dusting_max_cm`; `headline_good`, `headline_mixed`, `headline_caveat_below` | 0.75, 0.95, 0.85, 5; -8; 70, 100, 120; 3; 60, 30, 0.9 | -, -, -, count; C; kg/m3; cm; points, points, - | HEURISTIC | - | 05§5 |
@@ -862,8 +879,9 @@ unless the source says "recalled".
   warm layer above the cell it is the other way. The first check (4 Utah sites, one storm cycle; Les Deux Alpes on 21 to 23 Nov: 0
   cm before, 26 cm at 1800 m after, against 34 to 74 cm in the bulletin) is a signal, not a calibration.
 - **Old surface unknown.** At t0 we know nothing below the new snow; `underneath` uses 0.35 for an
-  unknown base, caps it at 0.40 when the model's own snow depth is under 0.30 m, and raises a flag
-  below 40 cm. A cell with no snow in the window is class `firm` and scores 0 with a plain "no
+  unknown base, caps it at 0.40 when the best ground evidence (a fresh bulletin snow-depth table, else the model's own cell
+  depth, 5.5 D8; amended 2026-12-21) is thin, and raises a flag below 40 cm. The model cell is a coarse average: at Val Thorens it read
+  29 cm against 40 to 110 cm in the bulletin. A cell with no snow in the window is class `firm` and scores 0 with a plain "no
   snow has fallen in the last N days" text: that means "no fresh snow we know of", not "poor". The
   window length is read from the data and is planned to grow from 7 to 10 days.
 - **Reference slope 30 degrees for all.** Depth is vertical, not slope-normal (13 % less at

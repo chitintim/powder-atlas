@@ -52,6 +52,11 @@ jobs:
 
       - run: uv sync --locked
 
+      # The avalanche step runs first: its bulletin snow-depth tables are
+      # ground evidence for the forecast step.
+      - name: Build avalanche context files
+        run: uv run python -m powder_atlas.avalanche.run
+
       # Forecast fetch for all resorts. This calls the free, non-commercial
       # Open-Meteo API: about 380 weighted calls per run (the free tier allows
       # 600 per minute, 5,000 per hour and 10,000 per day). Open-Meteo limits by
@@ -60,9 +65,6 @@ jobs:
       # check below also stops an empty or partial site from being published.
       - name: Build forecast data (all resorts)
         run: uv run python -m powder_atlas.pipeline --out web/public/data
-
-      - name: Build avalanche context files
-        run: uv run python -m powder_atlas.avalanche.run
 
       # The ensemble stage costs about 370 more weighted Open-Meteo calls.
       # It is optional for the site: if it fails, the pages simply have no

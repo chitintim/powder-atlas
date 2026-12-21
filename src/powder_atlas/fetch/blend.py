@@ -16,8 +16,15 @@ Blend rules (decisions, tested in ``tests/fetch/test_blend.py``):
   model (by precedence) that is complete at the highest level (500 hPa) and at >= ``MIN_LEVELS``
   levels. Otherwise the model complete at most levels. Otherwise ``NaN``. A level the chosen model
   lacks (for example 800 hPa in ECMWF IFS 0.25) stays ``NaN``; consumers interpolate in height.
-* Precipitation: the first model with a finite value (high-resolution model inside its horizon,
-  then the next). Every model's own hourly precipitation and 2 m temperature are kept in
+* Precipitation: by default the first model with a finite value (high-resolution model inside its
+  horizon, then the next). The plan's ``precip_rule`` can change that (see ``PRECIP_RULES`` and
+  ``apply_precip_rule``): ``past_artefact_median`` (the Utah plan) replaces a complete PAST local
+  day on which the primary model reports exactly 0.0 mm while at least two other models each
+  report more than 1 mm by the hourly median of those other models, and says so in
+  ``model_by_hour["precip"]`` (``median(gfs_global,ecmwf_ifs025)``) and in
+  ``ResortForecast.precip_substituted``. Nothing is scaled or invented. Why:
+  ``docs/evaluation/07_precipitation_blend.md``. Every model's own hourly precipitation and 2 m
+  temperature are kept in
   ``precip_by_model_mm`` / ``temp_by_model_c`` so that a later stage can measure agreement
   (decision D8); see ``ResortForecast.daily_precip_by_model``.
 * Time stamps: Open-Meteo labels precipitation and radiation with the END of the hour (the sum or
@@ -33,12 +40,14 @@ Blend rules (decisions, tested in ``tests/fetch/test_blend.py``):
 from __future__ import annotations
 
 import logging
+import warnings
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from powder_atlas.fetch.models import GROUPS, ResortForecast, SourceInfo
+from powder_atlas.fetch.models import GROUPS, ResortForecast, SourceInfo, _hours_in_local_day
 from powder_atlas.fetch.plan import LEVELS_HPA, PROFILE_VARS, SURFACE_VARS, RegionPlan
 
 log = logging.getLogger(__name__)
@@ -47,6 +56,11 @@ MIN_LEVELS = 3
 RADIATION_VARS = ("ghi_wm2", "dni_wm2", "dhi_wm2")
 RADIATION_ARTEFACT_FLOOR_WM2 = -50.0  # at or above: rounding artefact -> 0; below: missing
 _HOUR = np.timedelta64(1, "h")
+
+PRECIP_RULES = ("first", "past_artefact_median", "median")
+ARTEFACT_PRIMARY_MAX_MM = 0.0  # the primary's local-day total must be at most this (exactly 0.0)
+ARTEFACT_OTHERS_MIN_MM = 1.0  # and each of at least two other models must exceed this
+ARTEFACT_MIN_OTHERS = 2
 
 
 class BlendError(ValueError):
@@ -241,6 +255,99 @@ def _fin(a: np.ndarray) -> np.ndarray:
     return np.isfinite(a)
 
 
+def _local_day_labels(axis: np.ndarray, tz: str) -> np.ndarray:
+    """Local date (``datetime64[D]``) of each hourly stamp; a stamp belongs to the day in which
+    its interval STARTS (stamp - 1 h), as in ``ResortForecast.daily_precip_by_model``."""
+    zone = ZoneInfo(tz)
+    starts = (axis - _HOUR).astype("datetime64[s]").astype("int64")
+    return np.array(
+        [
+            np.datetime64(datetime.fromtimestamp(int(x), tz=zone).date().isoformat(), "D")
+            for x in starts
+        ]
+    )
+
+
+def _median_label(kind: str, names: list[str]) -> str:
+    return f"{kind}({','.join(names)})"
+
+
+def apply_precip_rule(
+    rule: str,
+    axis: np.ndarray,
+    tz: str,
+    ids: list[str],
+    precip: list[np.ndarray],
+    first_idx: np.ndarray,
+    past_until: np.datetime64 | None,
+    *,
+    primary_max_mm: float = ARTEFACT_PRIMARY_MAX_MM,
+    others_min_mm: float = ARTEFACT_OTHERS_MIN_MM,
+    min_others: int = ARTEFACT_MIN_OTHERS,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Blended precipitation under ``rule``: ``(values, labels, substituted)``, each (T,).
+
+    ``precip`` is every model's hourly precipitation in precedence order, ``first_idx`` the
+    first-valid-model index per hour (the original rule). ``labels`` is the provenance string per
+    hour (a model id, or ``median(a,b)`` / ``mean(a,b)``); ``substituted`` is True where the value
+    is not one model's own. Precipitation is never scaled.
+
+    * ``first``: the original rule.
+    * ``past_artefact_median``: a local day is replaced only if ALL hold: every hour of the day is
+      on the axis and at or before ``past_until`` (a past day, not a forecast); the primary
+      model (first in the list) has a finite value in every hour and a day total of at most
+      ``primary_max_mm`` (default exactly 0.0); at least ``min_others`` other models have
+      finite values in every hour and each a day total above ``others_min_mm``. The day's
+      hours then take the hourly median of those other models (their mean when there are two).
+    * ``median``: every hour with two or more models takes the median (three models) or mean
+      (two models) of the finite values. Not used by any plan; kept for the study.
+    """
+    if rule not in PRECIP_RULES:
+        raise BlendError(f"unknown precipitation rule {rule!r} (known: {list(PRECIP_RULES)})")
+    values = _gather(first_idx, precip)
+    labels = _ids(first_idx, ids).astype("U96")
+    sub = np.zeros(len(axis), dtype=bool)
+    if rule == "first":
+        return values, labels, sub
+    stack = np.stack(precip)
+    if rule == "median":
+        k = np.isfinite(stack).sum(axis=0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN hours
+            med = np.nanmedian(stack, axis=0)
+        use = k >= 2
+        values = np.where(use, med, values)
+        sub = use
+        for j in np.nonzero(use)[0]:
+            names = [ids[i] for i in range(len(ids)) if np.isfinite(stack[i, j])]
+            labels[j] = _median_label("median" if len(names) >= 3 else "mean", names)
+        return values, labels, sub
+    # past_artefact_median
+    if past_until is None or len(ids) < 1 + min_others:
+        return values, labels, sub
+    zone = ZoneInfo(tz)
+    day = _local_day_labels(axis, tz)
+    for d in np.unique(day):
+        sel = day == d
+        if sel.sum() < _hours_in_local_day(d, zone) or axis[sel][-1] > past_until:
+            continue
+        prim = stack[0, sel]
+        if not np.isfinite(prim).all() or float(prim.sum()) > primary_max_mm:
+            continue
+        others = [
+            i
+            for i in range(1, len(ids))
+            if np.isfinite(stack[i, sel]).all() and float(stack[i, sel].sum()) > others_min_mm
+        ]
+        if len(others) < min_others:
+            continue
+        idx = np.nonzero(sel)[0]
+        values[idx] = np.median(stack[others][:, sel], axis=0)
+        labels[idx] = _median_label("median", [ids[i] for i in others])
+        sub[idx] = True
+    return values, labels, sub
+
+
 def blend_series(
     resort_id: str,
     timezone: str,
@@ -249,8 +356,11 @@ def blend_series(
     *,
     levels: tuple[int, ...] = LEVELS_HPA,
     min_levels: int = MIN_LEVELS,
+    precip_rule: str | None = None,
 ) -> ResortForecast:
-    """Blend models (precedence order = ``series`` order) into one forecast."""
+    """Blend models (precedence order = ``series`` order) into one forecast.
+
+    ``precip_rule`` overrides ``plan.precip_rule`` (see :func:`apply_precip_rule`)."""
     if not series:
         raise BlendError("no model series to blend")
     lo = min(s.time_utc[0] for s in series)
@@ -278,8 +388,12 @@ def blend_series(
 
     # precipitation
     idx = _first_valid([_fin(a) for a in surf("precip_mm")])
-    choice["precip"] = idx
-    out["precip_mm"] = _gather(idx, surf("precip_mm"))
+    fetched = min(s.fetched_at for s in series)
+    past_until = np.datetime64(fetched.astimezone(UTC).replace(tzinfo=None), "h")
+    out["precip_mm"], precip_labels, precip_sub = apply_precip_rule(
+        precip_rule or plan.precip_rule, axis, timezone, ids, surf("precip_mm"), idx, past_until
+    )
+    choice["precip"] = np.where(precip_sub, -1, idx)  # substituted hours belong to no one model
 
     # wind speed + direction
     idx = _first_valid([_fin(a) for a in surf("wind_10m_ms")])
@@ -318,6 +432,7 @@ def blend_series(
 
     # provenance
     model_by_hour = {g: _ids(choice[g], ids) for g in GROUPS}
+    model_by_hour["precip"] = precip_labels
     infos = []
     for i, s in enumerate(series):
         t = _fin(s.surface["temp_2m_c"])
@@ -352,6 +467,7 @@ def blend_series(
         wind_ms=prof["wind_ms"],
         wind_dir_deg=prof["wind_dir_deg"],
         geopot_m=prof["geopot_m"],
+        precip_substituted=precip_sub if precip_sub.any() else None,
         precip_by_model_mm={s.model_id: s.surface["precip_mm"] for s in series},
         temp_by_model_c={s.model_id: s.surface["temp_2m_c"] for s in series},
         **{

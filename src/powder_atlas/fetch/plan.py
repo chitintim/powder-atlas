@@ -128,6 +128,9 @@ class RegionPlan:
     regions: tuple[str, ...]  # registry region names served by this plan
     models: tuple[ModelSpec, ...]  # precedence order; first = primary
     note: str = ""
+    # How the blend takes precipitation (see ``fetch.blend.PRECIP_RULES``). "first" = the first
+    # model with a value (the original rule). Docs: docs/evaluation/07_precipitation_blend.md.
+    precip_rule: str = "first"
 
     def role(self, model_id: str) -> str:
         i = [m.id for m in self.models].index(model_id)
@@ -198,7 +201,10 @@ PLANS: tuple[RegionPlan, ...] = (
         "utah",
         ("benchmark-us",),
         (HRRR, GFS, IFS),
-        "HRRR 3 km to about +2.5 d, GFS 0.11 degree to +16 d, IFS as a third, independent model.",
+        "HRRR 3 km to about +2.5 d, GFS 0.11 degree to +16 d, IFS as a third, independent model. "
+        "Past days on which HRRR reports exactly 0.0 mm while GFS and IFS both report more than "
+        "1 mm take the median of GFS and IFS (note 07).",
+        precip_rule="past_artefact_median",
     ),
 )
 

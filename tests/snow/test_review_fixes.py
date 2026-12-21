@@ -55,7 +55,7 @@ def test_early_season_gate_caps_underneath_and_says_why() -> None:
     from powder_atlas.snow.model import compute_sun, run_band
 
     sun = compute_sun(res.time_utc, 45.45, 6.98, res)
-    bare = np.full(112, 0.05)
+    bare = np.full(112, 0.02)  # under gate_model_cell_m (0.05 m)
     br2 = run_band(band, res, sun, [SNAP], collect=make_collector(DEFAULT_PARAMS, bare))
     gated = score_cell("top", br2.snapshots[SNAP][0])
     open_ = score_cell("top", snap_open)

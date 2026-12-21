@@ -145,6 +145,11 @@ class BandSummary(_Strict):
     rain_mm: float | None
     freezing_level_m: int | None
     sunshine_h: float | None
+    # Best evidence of snow ON THE GROUND at this band (thinner of the north-ish and south-ish
+    # slopes), not an amount of powder; spec 5.5 D8 amended 2026-12-21. Optional additions.
+    ground_depth_cm: float | None = None
+    ground_depth_source: Literal["bulletin", "model cell", "none"] | None = None
+    ground_depth_date: str | None = None
 
 
 class ContextLine(_Strict):
