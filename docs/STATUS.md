@@ -1,7 +1,7 @@
 # Status
 
-Written 2026-11-30, the day everything here was built. This is the handover and
-the entry point for both owners. Read it top to bottom in about five minutes.
+First written 2026-11-30, the day everything here was built; updated 2026-12-21.
+This is the handover and the entry point for both owners. Read it top to bottom in about five minutes.
 Where a number comes from a document, the document is named.
 
 Safety first: powder-atlas shows official avalanche bulletins unchanged and never
@@ -17,12 +17,17 @@ elevation bands by 8 slope aspects, and writes static JSON. A TypeScript site
 (Vite, MapLibre) shows a map, a list, a day strip, a resort page with a 3D
 resort map (a "powder map": the terrain itself is coloured by the day's score for each
 patch's elevation band and facing direction, with runs and lifts on top), official French avalanche bulletins, a "chance of fresh snow"
-block from the ensemble, a beta trip planner, an outlook grid (all resorts by day on one page), a "How it works" page that draws the score model, and a forecast archive that keeps each online run for later skill checks. It runs locally. It is not
-deployed. The code was checked by tests and by text-based reads of the running
-page. Nobody has yet looked at it with their eyes, and the score has never been
-compared with a skier's judgement.
+block from the ensemble, a beta trip planner, an outlook grid (all resorts by day on one page), a "How it works" page that draws the score model, and a forecast archive that keeps each online run for later skill checks.
 
-The repository has about 65 commits and 544 tracked files (about 9.6 MB).
+**It is deployed** on GitHub Pages at https://chitintim.github.io/powder-atlas/
+(first deploy 2026-12-21). There is no schedule. The data on the public site is
+refreshed only when someone runs the `Site` workflow by hand: on GitHub, Actions,
+Site, Run workflow, tick "publish", Run workflow. So the data on the public site
+can be days old, and the page says how old it is. The code was checked by tests,
+by text-based reads of the running page and, since 2026-12-21, by a measured audit
+of the deployed site. The score has never been compared with a skier's judgement.
+
+The repository has 72 commits and 565 tracked files.
 
 ## Run it in three commands
 
@@ -46,7 +51,7 @@ Optional extras:
 
 | Command | What it adds |
 |---|---|
-| `uv run python -m powder_atlas.avalanche.run` | French avalanche bulletins (a few small files, no Open-Meteo calls) |
+| `uv run python -m powder_atlas.avalanche.run` | French avalanche bulletins (a few small files, no Open-Meteo calls). Run it BEFORE the pipeline: the pipeline reads the bulletins' snow-depth tables as ground evidence |
 | `uv run python -m powder_atlas.probability.run` | "Chance of fresh snow" from the 51-member ensemble (about 370 calls) |
 | `uv run --all-groups pytest -q` | Python tests |
 | `npm --prefix web test` | Front-end tests |
@@ -73,21 +78,26 @@ own reasoning.
 | Terrain, 3D resort map, zone rasters, slope overlay | 3D map with a powder map over the terrain (from zone rasters: one image per resort that assigns each patch of ground to one of the 24 cells), runs coloured by score or difficulty, lifts, sun time, opacity, viewpoints, full screen, slope bands from 30 degrees up. The map loads by itself on wide screens | `terrain/` (`zones*.py`, `slope.py`), `web/public/terrain/zones/`, `web/` | Tested. Slope overlay compared numerically with per-run slopes. Zone rasters checked against run aspects (below). Never looked at |
 | Outlook grid | One table at `#/outlook`: a row per resort, a column per day counted from each resort's own local today, with best score, new snow, low-confidence and ensemble markers; sorting and a region filter; linked from the home page | `web/src/views/outlook.ts`, `web/src/lib/outlookGrid.ts` | Tested. Not seen by eye |
 | Model card and "How it works" page | The pipeline writes `web/public/data/model.json`: the six component curves sampled from the real functions, the density rules and their known weakness, and every model parameter with its source or a HEURISTIC label. The page at `#/model` draws it | `src/powder_atlas/export/model_card.py`, `web/src/views/model.ts` | Tested. Not seen by eye |
-| Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. 3 runs archived so far; none compared with observations |
+| Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. 4 runs archived so far; none compared with observations |
 | Lift-day notes | A block on the resort page with rules of thumb: gusts that often put upper lifts on hold, snow or rain in lift hours, deep cold. Never change a score | `src/powder_atlas/context/lift_notes.py`, `web/src/views/liftNotesBlock.ts` | Tested. Thresholds are rules of thumb, not checked with resort staff |
 | Trip planner (beta) | Which resorts you can reach on a weekend from London. No flights or prices | `logistics/`, `web/public/logistics/` | Tested. Assumptions for times and buffers |
-| Evaluation | First observation check, density dataset, density model study | `evaluation/`, `ml/`, `docs/evaluation/` | Done once, honestly. See below |
+| Ground evidence for the thin-cover rule | The early-season gate (new snow over bare ground) reads the French bulletins' snow-depth tables from the cache when they are at most 7 days old, else the weather model's cell depth (threshold 5 cm), else the snow our own model keeps below the powder. Adds optional `ground_depth_cm`, `ground_depth_source` and `ground_depth_date` to each day's band summary. The UI shows it only inside the why-sentence | `src/powder_atlas/snow/ground.py`, `snow/snapshot.py`, [evaluation 08](evaluation/08_ground_evidence.md) | Tested. Thresholds are HEURISTIC; nothing compared with ground observations |
+| Precipitation rule for Utah | In the Utah plan only: a complete past day on which HRRR gives exactly 0.0 mm and two other models each give more than 1 mm takes the median of those two. A note names the days. Other plans unchanged | `src/powder_atlas/fetch/blend.py`, `fetch/plan.py`, [evaluation 07](evaluation/07_precipitation_blend.md) | Tested. Passed its acceptance test on two December storms at four stations |
+| Deployment | `Site` workflow (manual): avalanche step, forecast step, ensemble step, data check, web build, `check-dist`, optional deploy to Pages. Pages source is "GitHub Actions". No schedule | `.github/workflows/site.yml` | Run on GitHub; first deploy 2026-12-21. Site audited (below) |
+| Evaluation | First observation check, density dataset, density model study, band-temperature experiment, second observation check, precipitation study, ground-evidence study | `evaluation/`, `ml/`, `docs/evaluation/` | Notes 01 to 08. See below |
 | Density model | Statistical model for new-snow density | `ml/` | Evaluated. Not used: nothing passed |
-| CI and workflows | `ci.yml` on every push; `site.yml` manual build and optional publish | `.github/workflows/` | CI runs. `site.yml` never run |
+| CI and workflows | `ci.yml` on every push; `site.yml` manual build and optional publish | `.github/workflows/` | Both have run on GitHub |
 | Docs | Design, research, evaluation, roadmap, first tasks | `docs/` | Written and cross-checked once |
 
 ## What was verified, and how
 
-Counts are from fresh runs on 2026-11-30.
+Counts are from fresh runs on 2026-12-21, except the front-end count (see below).
 
-- **Python tests:** 1,309 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** 740 passed (`npm --prefix web test`).
+- **Python tests:** 1,380 passed (`uv run --all-groups pytest -q`).
+- **Front-end tests:** about 745 (2026-12-21 morning). Not re-run for this update: the front end was being changed while this file was written.
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
+- **Measured audit of the public site (2026-12-21).** Lighthouse, mobile profile, scored 99 to 100 in performance, accessibility, best practices and SEO on the home, outlook, resort and how-it-works pages. An automated accessibility scan (axe) found nothing serious. The site has page metadata, a web manifest, `robots.txt` and a 404 page, and data is fetched fresh after a redeploy.
+- **Deployed site read in a real browser (2026-12-21):** 36 resorts listed, the map shown, no console errors. Read as text and numbers, not judged by eye.
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
   Python suite with all dependency groups, failing on any skip not on a short
   allow-list; a test that fails on duplicate test-file names; for the web, `eslint`,
@@ -111,8 +121,10 @@ Counts are from fresh runs on 2026-11-30.
   checksums, not by eye.
 - **Reviews:** five independent reviews (design documents, pipeline code, front
   end code, model code, late features). Findings and what happened to them are below.
-- **Observation check:** one comparison with SNOTEL gauges, French bulletin
-  snowfall and three Japanese stations. A sanity check only. Numbers below.
+- **Observation checks:** the first (late November) and a second, out-of-sample
+  check of the 30 November rules on ten December days ([06](evaluation/06_second_observation_check.md)),
+  against SNOTEL gauges, French bulletins and five Japanese stations. Sanity checks
+  only. Numbers below.
 - **Density study:** 3,883 measured Swiss new-snow events, with whole seasons and
   whole stations held out in turn.
 - **Transfer table** (trip planner road times) sanity-checked against known distances.
@@ -128,18 +140,36 @@ Counts are from fresh runs on 2026-11-30.
 Most important first.
 
 1. **Nobody has looked at the user interface.** Every check so far read the DOM,
-   the console and computed styles, or ran tests. The home page, resort page, 3D powder map, outlook grid, "How it works" page and trip planner have all never been seen by eye. Layout, spacing, colour and
-   readability may have flaws a person would see at once. This applies most of all to the new 3D map: whether the
+   the console and computed styles, or ran tests, and the Lighthouse and axe scores
+   say nothing about looks. The home page, resort page, 3D powder map, outlook grid, "How it works" page and trip planner have all never been seen by eye. Layout, spacing, colour and
+   readability may have flaws a person would see at once. This applies most of all to the 3D map: whether the
    coloured patches line up with the terrain, the opacity, whether the toolbar is
-   crowded on a phone, dark mode and full screen were never seen.
+   crowded on a phone, dark mode and full screen were never seen. The owners can
+   now look at the live site: https://chitintim.github.io/powder-atlas/.
 2. **The score has no ground truth.** The six component curves and most
    thresholds are marked HEURISTIC. The score has never been compared with how
    skiing actually felt. The ski-day diary is meant to fix this.
 3. **New-snow density is the weakest part.** The rule blend the pipeline uses
    is worse than a constant 10:1 on the Swiss measured data, and scores lean on it.
 4. **Mountain precipitation.** One weather-model grid cell feeds all three bands.
-   In one check the model total was 0.44 to 0.46 of the gauge at 3 of 4 Utah sites.
-   There is no correction for altitude.
+   There is no correction for altitude. Fixed on 2026-12-21: the Utah days on which
+   HRRR gave exactly 0.0 mm (a gap in its recent-past series) now take the median of
+   GFS and IFS ([07](evaluation/07_precipitation_blend.md)). Pooled December storm-day
+   ratio went from 0.38 to 0.49 against the gauges; it is still about half. Not fixed:
+   the coarse models under-predict at altitude (GFS and IFS give about 0.3 to 0.6 of the
+   gauges on wet days), the HRRR cells sit 200 to 260 m above the stations, gauge
+   undercatch of snow is not corrected, and the rule fires only on exact zeros. Two
+   resorts and two storms: thin evidence.
+   **Thin-cover rule.** The gate that caps the score for new snow over bare ground used
+   the weather model's cell depth below 30 cm, and wrongly capped high French resorts.
+   Fixed on 2026-12-21 for France: it now reads the bulletin snow-depth tables where
+   available ([08](evaluation/08_ground_evidence.md)). Not fixed: Japan and Utah have no
+   bulletin depth, so their evidence is still the coarse model cell, with a threshold
+   lowered from 30 cm to 5 cm. The Japanese best scores rose (for example Niseko 33
+   to 82) because a threshold fell, not because new evidence arrived. Note 08 says
+   whether a 27 cm cell at Niseko means a real base is UNVERIFIED. Nothing has been
+   compared with AMeDAS or SNOTEL snow depth. Above 2800 m (most French top bands) the
+   bulletin table does not reach.
 5. **Crust, wind and sun rules are untuned.** Sun crust may be over-called.
 6. **Model hand-over.** Where the weather model changes mid-forecast, band
    temperatures step by a median 1.4 to 2.2 K and up to 8.5 K at single resorts,
@@ -149,12 +179,14 @@ Most important first.
    acceptance test, so both are off. The largest steps come from bands that sit
    above both models' grid cells, where the two models describe the air
    differently. Forecast days 3 to 6 can show these steps.
-7. **One quiet stretch only.** The observation check covers one dry-ish 10-day
-   window. No snowy-week check. In today's real output the French weather-pattern
+7. **Two short, mostly quiet stretches only.** The two observation checks cover a
+   dry-ish late November and ten December days that were quiet in the French Alps and
+   Utah. No snowy-week check (the 19 to 21 December storm in France is after the newest
+   bulletin the feed has). In today's real output the French weather-pattern
    sentences appear on only 4 days (the rain-snow limit rule of thumb, at 4 resorts); the
    other French pattern rules have not been seen on real data. The Japanese forecaster-rule
    sentences appear on about 50 resort days.
-8. **Ensemble shares are raw.** Not calibrated, and the archive that could calibrate them has only just started to fill.
+8. **Ensemble shares are raw.** Not calibrated. The archive that could calibrate them holds 4 runs, three of them from 30 November (about a week ahead, before any observation held here), so no lead-time skill can be computed yet.
 9. **Trip planner is assumption-based.** Flight durations, buffers and the winter
    drive factor are assumed. Rail times for Honshu are missing. 57 road routes carry
    a winter-check note and need a person. No deep links.
@@ -163,8 +195,8 @@ Most important first.
     Japanese-language check of avalanche sources for Tohoku and other areas.
 11. **Licences.** DATA_LICENSES.md lists 16 unconfirmed items, for example the
     per-resort Mapterhorn credits and the FOSSGIS routing policy.
-12. **`site.yml` has never run on GitHub.** It would call Open-Meteo from a shared
-    CI address, which may be rate-limited.
+12. **No schedule.** `site.yml` has run on GitHub and published. It calls Open-Meteo
+    from a shared CI address, which may be rate-limited, and it runs only by hand.
 13. **Registry quirks.** Val d'Isere and Tignes share one OpenSkiMap area. Flaine
     covers the whole Grand Massif (its 682 m base is really Samoens). Piste data is
     sparse at Asahidake and Hakkoda.
@@ -207,7 +239,7 @@ about 7% better than the best constant when whole stations are held out, and it
 does worse than the blend on heavy snow. The rule blend stays for now. This is the
 top scientific open issue.
 
-**3. The model card ([model.json](../web/public/data/model.json)).** It counts 119 parameters, of which 110 are rules of thumb (HEURISTIC). That is the honest size of the tuning problem.
+**3. The model card ([model.json](../web/public/data/model.json)).** It counts 122 parameters, of which 113 are rules of thumb (HEURISTIC). That is the honest size of the tuning problem.
 
 **4. The design review ([review_2026-11-30.md](design/review_2026-11-30.md)).**
 40 findings, 4 of them blockers. All four blockers were applied or fixed. In the
@@ -225,6 +257,18 @@ and the 3D map). 1 blocker (weather-pattern rule sentences fired on days with al
 snow) and 14 major findings. All were applied: the context rules now need modelled snow,
 ensemble wording says "share of members", and the trip planner flags returns that only
 reach the airport at night.
+
+**7. The second observation check ([06](evaluation/06_second_observation_check.md), 2026-12-21).**
+Ten December days, the 30 November rules, model code unchanged. Short and mostly quiet; not a validation of the score.
+- Held up: the freezing level extended below the cell from the free air (mean error 177 m on 16 French resorts, against 329 m for the 2 m start and 302 m for cell height; still +110 m too high in cold columns); the fixed -6.5 K/km below the cell (beats the raw cell at all 4 Utah sites, MAE 2.0 to 4.3 K against 3.2 to 5.9 K; a cold bias of -1.4 to -4.3 K remains); the rain and snow split (right side of the French bulletin line in 134 of 150 band-stamps; Japan near 0 C 5 of 7 days, 2 too much snow).
+- Inconclusive: new snow below the cell in France (pooled ratio 1.04 at 1800 m, 0.99 at the nearest band, range 0.00 to 2.95, totals of 2 to 15 cm); the density rule (MAE 39 kg/m3 against 42 for a constant 100, 8 station-days).
+- Largest miss: Utah precipitation, 46.8 mm against 124.5 mm on storm days (ratio 0.38), which led to note 07. The band-temperature experiment of note 05 was re-run: do not adopt, keep the fixed lapse for now.
+
+**8. The precipitation study ([07](evaluation/07_precipitation_blend.md)).**
+HRRR gave exactly 0.0 mm on 13 and 14 Dec (and 28 Nov) while gauges rose 5 to 13 mm and GFS and IFS had precipitation. It is not our client, units or cell choice; the likely cause is a short-lead gap in HRRR's stitched past series (the exact mechanism is unverified). Rule a0 (adopted, Utah only): a complete past day with HRRR at exactly 0.0 mm and two other models each over 1 mm takes their median. December storm-day ratio 0.38 to 0.49, closer to 1 at all four stations, none above 1.05, no false alarms. Three other rules failed their tests. It fires only on exact zeros, so the 28 Nov case (HRRR 0.8 mm) is not repaired.
+
+**9. The ground-evidence study ([08](evaluation/08_ground_evidence.md)).**
+The weather model's cell depth read far under the bulletin tables (Val Thorens 29 cm against 80 to 110 cm, Alpe d'Huez 15 cm against 40 to 75 cm), so the old 30 cm gate capped high resorts with a real base. Now: bulletin table first, then the cell with a 5 cm threshold, then the snow our own model keeps below the powder. Gate cells firing on 21 Dec: 36 bands before, 22 after (France 0 to 16 bands, Japan down: Hokkaido 6 to 0, Niigata/Nagano 18 to 0, Tohoku 12 to 6). The 5 cm figure is not calibrated: no French case read under 15 cm, so the data cannot support a threshold.
 
 ## Decisions made, and why
 
@@ -260,10 +304,17 @@ reach the airport at night.
 13. **Ensemble stage writes separate files** with raw member shares, labelled uncalibrated.
 14. **Trip planner is a beta** on static data and editable assumptions. No flight
     times or prices: no key-less source exists.
-15. **GitHub Pages and scheduled refreshes are prepared, not enabled.** That is an
-    owner's click.
+15. **Deploy now, refresh by hand for now (2026-12-21).** The site is published on
+    GitHub Pages. No schedule until the owners decide on the Open-Meteo cost.
 16. **Keep the working name `powder-atlas`.** No collisions found on npm, PyPI or
     GitHub; alternatives are in [research 07](research/07_existing_tools_and_gap.md).
+17. **Precipitation substitution rule, Utah only (2026-12-21).** Narrowest rule that
+    passed: exact-zero HRRR past days take the median of two other models. Other plans
+    keep the original rule. One plan field (`precip_rule`) switches it off. Broader
+    rules (median of all models, HRRR's own day-1 forecast) failed their tests.
+18. **Ground evidence order (2026-12-21):** bulletin snow-depth table (at most 7 days
+    old), then the model cell (threshold 5 cm), then our own snow below the powder.
+    The thresholds are HEURISTIC. Only the depth table is read from the bulletin.
 
 ## Open questions for the two of us
 
@@ -273,51 +324,45 @@ reach the airport at night.
 - Use the live avalanche.report aggregate if its licence can be confirmed (ask them)?
   It would make French bulletins current instead of two days old.
 - Ungroomed and backcountry-tagged runs: show at all? (Off by default now.)
-- Show the two Utah benchmark resorts publicly, or keep them for validation only?
+- Show the two Utah benchmark resorts publicly, or keep them for validation only? (They are public now.)
 - Is the trip planner worth pursuing with no flight data? Would a bring-your-own-key
   mode be acceptable later? (Candidates are in research 09 and design 07; none used.)
 - Keep the name `powder-atlas`?
 - Lift-day notes (gusts that often put upper lifts on hold, snow or rain during lift hours, deep cold) are built as rules of thumb. Are the thresholds (50 and 70 km/h gusts, 5 cm, -20 C) sensible for the resorts you know?
-- Refresh cadence if deployed: 2 to 4 runs a day fit the free tier (about 750
-  weighted calls per full run with the ensemble, of 10,000 a day). That tier is for
-  non-commercial use.
+- A schedule for the Site workflow (for example every 6 hours: about 750 weighted Open-Meteo calls per run, 3,000 a day of the 10,000 free)? The free tier is for non-commercial use.
+- Is 5 cm the right model-cell threshold for the thin-cover rule in Japan and Utah? (evaluation 08)
 
 ## Needs an owner's click or decision
 
-Nothing in this list has been done.
+Pages is enabled and the site is published. None of the items below has been done.
 
-- **Enable GitHub Pages.** Repository Settings, Pages, Build and deployment,
-  Source: choose "GitHub Actions". Then Actions tab, "Site", Run workflow, tick
-  "publish", Run workflow. (From the header of `.github/workflows/site.yml`.) Until
-  then, run it without "publish": it builds and uploads a downloadable artifact only.
-- **Any schedule** for the `Site` workflow. Think about the Open-Meteo allowance first.
+- **A refresh schedule** for the `Site` workflow (or keep running it by hand). Think about the Open-Meteo allowance first.
 - **Licence confirmations** for the 16 unconfirmed items in DATA_LICENSES.md.
-- **A human look at the site** in a browser, on a phone and a laptop.
+- **A human look at the live site** (https://chitintim.github.io/powder-atlas/) on a phone and a laptop.
 - **By-hand checks of the trip planner**: timetables, buffers, rail times, the 57
   winter-flagged routes (FIRST_TASKS task 13).
 - **Any account or API key.** None is used anywhere.
 
 ## Next five steps
 
-1. Look at the site, the 3D map above all, on a phone and a laptop. Fix what looks wrong.
-2. Decide the interim density rule and rerun the density experiments
+1. Look at the live site on a phone and a laptop, the 3D map above all, and say what is wrong.
+2. Decide on a refresh schedule for the Site workflow (or keep it manual).
+3. Decide the interim density rule and rerun the density experiments
    ([FIRST_TASKS](FIRST_TASKS.md) tasks 2 and 3).
-3. Start the ski-day diary. The forecast archive now exists and fills with every
-   online run (pipeline and ensemble), so run the pipeline from the first snowy
-   week and the score and the ensemble can be checked later by lead time.
 4. Work on precipitation at altitude against SNOTEL gauges and French bulletin
    snowfall (task 6).
-5. Decide on deployment (Pages and a schedule) once steps 1 and 2 are done.
+5. Once a schedule exists and the archive holds two snowy weeks, write the first
+   lead-time skill report. Without a schedule the archive fills only when someone runs the pipeline.
 
 ## Where to read more
 
 - [README.md](../README.md): what it is, quick start, how the score works
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with reasons
-- [FIRST_TASKS.md](FIRST_TASKS.md): 15 starter tasks with sizes
+- [FIRST_TASKS.md](FIRST_TASKS.md): 16 starter tasks with sizes
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit
 - [design/02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec, with worked examples
 - [design/review_2026-11-30.md](design/review_2026-11-30.md): the design review and its Resolution
 - [design/10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive
-- [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md), [04_model_handover.md](evaluation/04_model_handover.md), [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md)
+- [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md), [04_model_handover.md](evaluation/04_model_handover.md), [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md), [06_second_observation_check.md](evaluation/06_second_observation_check.md), [07_precipitation_blend.md](evaluation/07_precipitation_blend.md), [08_ground_evidence.md](evaluation/08_ground_evidence.md)
 - [DATA_LICENSES.md](../DATA_LICENSES.md): every data source, credit string and unconfirmed item
 - [CONTRIBUTING.md](../CONTRIBUTING.md)

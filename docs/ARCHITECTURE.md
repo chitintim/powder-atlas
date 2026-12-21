@@ -1,6 +1,6 @@
 # Architecture
 
-How the code fits together, checked 2026-11-30 against the code as it is. The spec for the model is
+How the code fits together, first checked 2026-11-30 against the code, updated 2026-12-21. The spec for the model is
 [02_powder_quality_model.md](design/02_powder_quality_model.md); the file formats are in
 [00_contract_v0.md](design/00_contract_v0.md). This page is the map.
 
@@ -34,6 +34,8 @@ flowchart LR
   ENS --> PJ["web/public/data/probability/id.json"]
   BRA["Météo-France BRA XML"] --> AVA["avalanche: ingest,<br/>match massif, expiry"]
   AVA --> AVJ["web/public/data/avalanche/id.json"]
+  BRA -.cached XML, snow-depth tables.-> GRD["snow.ground:<br/>ground evidence for<br/>the thin-cover gate"]
+  GRD --> STATE
   OSM["OpenSkiMap dumps"] --> TER["terrain.build"]
   DEM["Mapterhorn DEM tiles"] --> SLP["terrain.slope"]
   TER --> TJ["web/public/terrain/id.json<br/>committed"]
@@ -66,9 +68,9 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 | Package | What it does | Entry points | Main tests |
 |---|---|---|---|
 | `registry` | Builds and loads the resort list: OpenSkiMap areas, Wikidata names, DEM check. | `python -m powder_atlas.registry.build`; `load_registry()` | `tests/registry/` |
-| `fetch` | Per-region model plan (10 days back, 8 ahead), Open-Meteo client with cache, a daily and hourly budget guard shared across processes, per-hour blend of models into one `ResortForecast`. `ensemble.py` is the client for the 51-member ensemble. | `python -m powder_atlas.fetch.run`; `plan.py`, `blend.py`, `ensemble.py` | `tests/fetch/` |
+| `fetch` | Per-region model plan (10 days back, 8 ahead), Open-Meteo client with cache, a daily and hourly budget guard shared across processes, per-hour blend of models into one `ResortForecast`. The blend has a precipitation rule per plan (`RegionPlan.precip_rule`): the default takes the first model; the Utah plan uses `past_artefact_median` (`apply_precip_rule` in `blend.py`), which replaces a complete past day on which HRRR gives exactly 0.0 mm and two other models each give more than 1 mm with their median, and records which hours were substituted. `ensemble.py` is the client for the 51-member ensemble. | `python -m powder_atlas.fetch.run`; `plan.py`, `blend.py`, `ensemble.py` | `tests/fetch/` |
 | `physics` | Pure numpy functions: wet-bulb, rain/snow split, new-snow density, wind transport, solar, energy, settling, albedo, vertical profile. Constants with sources. | imported by `snow` | `tests/physics/` |
-| `snow` | Band meteorology (weather at each band height), the hourly cell state machine, snapshot at 09:00. All tunable numbers are in `params.py`. | `bandmet.py`, `model.py`, `params.py` | `tests/snow/` |
+| `snow` | Band meteorology (weather at each band height), the hourly cell state machine, snapshot at 09:00. All tunable numbers are in `params.py`. `ground.py` is the ground-evidence step for the thin-cover gate: it reads the cached bulletin snow-depth tables (offline, at most 7 days old), falls back to the model cell depth (5 cm threshold), then to the snow our own model keeps below the powder; the result goes into the snapshot and the optional `ground_depth_*` fields. | `bandmet.py`, `model.py`, `ground.py`, `params.py` | `tests/snow/` |
 | `score` | Six components and the score, class table and flags, plain-English text and day confidence. | `components.py`, `classify.py`, `explain.py` | `tests/score/` |
 | `context` | A few factual sentences per day on the weather pattern (wind, warming, foehn and similar). Description only: never touches a score, class, flag or confidence. | `day_context()` | `tests/context/` |
 | `export` | Runs the model for one resort, validates against pydantic models of the contract, writes JSON atomically. `model_card.py` writes `model.json`: the component curves sampled from the real functions, the density rules and every parameter with its basis. | `build_resort()`, `model_card.py` | `tests/export/` |
@@ -78,7 +80,7 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 | `avalanche` | Finds Météo-France BRA bulletins, parses them, maps resorts to massifs, decides current or expired, writes one file per resort. A bulletin that cannot be parsed completely becomes a link. Links only for Japan and Utah; elsewhere the "no bulletin source" wording. | `python -m powder_atlas.avalanche.run` | `tests/avalanche/` |
 | `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles (`slope.py`, checked by `slope_check.py`), and zone rasters (`zones.py`, checked by `zones_check.py`) that give each patch of ground its elevation band and facing direction. | `terrain.build`, `terrain.slope`, `terrain.zones` | `tests/terrain/` |
 | `logistics` | Gateway airports (OurAirports), road transfers routed once on the FOSSGIS OSRM server, winter-pass flags. Writes the committed `transfers.json` for the trip planner. Rail times are not in it. | `python -m powder_atlas.logistics.build` | `tests/logistics/` |
-| `evaluation` | The first observation check: SNOTEL, BRA and AMeDAS compared with cached model output. Reads caches only; never calls Open-Meteo. | `python -m powder_atlas.evaluation.first_check` | `tests/evaluation/` |
+| `evaluation` | The observation checks: SNOTEL, BRA and AMeDAS compared with cached model output (`first_check`, `second_check`), plus the band-temperature and precipitation-blend studies. Reads caches only; the studies' optional probe flags make a few small API calls. | `python -m powder_atlas.evaluation.first_check`, `second_check`, `precip_blend_study` | `tests/evaluation/` |
 | `ml` | The density dataset (SLF Switzerland, SNOTEL, Open-Meteo features) and the density model evaluation (ridge, additive and boosted models against the rules). Offline only. No model passed the acceptance rule, so nothing is exported or used. | `build_dataset`, `stage2`, `stage2_report` | `tests/ml/` |
 
 Front end, in `web/src/`: `data/` (load and validate the JSON, including probability and logistics),
@@ -137,14 +139,14 @@ Everything under `data/cache/` is git-ignored. Delete a folder to force a refres
 | `forecast/` (ensemble answers) | raw ensemble responses, kept 3 h |
 | `registry/`, `terrain/`, `dem/` | registry sources, filtered OpenSkiMap features, DEM tiles |
 | `logistics/` | raw routing answers, airport rows |
-| `avalanche/` | BRA XML, listings, URL checks |
+| `avalanche/` | BRA XML, listings, URL checks (the XML is also read offline by `snow/ground.py`) |
 | `evaluation/`, `ml/` | observation downloads and request ledger; labels, features, parquet |
 
 ## The commands that run everything
 
 ```bash
+uv run python -m powder_atlas.avalanche.run   # bulletins -> web/public/data/avalanche/ (first: the pipeline reads their depth tables)
 uv run python -m powder_atlas.pipeline        # forecasts (online, about 380 weighted calls) -> web/public/data/
-uv run python -m powder_atlas.avalanche.run   # bulletins -> web/public/data/avalanche/
 uv run python -m powder_atlas.probability.run # ensemble (online, about 370 weighted calls) -> web/public/data/probability/
 npm --prefix web run dev                      # the site at http://localhost:5173
 ```
@@ -152,5 +154,5 @@ npm --prefix web run dev                      # the site at http://localhost:517
 Add `--offline` to each (and `--allow-stale` to the pipeline) to rebuild from the cache without any network.
 `fetch.run` alone only fills the cache. The logistics file is not part of a refresh: it is committed, and
 `logistics.build` runs only when a resort or gateway changes. The manual workflow `.github/workflows/site.yml`
-does the same steps in CI (the ensemble step may fail without stopping the build, with `npm run build` instead
-of `dev`) and uploads the site; publishing to Pages is an opt-in input and needs the owner to enable Pages.
+does the same steps in CI in the same order (avalanche, forecast, ensemble, data check, `npm run build`, `check-dist`; the ensemble step may fail without stopping the build) and uploads the site.
+With the `publish` input ticked it also deploys to GitHub Pages: the site is live at https://chitintim.github.io/powder-atlas/ (Pages source "GitHub Actions"). There is no schedule, so each refresh is a manual run.

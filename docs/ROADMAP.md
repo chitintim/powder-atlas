@@ -1,19 +1,30 @@
 # Roadmap
 
-Updated 2026-11-30. Three horizons: Now, Next, Later. Each line says what and why.
+First written 2026-11-30; updated 2026-12-21. Three horizons: Now, Next, Later. Each line says what and why.
 The "why" comes from the [design review](design/review_2026-11-30.md), the
 [first observation check](evaluation/02_first_observation_check.md), the
+[second observation check](evaluation/06_second_observation_check.md), the
 [density model evaluation](evaluation/03_density_model.md) and the
 [evaluation plan](design/05_evaluation_plan.md). "Suits" names who it is naturally
 a fit for, only where that is obvious. Starter versions of several items are in
 [FIRST_TASKS.md](FIRST_TASKS.md).
 
-The honest picture: the pipeline and the site work, locally. The scores are a physics-based first version that has been
-checked once (and re-run after fixes), on a quiet stretch, with almost no snow to check. The first real test of a part of the model, the density
+The honest picture: the pipeline works and the site is live at https://chitintim.github.io/powder-atlas/, refreshed by hand. The scores are a physics-based first version that has been
+checked twice, on quiet stretches, with little snow to check. The first real test of a part of the model, the density
 rule, failed: a constant 10:1 beats it on the Swiss measured data. Most of the work below is about finding out how
 good the numbers are, and making them better where they are not.
 
-## Done on day one
+## Done on 2026-12-21
+
+- **Deployed.** The site is published on GitHub Pages by the manual `Site` workflow (Pages source: "GitHub Actions"). No schedule.
+- **Measured front-end audit.** Lighthouse (mobile profile) 99 to 100 in performance, accessibility, best practices and SEO on the home, outlook,
+  resort and how-it-works pages; an automated accessibility scan (axe) with no serious findings; page metadata, a web manifest, `robots.txt`,
+  a 404 page; data fetched fresh after a redeploy.
+- **Second observation check** ([06](evaluation/06_second_observation_check.md)): the 30 November rules on ten December days. Four held up, two inconclusive. Utah storm-day precipitation was 0.38 of the gauges.
+- **Precipitation artefact rule** ([07](evaluation/07_precipitation_blend.md)): Utah only; December storm-day ratio 0.38 to 0.49. The coarse-model under-prediction at altitude is not fixed.
+- **Ground evidence for the thin-cover rule** ([08](evaluation/08_ground_evidence.md)): French bulletin snow-depth tables first, then the model cell (5 cm), then our own snow below the powder.
+
+## Done on 2026-11-30
 
 - Resort registry (36 areas), fetch and blend of weather models (10 days back, 8 ahead), band meteorology, the
   snow-surface model, score, explanations and JSON export.
@@ -43,7 +54,13 @@ good the numbers are, and making them better where they are not.
 
 ## Now (this month, the season is starting)
 
-- **Look at the 3D map and tune it by eye.** Whether the coloured patches line up with the terrain, the opacity,
+- **Decide on a refresh schedule for the `Site` workflow.** Today each refresh is a manual run, so the public data can be days old.
+  A run costs about 750 weighted Open-Meteo calls with the ensemble; every 6 hours is 3,000 a day of the 10,000 free.
+- **Look at the live site and fix it by eye.** Phone and laptop, 3D map above all. The Lighthouse and axe scores say nothing about how it looks.
+- **Show ground evidence in the band table.** `ground_depth_cm`, `ground_depth_source` and `ground_depth_date` are in the data but the UI shows them only inside the why-sentence.
+- **Validate the Japan and Utah thin-cover threshold** (5 cm of model-cell depth) against AMeDAS and SNOTEL snow depth. The Japanese scores rose on 21 December because a threshold fell, not because new evidence arrived. FIRST_TASKS task 16.
+- **Re-run the evaluation-05 experiment on the next storm cycle.** Note 06 recommends keeping the fixed 6.5 K/km lapse for now: the one gain (0.2 to 0.6 K in 17 to 19 hours) was too small.
+- **The 3D map specifically.** Whether the coloured patches line up with the terrain, the opacity,
   the toolbar on a phone, dark mode and full screen have never been seen, only checked by reading the page.
 
 - **Decide what the pipeline uses for density.** The rule blend is worse than a constant 10:1 on the Swiss measured
@@ -51,7 +68,7 @@ good the numbers are, and making them better where they are not.
   by region, and a refit of one rule, with a small study, then change the pipeline. This is the largest known error in
   the model. [FIRST_TASKS.md](FIRST_TASKS.md) task 2 (and task 3 for the longer fix).
 - **Precipitation at altitude.** One model grid cell feeds all three bands, and mountain snowfall is probably
-  under-forecast. The check found no consistent factor yet (one missed event dominates). Study it against SNOTEL
+  under-forecast. Utah days on which HRRR gave exactly 0.0 mm are now repaired (note 07); what remains is the under-prediction at altitude (GFS and IFS about 0.3 to 0.6 of the gauges on wet days). The check found no consistent factor yet (one missed event dominates). Study it against SNOTEL
   gauges and BRA daily snow, then fit `precip_scale_by_band` (currently 1, 1, 1) per elevation class, or add a
   downscaling or bias-correction step. Needs more storms. Evaluation plan §3.
 - **The model hand-over step.** Where the forecast switches weather model, band temperatures step by a median 1.4 to
@@ -64,8 +81,8 @@ good the numbers are, and making them better where they are not.
   height. Adopt only if temperature error in precipitation hours is lower at 6 of 8 SNOTEL and French stations, snow
   ratios move nearer 1 with no resort worse by 0.15, and Utah is no worse. [Evaluation 05](evaluation/05_band_temperature_below_cell.md) §7;
   FIRST_TASKS task 14.
-- **Validate the freezing level rule on a new period.** It was chosen on 9 days and 16 French resorts, so it is not yet
-  validated. [Check addendum](evaluation/02_first_observation_check.md).
+- **Freezing level rule: one more period.** It held up on the second check (mean error 177 m, against 164 m on the data it was tuned on; still +110 m too high in cold columns),
+  but both periods were quiet. [Note 06](evaluation/06_second_observation_check.md).
 - **Calibrate the ensemble from the archive.** The "chance of fresh snow" is a raw share of 51 members, probably
   too sure (under-dispersed) and without mountain detail. Runs are now archived; match them to observations, and report
   reliability before any wording says "probability". FIRST_TASKS task 12.
@@ -82,13 +99,11 @@ good the numbers are, and making them better where they are not.
   from the cell beat our band interpolation. Find out whether it is the HRRR cell, sensor heating, or our
   extrapolation. A fixed standard lapse below the grid cell is now used. It improved Les Deux Alpes (new snow 0 to 4 cm, bulletin 34 to 74 cm,
   still far too low) and three Utah sites; La Grave got worse, mostly a height effect. See the check addendum and evaluation 05.
-- **Repeat the observation check after the first real storm cycle.** The first check had one snowy event per
-  region and mostly zero against zero. Repeat once there are more than 5 snow days per region and report ratios
-  with ranges ([check, §8 item 5](evaluation/02_first_observation_check.md)).
+- **Repeat the observation check after the first real storm cycle.** Both checks had few snowy events and mostly small totals. The `second_check` code re-runs offline with `--end`;
+  repeat once there are more than 5 snow days per region and the French bulletin feed is current, and report ratios
+  with ranges ([note 06, §11](evaluation/06_second_observation_check.md)). Also: a cross-model precipitation check for Utah and point observations in France.
 - **Licence items still unconfirmed.** Mapterhorn credits per resort; JMA and Météo-France terms through
   Open-Meteo; the FOSSGIS routing policy; OurAirports wording; ECMWF terms; any affiliate link. List: [DATA_LICENSES.md](../DATA_LICENSES.md).
-- **Publish a first version.** The workflow `site.yml` is ready (manual; publishing is an opt-in input). It needs the
-  repository owner to enable GitHub Pages and press Run. A schedule is a separate decision (see Next).
 
 ## Next (a few weeks)
 
@@ -104,14 +119,13 @@ good the numbers are, and making them better where they are not.
 - **More open ground truth.** SNOTEL (many more Utah, Colorado sites), AMeDAS depth and 24 h snow in Japan, BRA
   daily new snow and `ENNEIGEMENT` in France, and Météo-France daily station CSVs for a real French density proxy.
   All key-less; check each licence first.
-- **Base depth and what lies underneath.** `underneath` uses a constant for an unknown base and a model depth
-  gate. The BRA snow-depth tables give real depths by massif and elevation; use them to initialise or check the
-  early-season base. Spec §11.
+- **Base depth and what lies underneath.** The thin-cover gate now reads the BRA snow-depth tables (note 08), but only as evidence for a cap, not as a base depth, and not above 2800 m. Use them to initialise or check the
+  early-season base, and find a depth source for Japan and Utah. Spec §11.
 - **Learned favourable wind sectors.** Which wind direction loads which aspects differs per resort and terrain.
   Learn it from five years of history, for example from the cells that lost or gained snow. Suits: data science.
-- **Scheduled refresh.** Four runs a day of the pipeline (about 380 calls) would use about 15 percent of the free daily
+- **Scheduled refresh, once decided.** Four runs a day of the pipeline (about 380 calls) would use about 15 percent of the free daily
   allowance; adding the ensemble stage doubles that. The allowance is per IP address and shared CI addresses can be
-  limited sooner. A schedule in `site.yml` is the owner's choice.
+  limited sooner. Adding the schedule to `site.yml` follows the decision under Now.
 - **Explain the density estimate.** Show the three rule densities and their spread as a "why this density?" panel.
   The depth range is already shown from `powder_depth_low_cm` and `powder_depth_high_cm`.
 - **Trip planner, next steps.** Rail legs from timetables, a Japan week mode, and a decision on any bring-your-own-key
@@ -140,10 +154,10 @@ good the numbers are, and making them better where they are not.
 These are the owner's or need a human reading. Full list: [DATA_LICENSES.md](../DATA_LICENSES.md), "Unconfirmed items".
 
 - Mapterhorn upstream credits per resort, and its hot-linking policy.
-- Open-Meteo upstream terms for JMA and Météo-France data; re-read before a public launch.
+- Open-Meteo upstream terms for JMA and Météo-France data; re-read now that the site is public.
 - The FOSSGIS OSRM usage policy and the OurAirports wording; ECMWF's own terms for the ensemble.
 - Whether any affiliate or booking link would breach Open-Meteo's non-commercial terms. Ask before adding one.
 - The ODbL reading of which files are derived databases has had no legal review.
 - SLF, SNOTEL and JMA credits must appear in the app before anything trained or checked on them is shown.
-- Enabling GitHub Pages, and whether to add a schedule.
+- Whether to add a schedule to the `Site` workflow.
 - Name: "powder-atlas" is a working name.

@@ -22,7 +22,7 @@ our own files and map tiles.
 | E | Ensemble outlook | `fetch/ensemble.py`, `probability/` | Open-Meteo ensemble API (ECMWF, 51 members); cached band humidity and wind from stage 1 | `web/public/data/probability/{resort_id}.json`, `index.json`; raw member shares, not calibrated | each refresh, optional |
 | T | Terrain build | `terrain/` | OpenSkiMap runs and lifts dumps, Mapterhorn tiles | `web/public/terrain/{id}.json` and `terrain/slope/{id}.png` (committed) | by hand, rarely |
 | L | Logistics build | `logistics/` | `registry/gateways.json`, OurAirports, Wikidata, FOSSGIS OSRM | `web/public/logistics/transfers.json` (committed) | by hand, once per resort or gateway change |
-| A | Avalanche ingest | `avalanche/` | data.gouv BRA files, massif polygons, `registry/avalanche_regions.json` | one file per registry resort, `web/public/data/avalanche/{resort_id}.json` (36 files; `00_contract_v0.md`, "Avalanche files") | each refresh |
+| A | Avalanche ingest | `avalanche/` | data.gouv BRA files, massif polygons, `registry/avalanche_regions.json` | one file per registry resort, `web/public/data/avalanche/{resort_id}.json` (36 files; `00_contract_v0.md`, "Avalanche files"); the cached bulletin XML also feeds stage 3 as ground evidence (`snow/ground.py`), so this stage runs before stage 1 | each refresh |
 | M | Density dataset and model evaluation | `ml/` | SLF EnviDat, SNOTEL, Open-Meteo historical APIs | tables and notes in `docs/evaluation/`. No model file: none passed the acceptance rule (decision D9) | offline, by hand |
 
 Stage 0, the registry, is done. Stage 1 in detail (decisions D3 and D4):
@@ -88,7 +88,7 @@ flowchart TD
   HIST[(SLF EnviDat, SNOTEL, Open-Meteo history)] --> ML[density evaluation, offline]
   ML -. no model passed: not wired in .-> PHYS
   DATA --> SITE[Vite build, base ./]
-  TJSON --> SITE --> PAGES[GitHub Pages - not enabled]
+  TJSON --> SITE --> PAGES[GitHub Pages - published, manual refresh]
   TILES[(OpenFreeMap, Mapterhorn tiles)] --> BROWSER[browser]
   PAGES --> BROWSER
 ```
@@ -217,9 +217,9 @@ Targets are design estimates from the contract examples, not measurements.
 
 ## 8. Refresh cadence
 
-Now: manual only, a local run or the `Site` workflow (`workflow_dispatch`, decision D2).
+Now: manual only, a local run or the `Site` workflow (`workflow_dispatch`, decision D2). The public site is published and each refresh is a manual run of that workflow, so its data can be days old (the page shows the age). A schedule has not been decided (see below).
 
-Later, a schedule, which needs the owner's go-ahead. Four runs a day, about 3
+Later, a schedule, which needs the owner's go-ahead. One option on the table: every 6 hours, which is four runs a day. A run is about 750 weighted calls with the ensemble stage (about 380 forecast plus about 370 ensemble), so 3,000 a day of the 10,000 free. Four runs a day, about 3
 hours after the 00, 06, 12 and 18 UTC model runs (research 01 §10.1), such as
 03:17, 09:17, 15:17 and 21:17 UTC, waiting 10 minutes or more after a model
 shows as available (research 01 §2.1, S11). Maybe only in the ski season. Why
@@ -236,8 +236,9 @@ Built: one manual workflow, `.github/workflows/site.yml` (named `Site`), trigger
 schedule and no secrets. What it does:
 
 1. Check out; set up uv and Node.
-2. Run the pipeline for all resorts, then the avalanche stage, then the ensemble
-   stage (`continue-on-error`: without it the pages simply have no ensemble
+2. Run the avalanche stage first (its bulletin snow-depth tables are ground
+   evidence for the forecast step), then the pipeline for all resorts, then the
+   ensemble stage (`continue-on-error`: without it the pages simply have no ensemble
    block).
 3. Check the data: `index.json` exists, at least 30 resorts and 30 resort files,
    and no resort file is `stale`; print the avalanche statuses.
@@ -253,19 +254,20 @@ fallback, and per-resort fallback to last-good files in CI. A resort that fails
 in the pipeline keeps its previous file locally (`status: "stale"`); in CI a
 stale file fails the check.
 
-Status: **Pages is not enabled and nothing is published.** Without `publish`
-the workflow works with Pages switched off. To publish, the owner does the clicks
-below first. The clicks come from general knowledge of GitHub, not the research. Check
-them against current GitHub documentation.
+Status: **deployed.** The site is published at https://chitintim.github.io/powder-atlas/
+(first deploy 2026-12-21, by a manual run with `publish` ticked). Pages is enabled
+with Source: **GitHub Actions**. There is no schedule, so the published data is as
+old as the last manual run. The cost of one run is about 750 weighted Open-Meteo
+calls (about 380 forecast, about 370 ensemble); the avalanche stage uses none.
+No analytics.
 
-1. Repository on GitHub, **Settings**, **Pages**.
-2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
-3. Check the repository is public (private may need a paid plan; unverified).
-4. **Settings**, **Actions**, **General**: workflows allowed to run.
-5. **Settings**, **Environments**, **github-pages**: keep the default rule, or
-   add the owner as required reviewer.
-6. **Actions** tab, **Site**, **Run workflow**, tick `publish`.
-7. Open the URL shown on the Pages settings page. No analytics.
+To refresh the site: **Actions** tab, **Site**, **Run workflow**, tick `publish`,
+**Run workflow**. Without `publish` the run only builds and uploads the artifact.
+
+The one-time setup that was needed (kept for a new repository): **Settings**,
+**Pages**, **Build and deployment**, Source **GitHub Actions**; the repository
+public; workflows allowed under **Settings**, **Actions**, **General**; the
+**github-pages** environment on its default rule.
 
 ## 10. Failure handling
 

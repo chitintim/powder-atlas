@@ -8,7 +8,7 @@ picture. New here? Read the root [README](../README.md), then
 
 - [STATUS.md](STATUS.md): the handover. What works, what was verified, what was decided.
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with the reason for each item.
-- [FIRST_TASKS.md](FIRST_TASKS.md): fifteen starter tasks, from an afternoon to a couple of weekends.
+- [FIRST_TASKS.md](FIRST_TASKS.md): sixteen starter tasks, from an afternoon to a couple of weekends.
 - [ARCHITECTURE.md](ARCHITECTURE.md): data flow, packages, files, time zones, caches.
 - [../DATA_LICENSES.md](../DATA_LICENSES.md): every data source, its licence, the credit we show, and what is unconfirmed.
 - [../CONTRIBUTING.md](../CONTRIBUTING.md): set-up, the checks CI runs, branch and test rules.
@@ -54,6 +54,9 @@ Backtests and checks against observations. Failures are reported alongside succe
 - [03_density_model.md](evaluation/03_density_model.md): do statistical models beat the density rules? No model passed the acceptance rule; the rule blend is worse than a constant 10:1 on the Swiss data.
 - [04_model_handover.md](evaluation/04_model_handover.md): the temperature step where the forecast switches weather model, measured, with two corrections tried and not adopted.
 - [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md): why one resort seemed to lose snow after the lapse fix, and the experiment to run next.
+- [06_second_observation_check.md](evaluation/06_second_observation_check.md): an out-of-sample check of the 30 November rules on ten December days. Four rules held up, two were inconclusive; Utah storm-day precipitation was 0.38 of the gauges.
+- [07_precipitation_blend.md](evaluation/07_precipitation_blend.md): why the Utah blend is dry on some storm days (a gap in HRRR's recent-past precipitation) and the one narrow substitution rule adopted.
+- [08_ground_evidence.md](evaluation/08_ground_evidence.md): the thin-cover rule now reads the French bulletins' snow-depth tables, with a lower model-cell threshold elsewhere; the new optional `ground_depth_*` fields.
 - `figures/`: the plots used by the notes above.
 
 Anything unverified is marked as such. Keep files short and plain.

@@ -1,8 +1,8 @@
 # First tasks
 
-Fifteen starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
+Sixteen starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
@@ -144,7 +144,7 @@ code uses model minus observation. One regime, four sites: do not over-claim.
 **Why.** All bands share one grid-cell precipitation, so mountain snowfall is probably under-forecast and base
 snowfall over-forecast. `precip_scale_by_band` in `snow/params.py` is a hook set to 1, 1, 1.
 
-**Read first.** Spec §3 and §11, evaluation plan §3, check §6 (first bullet), `evaluation/snotel.py`, `evaluation/bra_obs.py`.
+**Read first.** Spec §3 and §11, evaluation plan §3, check §6 (first bullet), `evaluation/snotel.py`, `evaluation/bra_obs.py`, and [07_precipitation_blend.md](evaluation/07_precipitation_blend.md). Note 07 already repairs the Utah days on which HRRR gave exactly 0.0 mm (rule a0, Utah only); what remains is the coarse-model under-prediction at altitude (GFS and IFS about 0.3 to 0.6 of the gauges on wet days) and the HRRR cells sitting 200 to 260 m above the stations. Its section 8 lists a next experiment.
 
 **Do.** Compare model new-snow water with SNOTEL gauges (Utah) and BRA daily `NEIGEFRAICHE` (French massifs) by elevation, over
 whatever history the free sources hold (BRA from 2016). Use archived forecasts from the cache and, with the budget plan, the
@@ -197,12 +197,12 @@ SNOTEL for Utah as checks. Output a table of sectors per resort with intervals.
 
 **Why.** The first check found almost nothing to compare: one storm per region, mostly zero against zero. The re-run after the fixes (addendum) had the same few events, so the lapse and freezing-level rules were chosen and checked on the same 9 days and are still unvalidated.
 
-**Read first.** The whole of [02_first_observation_check.md](evaluation/02_first_observation_check.md), including §7 and §8.
+**Read first.** The whole of [02_first_observation_check.md](evaluation/02_first_observation_check.md), including §7 and §8, then [06_second_observation_check.md](evaluation/06_second_observation_check.md) (the second check, ten December days, mostly quiet; its §11 lists next checks) and notes [07](evaluation/07_precipitation_blend.md) and [08](evaluation/08_ground_evidence.md).
 
-**Do.** After a real snow cycle (more than 5 snow days per region), rerun `first_check` with `--fetch` (it has a budget of 60 requests; read the
-code first). Save AMeDAS maps while they exist (about 9 days). Report ratios with ranges, and the rain-snow split near 0 C.
+**Do.** After a real snow cycle (more than 5 snow days per region), rerun `second_check` (`uv run --group ml python -m powder_atlas.evaluation.second_check --end <date>`; `--fetch` allows missing requests, budget 90; read the
+code first). The French bulletin feed must hold the issues after the storm. Save AMeDAS maps while they exist (about 9 days). Report ratios with ranges, and the rain-snow split near 0 C.
 
-**Done when.** `docs/evaluation/NN_observation_check_<month>.md`, same format, with failures. Compare with the first note and its addendum, and say whether the freezing level error (164 m mean) and the below-cell lapse hold on the new period.
+**Done when.** `docs/evaluation/NN_observation_check_<month>.md`, same format, with failures. Compare with notes 02 and 06, and say whether the freezing level error (177 m mean on the second check, 164 m on the first) and the below-cell lapse hold on the new period.
 
 **Pitfalls.** Open-Meteo is never called by this code, and should not be. Use cached forecasts.
 
@@ -243,7 +243,7 @@ the validator and the types in one pull request.
 
 ## 12. Use the archive: first skill report (an afternoon, after the first snowy fortnight)
 
-**Why.** Every online pipeline run and ensemble run is now archived under `data/archive/` with lead times and a hash of the model parameters. The archive only fills when someone runs the pipeline, so run it through a snowy stretch. The "chance of fresh snow" is a raw share of 51 ensemble members and is not calibrated; only archived runs can show whether it is reliable.
+**Why.** Every online pipeline run and ensemble run is now archived under `data/archive/` with lead times and a hash of the model parameters. The archive only fills when someone runs the pipeline (there is no schedule yet, so each run of the `Site` workflow or of the pipeline by hand adds one; 4 runs so far, three of them from 30 November), so run it through a snowy stretch. The "chance of fresh snow" is a raw share of 51 ensemble members and is not calibrated; only archived runs can show whether it is reliable.
 
 **Read first.** [10_forecast_archive.md](design/10_forecast_archive.md), `src/powder_atlas/archive/` (`read.py` is the loader), [08_powder_day_probability.md](design/08_powder_day_probability.md) §5 and §6, evaluation plan §6.
 
@@ -279,7 +279,7 @@ confirm as unverified.
 
 **Why.** For bands far below the weather model's cell, the band temperature comes from the cell's 2 m value plus 6.5 K/km. It helped at Les Deux Alpes and three Utah sites, but La Grave got worse and the rule was picked on 9 days. A hypothesis (use the free-air profile in precipitation hours) was tried on paper, gave no net gain, and was not applied. It needs a different period.
 
-**Read first.** [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md) (all, §7 especially), the addendum of [02_first_observation_check.md](evaluation/02_first_observation_check.md), `snow/bandmet.py`, `src/powder_atlas/evaluation/band_temp_study.py`.
+**Read first.** [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md) (all, §7 especially), [06_second_observation_check.md](evaluation/06_second_observation_check.md) §8 (the experiment run once on ten December days: do not adopt, keep the fixed lapse for now; re-run on the next storm cycle), the addendum of [02_first_observation_check.md](evaluation/02_first_observation_check.md), `snow/bandmet.py`, `src/powder_atlas/evaluation/band_temp_study.py`.
 
 **Do.** After at least 5 snow days per region, run `uv run --group ml python -m powder_atlas.evaluation.band_temp_study` (offline, cached) to reproduce the note, then extend it as in §7: three rules (fixed 6.5 K/km, free-air in precipitation hours, moist-adiabatic) at station or bulletin height, on at least 8 SNOTEL sites plus Météo-France station data near a few resorts. Score France at 1800 m, not the nearest band.
 
@@ -300,3 +300,17 @@ confirm as unverified.
 **Done when.** A short note in `docs/evaluation/` with a table (resort, date, gust shown, lifts closed) and which thresholds you would change. Mark anything you could not confirm as unverified.
 
 **Pitfalls.** The gust is for the model cell, not the lift tower. Closures also depend on the operator, the lift type, and snow or avalanche work. Do not copy notices into the repo.
+
+---
+
+## 16. Is 5 cm the right model-cell threshold? (a weekend, by data)
+
+**Why.** The thin-cover rule caps the score of new snow over bare ground. Where there is no French bulletin table (Japan, Utah) the evidence is the weather model's cell snow depth, and the threshold is 5 cm (it was 30 cm). It is not calibrated: no French case read under 15 cm, and the Japanese best scores rose (for example Niseko 33 to 82) because the threshold fell, not because new evidence arrived.
+
+**Read first.** [08_ground_evidence.md](evaluation/08_ground_evidence.md) (all, §5 to §7), `src/powder_atlas/snow/ground.py`, `gate_model_cell_m` in `snow/params.py`, [06_second_observation_check.md](evaluation/06_second_observation_check.md) §10 point 6.
+
+**Do.** Compare the model cell's snow depth with the measured snow depth at our resorts: JMA AMeDAS hourly depth at Sukayu, Kutchan, Nozawa Onsen, Hakuba and Kimobetsu, and SNOTEL depth (element SNWD) at the four Utah stations. Use cached forecasts, no Open-Meteo calls. For cell readings of 0 to 30 cm, tabulate the measured depth and say which threshold would have separated "bare ground" from "a real base".
+
+**Done when.** A note in `docs/evaluation/` with the table, the threshold the data support (or "the data cannot say"), and a one-line change to `gate_model_cell_m` if you propose one.
+
+**Pitfalls.** The stations sit in valleys and the cell is a coarse average over peaks and valleys. Do not mix the 18 Dec bulletin evidence with the cell reading in one comparison. Mark anything you could not confirm as unverified.
