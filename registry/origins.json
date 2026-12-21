@@ -1,0 +1,728 @@
+{
+  "schema_version": 1,
+  "comment": "Hand-maintained input for powder_atlas.logistics.origins. Airport name, coordinates and country come from OurAirports by IATA code (never typed here). Time zones are IANA names hand-set per city (OurAirports has no time zone field). Every number in assumptions, gateway_classes, long_haul_hubs, home_to_airport_min and anchors is a hand-set rule of thumb, not a measurement and not a schedule.",
+  "timezone_source": "hand-set per origin city, 2026-12-21 (OurAirports has no time zone field)",
+  "groups": [
+    {
+      "id": "uk-ireland",
+      "label": "UK & Ireland"
+    },
+    {
+      "id": "europe",
+      "label": "Europe"
+    },
+    {
+      "id": "asia",
+      "label": "Asia"
+    },
+    {
+      "id": "australia",
+      "label": "Australia"
+    },
+    {
+      "id": "north-america",
+      "label": "North America"
+    },
+    {
+      "id": "already-there",
+      "label": "Already there"
+    }
+  ],
+  "assumptions": {
+    "flight_block": {
+      "short_max_km": 2000,
+      "short_ground_min": 35,
+      "short_speed_kmh": 700,
+      "long_ground_min": 45,
+      "long_speed_kmh": 800,
+      "why": "Rule of thumb: block minutes = ground_min + 60 * km / speed_kmh. Short branch up to short_max_km, long branch beyond. Calibrated by hand on the London anchors (short-haul within 6 min, London-Salt Lake City within 1 min). Not a timetable."
+    },
+    "connection": {
+      "extra_min": 150,
+      "regional_max_km": 1500,
+      "ultra_long_km": 9500,
+      "hub_long_km": 5500,
+      "why": "Rule of thumb, not schedule data. connection_likely is true when (1) the gateway is regional and the distance is over regional_max_km, or (2) the distance is over ultra_long_km, or (3) the gateway is international, the distance is over hub_long_km and the origin airport is not on the long_haul_hubs list. extra_min is the time one change of plane is assumed to add (the same 150 min the planner already uses for Japan)."
+    },
+    "default_home_to_airport_min": 60
+  },
+  "gateway_classes": {
+    "AKJ": "regional",
+    "AOJ": "regional",
+    "CMF": "regional",
+    "CTS": "international",
+    "GAJ": "regional",
+    "GNB": "regional",
+    "GVA": "international",
+    "HKD": "regional",
+    "HNA": "regional",
+    "HND": "international",
+    "KIJ": "regional",
+    "LYS": "international",
+    "MMJ": "regional",
+    "MXP": "international",
+    "NRT": "international",
+    "SDJ": "regional",
+    "SLC": "international",
+    "TOY": "regional",
+    "TRN": "international",
+    "ZRH": "international"
+  },
+  "air_origins": [
+    {
+      "id": "london",
+      "label": "London",
+      "group": "uk-ireland",
+      "country": "GB",
+      "timezone": "Europe/London",
+      "airports": [
+        "LHR",
+        "LGW",
+        "STN",
+        "LTN",
+        "LCY",
+        "SEN"
+      ],
+      "long_haul_hubs": [
+        "LHR"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "manchester",
+      "label": "Manchester",
+      "group": "uk-ireland",
+      "country": "GB",
+      "timezone": "Europe/London",
+      "airports": [
+        "MAN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "edinburgh",
+      "label": "Edinburgh",
+      "group": "uk-ireland",
+      "country": "GB",
+      "timezone": "Europe/London",
+      "airports": [
+        "EDI"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "birmingham",
+      "label": "Birmingham",
+      "group": "uk-ireland",
+      "country": "GB",
+      "timezone": "Europe/London",
+      "airports": [
+        "BHX"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "bristol",
+      "label": "Bristol",
+      "group": "uk-ireland",
+      "country": "GB",
+      "timezone": "Europe/London",
+      "airports": [
+        "BRS"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "dublin",
+      "label": "Dublin",
+      "group": "uk-ireland",
+      "country": "IE",
+      "timezone": "Europe/Dublin",
+      "airports": [
+        "DUB"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "amsterdam",
+      "label": "Amsterdam",
+      "group": "europe",
+      "country": "NL",
+      "timezone": "Europe/Amsterdam",
+      "airports": [
+        "AMS"
+      ],
+      "long_haul_hubs": [
+        "AMS"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "brussels",
+      "label": "Brussels",
+      "group": "europe",
+      "country": "BE",
+      "timezone": "Europe/Brussels",
+      "airports": [
+        "BRU"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "frankfurt",
+      "label": "Frankfurt",
+      "group": "europe",
+      "country": "DE",
+      "timezone": "Europe/Berlin",
+      "airports": [
+        "FRA"
+      ],
+      "long_haul_hubs": [
+        "FRA"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "munich",
+      "label": "Munich",
+      "group": "europe",
+      "country": "DE",
+      "timezone": "Europe/Berlin",
+      "airports": [
+        "MUC"
+      ],
+      "long_haul_hubs": [
+        "MUC"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "zurich",
+      "label": "Zurich",
+      "group": "europe",
+      "country": "CH",
+      "timezone": "Europe/Zurich",
+      "airports": [
+        "ZRH"
+      ],
+      "long_haul_hubs": [
+        "ZRH"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": [
+        "ZRH"
+      ]
+    },
+    {
+      "id": "paris",
+      "label": "Paris",
+      "group": "europe",
+      "country": "FR",
+      "timezone": "Europe/Paris",
+      "airports": [
+        "CDG",
+        "ORY"
+      ],
+      "long_haul_hubs": [
+        "CDG"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "copenhagen",
+      "label": "Copenhagen",
+      "group": "europe",
+      "country": "DK",
+      "timezone": "Europe/Copenhagen",
+      "airports": [
+        "CPH"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "stockholm",
+      "label": "Stockholm",
+      "group": "europe",
+      "country": "SE",
+      "timezone": "Europe/Stockholm",
+      "airports": [
+        "ARN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "barcelona",
+      "label": "Barcelona",
+      "group": "europe",
+      "country": "ES",
+      "timezone": "Europe/Madrid",
+      "airports": [
+        "BCN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "milan",
+      "label": "Milan",
+      "group": "europe",
+      "country": "IT",
+      "timezone": "Europe/Rome",
+      "airports": [
+        "MXP",
+        "LIN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": [
+        "MXP"
+      ]
+    },
+    {
+      "id": "hong-kong",
+      "label": "Hong Kong",
+      "group": "asia",
+      "country": "HK",
+      "timezone": "Asia/Hong_Kong",
+      "airports": [
+        "HKG"
+      ],
+      "long_haul_hubs": [
+        "HKG"
+      ],
+      "home_to_airport_min": 45,
+      "local_gateways": []
+    },
+    {
+      "id": "singapore",
+      "label": "Singapore",
+      "group": "asia",
+      "country": "SG",
+      "timezone": "Asia/Singapore",
+      "airports": [
+        "SIN"
+      ],
+      "long_haul_hubs": [
+        "SIN"
+      ],
+      "home_to_airport_min": 45,
+      "local_gateways": []
+    },
+    {
+      "id": "taipei",
+      "label": "Taipei",
+      "group": "asia",
+      "country": "TW",
+      "timezone": "Asia/Taipei",
+      "airports": [
+        "TPE"
+      ],
+      "long_haul_hubs": [
+        "TPE"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "seoul",
+      "label": "Seoul",
+      "group": "asia",
+      "country": "KR",
+      "timezone": "Asia/Seoul",
+      "airports": [
+        "ICN",
+        "GMP"
+      ],
+      "long_haul_hubs": [
+        "ICN"
+      ],
+      "home_to_airport_min": 75,
+      "local_gateways": []
+    },
+    {
+      "id": "shanghai",
+      "label": "Shanghai",
+      "group": "asia",
+      "country": "CN",
+      "timezone": "Asia/Shanghai",
+      "airports": [
+        "PVG",
+        "SHA"
+      ],
+      "long_haul_hubs": [
+        "PVG"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "bangkok",
+      "label": "Bangkok",
+      "group": "asia",
+      "country": "TH",
+      "timezone": "Asia/Bangkok",
+      "airports": [
+        "BKK",
+        "DMK"
+      ],
+      "long_haul_hubs": [
+        "BKK"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "osaka",
+      "label": "Osaka",
+      "group": "asia",
+      "country": "JP",
+      "timezone": "Asia/Tokyo",
+      "airports": [
+        "KIX",
+        "ITM"
+      ],
+      "long_haul_hubs": [
+        "KIX"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "sydney",
+      "label": "Sydney",
+      "group": "australia",
+      "country": "AU",
+      "timezone": "Australia/Sydney",
+      "airports": [
+        "SYD"
+      ],
+      "long_haul_hubs": [
+        "SYD"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "melbourne",
+      "label": "Melbourne",
+      "group": "australia",
+      "country": "AU",
+      "timezone": "Australia/Melbourne",
+      "airports": [
+        "MEL"
+      ],
+      "long_haul_hubs": [
+        "MEL"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "los-angeles",
+      "label": "Los Angeles",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/Los_Angeles",
+      "airports": [
+        "LAX"
+      ],
+      "long_haul_hubs": [
+        "LAX"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "san-francisco",
+      "label": "San Francisco",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/Los_Angeles",
+      "airports": [
+        "SFO"
+      ],
+      "long_haul_hubs": [
+        "SFO"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "seattle",
+      "label": "Seattle",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/Los_Angeles",
+      "airports": [
+        "SEA"
+      ],
+      "long_haul_hubs": [
+        "SEA"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "new-york",
+      "label": "New York",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/New_York",
+      "airports": [
+        "JFK",
+        "EWR",
+        "LGA"
+      ],
+      "long_haul_hubs": [
+        "JFK"
+      ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    }
+  ],
+  "already_there_origins": [
+    {
+      "id": "geneva",
+      "label": "Geneva",
+      "group": "already-there",
+      "country": "CH",
+      "starts": [
+        {
+          "code": "GVA",
+          "kind": "airport"
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at Geneva airport; the road rows are the whole journey."
+    },
+    {
+      "id": "lyon",
+      "label": "Lyon",
+      "group": "already-there",
+      "country": "FR",
+      "starts": [
+        {
+          "code": "LYS",
+          "kind": "airport"
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at Lyon-Saint-Exupery."
+    },
+    {
+      "id": "grenoble",
+      "label": "Grenoble",
+      "group": "already-there",
+      "country": "FR",
+      "starts": [
+        {
+          "code": "GNB",
+          "kind": "airport"
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at Grenoble-Isere."
+    },
+    {
+      "id": "chambery",
+      "label": "Chambery",
+      "group": "already-there",
+      "country": "FR",
+      "starts": [
+        {
+          "code": "CMF",
+          "kind": "airport"
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at Chambery airport."
+    },
+    {
+      "id": "turin",
+      "label": "Turin",
+      "group": "already-there",
+      "country": "IT",
+      "starts": [
+        {
+          "code": "TRN",
+          "kind": "airport"
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at Turin Caselle."
+    },
+    {
+      "id": "tokyo",
+      "label": "Tokyo",
+      "group": "already-there",
+      "country": "JP",
+      "starts": [
+        {
+          "code": "HND",
+          "kind": "airport"
+        },
+        {
+          "code": "NRT",
+          "kind": "airport"
+        },
+        {
+          "code": "rail:nagano",
+          "kind": "rail_hub",
+          "needs_rail_minutes": true
+        },
+        {
+          "code": "rail:iiyama",
+          "kind": "rail_hub",
+          "needs_rail_minutes": true
+        },
+        {
+          "code": "rail:echigo-yuzawa",
+          "kind": "rail_hub",
+          "needs_rail_minutes": true
+        },
+        {
+          "code": "rail:joetsumyoko",
+          "kind": "rail_hub",
+          "needs_rail_minutes": true
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at Haneda or Narita, or at a Honshu rail hub. The train from Tokyo is not in the data: the user types it."
+    },
+    {
+      "id": "sapporo",
+      "label": "Sapporo / New Chitose",
+      "group": "already-there",
+      "country": "JP",
+      "starts": [
+        {
+          "code": "CTS",
+          "kind": "airport"
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at New Chitose airport."
+    },
+    {
+      "id": "salt-lake-city",
+      "label": "Salt Lake City",
+      "group": "already-there",
+      "country": "US",
+      "starts": [
+        {
+          "code": "SLC",
+          "kind": "airport"
+        }
+      ],
+      "home_to_start_min": 0,
+      "why": "Starts at Salt Lake City airport."
+    }
+  ],
+  "anchors": {
+    "london": {
+      "AKJ": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "AOJ": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "CMF": {
+        "min": 105,
+        "includes_connection": false
+      },
+      "CTS": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "GAJ": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "GNB": {
+        "min": 110,
+        "includes_connection": false
+      },
+      "GVA": {
+        "min": 100,
+        "includes_connection": false
+      },
+      "HKD": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "HNA": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "HND": {
+        "min": 840,
+        "includes_connection": false
+      },
+      "KIJ": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "LYS": {
+        "min": 100,
+        "includes_connection": false
+      },
+      "MMJ": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "MXP": {
+        "min": 115,
+        "includes_connection": false
+      },
+      "NRT": {
+        "min": 840,
+        "includes_connection": false
+      },
+      "SDJ": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "SLC": {
+        "min": 630,
+        "includes_connection": false
+      },
+      "TOY": {
+        "min": 990,
+        "includes_connection": true
+      },
+      "TRN": {
+        "min": 110,
+        "includes_connection": false
+      },
+      "ZRH": {
+        "min": 105,
+        "includes_connection": false
+      }
+    }
+  },
+  "anchors_source": "Hand-set elapsed minutes carried over unchanged from web/src/lib/trip/assumptions.ts (London table, 2026-11-30): general knowledge, not schedules. The 990 values are London-Tokyo 840 plus the 150 min Japan connection allowance, so they already include a change of plane."
+}

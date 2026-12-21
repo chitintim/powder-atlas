@@ -303,3 +303,44 @@ section 7 example is a test case); phase 2 is done with plain links instead of d
 6. Confirm licences: OurAirports, the FOSSGIS routing policy, UK CAA CSVs if used (research 09, question 3).
 7. The page defaults to 4 hours of sleep and a 240 minute drive cap. Keep them, or move to 6 hours and 180 minutes as in section 3?
 8. Is the page ready to be called more than a beta? Not until questions 2, 4 and 5 are answered with real timetables.
+
+## 12. Origins model (2026-12-21)
+
+The planner used to know one start, London. The data now carries many departure cities in a
+second committed file, `web/public/logistics/origins.json`, built by
+`powder_atlas.logistics.origins` from `registry/origins.json`. `transfers.json` is untouched
+(byte-identical), so the current site keeps working until the TypeScript side reads the new file.
+
+**Two kinds of origin.**
+- *Air origins* (29 cities, 42 airports): London (six airports), Manchester, Edinburgh,
+  Birmingham, Bristol, Dublin, Amsterdam, Brussels, Frankfurt, Munich, Zurich, Paris, Copenhagen,
+  Stockholm, Barcelona, Milan, Hong Kong, Singapore, Taipei, Seoul, Shanghai, Bangkok, Osaka,
+  Sydney, Melbourne, Los Angeles, San Francisco, Seattle, New York. Grouped as UK & Ireland,
+  Europe, Asia, Australia, North America. Airport names, coordinates and countries come from
+  OurAirports; time zones are hand-set per city.
+- *Already there* (8): Geneva (GVA), Lyon (LYS), Grenoble (GNB), Chambery (CMF), Turin (TRN),
+  Tokyo (HND, NRT and the four Honshu rail hubs), Sapporo / New Chitose (CTS), Salt Lake City
+  (SLC). Each starts at a gateway that already has road rows; those rows are the whole journey, no
+  flight, no new routing. Rail hubs still need the user's train minutes. Zurich and Milan also
+  list their own gateway (ZRH, MXP) as a `local_gateways` entry: no flight pair is stored for it.
+
+**Flight time (a rule of thumb, from distance).** Great-circle km (haversine, R = 6371.0088) and
+block minutes = 35 + 60 x km / 700 up to 2000 km, else 45 + 60 x km / 800. Proposed in the
+v2 trip-planner analysis and calibrated by hand on London's numbers: short-haul within 6 minutes,
+London to Salt Lake City within 1 minute, London to Tokyo 76 minutes too low (the hand number
+reflects longer routing, recalled and unverified). The two branches leave an 11 minute step at
+2000 km. East-west wind effects are not modelled. Typical error: about 20 minutes short-haul,
+45 to 60 minutes long-haul (unverified; see the notes for the TypeScript developer).
+
+**Anchors.** London's hand-set numbers (GVA 100, CMF 105, LYS 100, GNB 110, TRN 110, MXP 115,
+ZRH 105, SLC 630, HND 840, NRT 840, every other Japan gateway 990 = 840 + 150) stay exactly as
+the front end had them, for all six London airports. Anchors are final minutes.
+
+**Connection flag.** `connection_likely` is `true` when we *assume* a change of plane:
+the gateway is regional and the distance is over 1500 km; or the distance is over 9500 km; or
+the gateway is international, the distance is over 5500 km and the origin airport is not on a
+short hand list of long-haul hubs. Extra time: 150 minutes (named assumption, the same as the
+Japan allowance). No schedule data is used: a pair flagged `false` may still need a change, a
+pair flagged `true` may have a nonstop. The file never claims a nonstop exists.
+
+**Sizes.** `transfers.json` 45,849 bytes (unchanged); `origins.json` about 42 kB (minified).

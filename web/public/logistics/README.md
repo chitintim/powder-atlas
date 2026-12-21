@@ -32,3 +32,19 @@ resort?" for the trip planner (`docs/design/07_trip_planner.md`). The shape is d
   the project, every response cached. Never called from the browser.
 - Map data © OpenStreetMap contributors (ODbL). The file is a derived database and stays under the
   ODbL. Show the credits in `attribution` and a link to `fix_the_map` where the numbers appear.
+
+## origins.json (departure cities, added 2026-12-21)
+
+`origins.json` sits next to `transfers.json` and never changes it. It lists departure cities and
+the estimated flight time from each origin airport to each gateway in `transfers.json`. Rebuild
+with `uv run python -m powder_atlas.logistics.origins` (`--offline` uses the cached OurAirports
+subset). Input: `registry/origins.json`. No routing, flight or price service is called.
+
+- Air origins: great-circle distance (km) and an estimated block time per airport and gateway.
+  The estimate is a rule of thumb from distance; London's old hand-set numbers are kept as
+  "anchors". It is not a timetable and does not say a nonstop flight exists.
+- `connection_likely` is a simple rule of thumb (see `assumptions.connection`), not schedule data.
+- "Already there" origins start at a gateway or Honshu rail hub that has road rows in
+  `transfers.json`; those rows are the whole journey.
+- Airport name, coordinates and country: OurAirports (public domain). Time zones are hand-set
+  per city.
