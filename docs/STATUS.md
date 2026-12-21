@@ -94,7 +94,11 @@ own reasoning.
 Counts are from fresh runs on 2026-12-21, except the front-end count (see below).
 
 - **Python tests:** 1,380 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** about 745 (2026-12-21 morning). Not re-run for this update: the front end was being changed while this file was written.
+- **Front-end tests:** 767 passed (`npm --prefix web test`). CI also runs a CSS audit
+  (`npm run css-audit`) that fails if the built styles use values outside the design
+  tokens. The interface was restyled on 2026-12-21 on one small design system and
+  redeployed; it was checked by numbers (no horizontal overflow at 375 px, smallest text
+  12.5 px, contrast tables in both themes, Lighthouse and an accessibility scan), not by eye.
 - **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
 - **Measured audit of the public site (2026-12-21).** Lighthouse, mobile profile, scored 99 to 100 in performance, accessibility, best practices and SEO on the home, outlook, resort and how-it-works pages. An automated accessibility scan (axe) found nothing serious. The site has page metadata, a web manifest, `robots.txt` and a 404 page, and data is fetched fresh after a redeploy.
 - **Deployed site read in a real browser (2026-12-21):** 36 resorts listed, the map shown, no console errors. Read as text and numbers, not judged by eye.
