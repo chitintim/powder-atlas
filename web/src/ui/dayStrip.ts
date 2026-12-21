@@ -47,7 +47,7 @@ export function createDayStrip(opts: DayStripOptions): DayStrip {
       'button',
       {
         type: 'button',
-        class: 'day-btn',
+        class: item.showKind === false ? 'day-btn' : 'day-btn has-kind',
         role: 'radio',
         'aria-checked': 'false',
         'aria-label': name,

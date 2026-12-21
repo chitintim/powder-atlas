@@ -51,7 +51,7 @@ describe('ensemble block on the resort page', () => {
   });
   it('is placed after the band summary', async () => {
     const root = await mount('#/resort/kiroro');
-    const ids = [...root.querySelectorAll('section.card')].map((s) => s.getAttribute('aria-labelledby'));
+    const ids = [...root.querySelectorAll('.block > section')].map((s) => s.getAttribute('aria-labelledby'));
     expect(ids.indexOf('ensemble-heading')).toBe(ids.indexOf('summary-heading') + 1);
   });
   it('changes with the selected day and says nothing for past days', async () => {

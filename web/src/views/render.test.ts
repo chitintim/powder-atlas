@@ -83,7 +83,7 @@ describe('home', () => {
   it('selecting another day re-ranks the list; today is preselected', async () => {
     const root = await mountAt('#/');
     expect(root.querySelector('[role=radio][aria-checked=true]')?.getAttribute('data-day')).toBe('0');
-    expect([...root.querySelectorAll('[role=radio]')].map((r) => r.getAttribute('data-day'))).toEqual(['-3', '-2', '-1', '0', '+1', '+2', '+3', '+4', '+5', '+6']);
+    expect([...root.querySelectorAll('[role=radio][data-day]')].map((r) => r.getAttribute('data-day'))).toEqual(['-3', '-2', '-1', '0', '+1', '+2', '+3', '+4', '+5', '+6']);
     (root.querySelector('[role=radio][data-day="+2"]') as HTMLElement).click();
     expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for 2 days from now');
     expect(location.hash).toBe('#/?day=+2');
@@ -110,10 +110,10 @@ describe('home', () => {
   });
   it('region switch filters the list', async () => {
     const root = await mountAt('#/');
-    const sel = root.querySelector<HTMLSelectElement>('#region-select') as HTMLSelectElement;
-    expect([...sel.options].map((o) => o.textContent)).toEqual(['All regions', 'Hokkaido', 'Niigata–Nagano', 'French Alps']);
-    sel.value = 'french-alps';
-    sel.dispatchEvent(new Event('change'));
+    const chips = [...root.querySelectorAll<HTMLElement>('.region-chips [role=radio]')];
+    expect(chips.map((o) => o.textContent)).toEqual(['All regions', 'Hokkaido', 'Niigata–Nagano', 'French Alps']);
+    (chips.find((c) => c.dataset.value === 'french-alps') as HTMLElement).click();
+    expect(root.querySelector('.region-chips [aria-checked=true]')?.textContent).toBe('French Alps');
     expect(root.querySelectorAll('.rank-item')).toHaveLength(2);
   });
   it('rankResorts sorts and filters', () => {

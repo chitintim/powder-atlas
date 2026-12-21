@@ -1,68 +1,102 @@
+/* The one token file. Every other stylesheet reads these values and invents none.
+   Five type sizes, eight spacing steps, three radii, one accent, two neutral families.
+   Contrast of every text/background pair and of every meaningful boundary is generated in tokens.test.ts. */
 :root {
   color-scheme: light dark;
-  /* Snow whites, slate, one cold accent. Contrast pairs are checked in src/lib/scoreScale.test.ts and by hand:
-     text on bg 15:1, muted on surface 6.9:1, accent on surface 6.4:1. */
-  --color-bg: #f3f6fa;
+
+  /* Type: system stack, five sizes, three weights. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-xs: 0.78125rem; /* 12.5 px: eyebrows, tags, table notes */
+  --fs-sm: 0.875rem; /* 14 px: secondary text, tables */
+  --fs-md: 1rem; /* 16 px: body, inputs */
+  --fs-lg: 1.25rem; /* 20 px: section titles, score numerals */
+  --fs-xl: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem); /* 28 to 40 px: page statements */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-strong: 650;
+  --lh-body: 1.5;
+  --lh-head: 1.2;
+  --track-head: -0.015em;
+  --track-eyebrow: 0.04em;
+
+  /* Space: a 4 px scale and nothing else. */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4rem;
+
+  /* Radius. */
+  --r-control: 10px;
+  --r-surface: 16px;
+  --r-pill: 999px;
+
+  /* Layout. */
+  --page-max: 73.75rem; /* 1180 px */
+  --gutter: var(--sp-4);
+  --header-h: 3.5rem; /* 56 px */
+  --tap: 2.75rem; /* 44 px */
+  --bar-h: 0.375rem; /* 6 px: component bars */
+  --hit: 1.5rem; /* 24 px: the smallest height of any link or control */
+  --prose: 56ch;
+  --subbar-h: 7.5rem; /* the sticky day strip and section chips on a resort page: keeps anchors from hiding under them */
+  --scroll-offset: calc(var(--header-h) + var(--sp-4));
+
+  /* Motion: hover, focus and selection only. */
+  --ease: 160ms ease-out;
+
+  /* Colour, light. */
+  --color-bg: #f6f8fb;
   --color-surface: #ffffff;
-  --color-text: #142033;
-  --color-muted: #4d5b70;
-  --color-border: #d3dbe6;
-  --color-accent: #1d5e9e;
+  --color-text: #0d1726;
+  --color-muted: #55637a;
+  --color-hairline: rgba(13, 23, 38, 0.1);
+  --color-tint: color-mix(in srgb, var(--color-text) 4%, var(--color-surface));
+  --color-tint-strong: color-mix(in srgb, var(--color-text) 8%, var(--color-surface));
+  --color-accent: #2f6fae;
   --color-accent-contrast: #ffffff;
-  --color-focus: #b85c00;
-  /* Boundaries of controls and chips (WCAG 1.4.11, >= 3:1 on surface and bg). */
+  --color-focus: var(--color-accent);
+  /* Boundary of a control that carries meaning (WCAG 1.4.11: 3:1 on surface and page). */
   --color-control-border: #6b7a90;
-  /* Outline of score chips and rose cells, so the lightest and darkest fills keep their shape. */
-  --color-chip-outline: #5b6b82;
-  --color-cell-edge: #5b6b82;
   --color-rain: #a8480a;
   --color-wind: #2f6f68;
   --color-warn-bg: #fff4d6;
   --color-warn-text: #4a3500;
   --color-warn-border: #d9a400;
-
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 1rem;
-  --space-4: 1.5rem;
-  --space-5: 2.5rem;
-
-  --radius: 0.5rem;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
-  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --text-xs: 0.78rem;
-  --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
-  --leading: 1.5;
-  --transition: 160ms ease;
-  --measure: 68rem;
+  --color-on-map: #ffffff;
+  --shadow-card: 0 1px 2px rgba(13, 23, 38, 0.06), 0 8px 24px rgba(13, 23, 38, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #0d121a;
-    --color-surface: #151d2a;
-    --color-text: #e8edf4;
-    --color-muted: #a5b1c2;
-    --color-border: #2b3649;
-    --color-accent: #8fbdea;
-    --color-accent-contrast: #0d121a;
-    --color-focus: #ffb53d;
+    --color-bg: #0a101b;
+    --color-surface: #111a29;
+    --color-text: #eaf0f8;
+    --color-muted: #9aa9bf;
+    --color-hairline: rgba(234, 240, 248, 0.12);
+    --color-accent: #6da7d2;
+    --color-accent-contrast: #0a101b;
     --color-control-border: #7f90a9;
-    --color-chip-outline: #c3cfdf;
-    --color-cell-edge: #7f90a9;
     --color-rain: #f0a35c;
     --color-wind: #7cc2b8;
     --color-warn-bg: #3a2f0a;
     --color-warn-text: #ffe9a8;
     --color-warn-border: #a37d00;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
   }
 }
 
+@media (min-width: 45rem) {
+  :root { --gutter: var(--sp-5); }
+}
+@media (min-width: 60rem) {
+  :root { --gutter: var(--sp-6); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    --transition: 0ms;
-  }
+  :root { --ease: 0ms; }
 }

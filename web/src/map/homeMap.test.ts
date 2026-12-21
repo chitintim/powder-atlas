@@ -100,9 +100,7 @@ describe('home map and list sync', () => {
 
   it('choosing a region hides the other markers', async () => {
     const root = await mountHome();
-    const sel = root.querySelector('#region-select') as HTMLSelectElement;
-    sel.value = 'french-alps';
-    sel.dispatchEvent(new Event('change'));
+    (root.querySelector('.region-chips [data-value="french-alps"]') as HTMLElement).click();
     const shown = [...root.querySelectorAll<HTMLElement>('.map-marker')].filter((m) => m.style.display !== 'none');
     expect(shown).toHaveLength(2);
   });

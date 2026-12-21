@@ -55,7 +55,7 @@ export function renderErrorView(message: string): View {
 
 /** The trip planner is a separate chunk (with its own CSS); it loads when #/trip opens. */
 export function createLazyTripView(store: Store | null, now?: () => number): View {
-  const holder = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Trip planner (beta)')), h('p', { role: 'status' }, 'Loading the trip planner…'));
+  const holder = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'Loading'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'Trip planner (beta)')), h('p', { role: 'status' }, 'Loading the trip planner…'));
   let inner: View | null = null;
   let destroyed = false;
   const ready = import('./views/trip')
@@ -77,7 +77,7 @@ export function createLazyTripView(store: Store | null, now?: () => number): Vie
 /** The model page is a separate chunk (with its own CSS); it loads when #/model opens. */
 export function createLazyModelView(): View {
   const title = 'How the score works';
-  const holder = h('div', { class: 'model prose' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, title)), h('p', { role: 'status' }, 'Loading the model description…'));
+  const holder = h('div', { class: 'model prose' }, h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'Loading'), h('h1', { id: 'page-heading', tabindex: '-1' }, title)), h('p', { role: 'status' }, 'Loading the model description…'));
   let inner: View | null = null;
   let destroyed = false;
   const ready = import('./views/model')
@@ -98,7 +98,7 @@ export function createLazyModelView(): View {
 
 /** The outlook grid is a separate chunk (with its own CSS); it loads when #/outlook opens. */
 export function createLazyOutlookView(ctx: ViewContext, initial: { region: string | null; sort: OutlookSort | null; past: boolean | null }): View {
-  const holder = h('div', { class: 'outlook' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Outlook: every resort, every day')), h('p', { role: 'status' }, 'Loading the outlook…'));
+  const holder = h('div', { class: 'outlook' }, h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'Loading'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'Outlook: every resort, every day')), h('p', { role: 'status' }, 'Loading the outlook…'));
   let inner: View | null = null;
   let destroyed = false;
   const ready = import('./views/outlook')
@@ -120,7 +120,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
   const session: Session = { day: 0, region: null };
   let current: View | null = null;
 
-  const main = h('main', { id: 'main', class: 'main' });
+  const main = h('main', { id: 'main', class: 'main container' });
   const nav = h(
     'nav',
     { class: 'site-nav', 'aria-label': 'Main' },
@@ -133,24 +133,27 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
   const header = h(
     'header',
     { class: 'site-header' },
-    h('a', { class: 'brand', href: '#/' }, SITE_NAME),
-    nav,
+    h('div', { class: 'header-in container' }, h('a', { class: 'brand', href: '#/' }, SITE_NAME), nav),
   );
   const banner = store?.sample && SAMPLE_BANNER ? h('p', { class: 'sample-banner', role: 'note' }, SAMPLE_BANNER) : null;
   const footer = h(
     'footer',
     { class: 'site-footer' },
-    h('p', { class: 'disclaimer' }, DISCLAIMER),
     h(
-      'ul',
-      { class: 'attrib' },
-      h('li', null, 'Basemap: ', links(FOOTER_ATTRIBUTION.basemap)),
-      h('li', null, 'Terrain: ', links(FOOTER_ATTRIBUTION.terrain)),
-      h('li', null, 'Weather: ', links(FOOTER_ATTRIBUTION.weather), ' (CC BY 4.0)'),
-      h('li', null, 'Map data: ', links(FOOTER_ATTRIBUTION.osm)),
-      h('li', null, 'Runs and lifts: ', links(FOOTER_ATTRIBUTION.runs)),
+      'div',
+      { class: 'container' },
+      h('p', { class: 'disclaimer' }, DISCLAIMER),
+      h(
+        'ul',
+        { class: 'attrib' },
+        h('li', null, 'Basemap: ', links(FOOTER_ATTRIBUTION.basemap)),
+        h('li', null, 'Terrain: ', links(FOOTER_ATTRIBUTION.terrain)),
+        h('li', null, 'Weather: ', links(FOOTER_ATTRIBUTION.weather), ' (CC BY 4.0)'),
+        h('li', null, 'Map data: ', links(FOOTER_ATTRIBUTION.osm)),
+        h('li', null, 'Runs and lifts: ', links(FOOTER_ATTRIBUTION.runs)),
+      ),
+      h('p', { id: 'generated-at' }, store ? `Data generated ${fmtInstant(store.index.generated_at)}${store.sample ? ' (sample)' : ''}.` : 'No data loaded.'),
     ),
-    h('p', { class: 'small', id: 'generated-at' }, store ? `Data generated ${fmtInstant(store.index.generated_at)}${store.sample ? ' (sample)' : ''}.` : 'No data loaded.'),
   );
   const skip = h('a', { class: 'skip-link', href: '#main' }, 'Skip to main content');
   // Hash routing owns the address bar, so the skip link moves focus itself instead of changing the hash.

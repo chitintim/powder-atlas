@@ -155,10 +155,11 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     h(
       'div',
       { class: 'page-head' },
+      h('p', { class: 'eyebrow' }, 'Outlook'),
       h('h1', { id: 'page-heading', tabindex: '-1' }, 'Outlook: every resort, every day'),
       h('p', { class: 'lede' }, 'The best powder score for each resort over the past three days and the next six, so you can see which days stand out.'),
-      h('p', { class: 'small' }, CELL_EXPLAINER, ' Days count from each resort’s own local today, so the date in each cell can differ between Japan and France.'),
       age.line,
+      h('details', { class: 'hero-details' }, h('summary', null, 'How to read the table'), h('p', { class: 'small' }, CELL_EXPLAINER, ' Days count from each resort’s own local today, so the date in each cell can differ between Japan and France.')),
       store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
     ),
     h(

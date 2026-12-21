@@ -87,7 +87,7 @@ export function createEnsembleSection(opts: { probability: Promise<ProbabilityFi
   let file: ProbabilityFile | null | undefined;
   let day: Day | undefined;
   const host = h('div', { class: 'ensemble-host' });
-  const el = h('section', { class: 'card ensemble', 'aria-labelledby': 'ensemble-heading' }, h('h2', { id: 'ensemble-heading' }, 'Fresh snow across the ensemble'), host);
+  const el = h('section', { class: 'ensemble', 'aria-labelledby': 'ensemble-heading' }, h('h2', { id: 'ensemble-heading' }, 'Fresh snow across the ensemble'), host);
 
   function paint(): void {
     if (file === undefined || !day) return setChildren(host, h('p', { class: 'note', role: 'status' }, 'Loading the ensemble outlook…'));

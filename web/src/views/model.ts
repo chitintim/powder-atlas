@@ -186,7 +186,7 @@ function exampleBlock(ex: ModelExample, m: ModelFile): HTMLElement {
 }
 
 export function renderModel(m: ModelFile, sample: boolean): HTMLElement {
-  const heading = h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works'));
+  const heading = h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'How it works'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works'));
   const paramsHost = h('div', null);
   let ruleFirst = true;
   const toggle = h('button', { type: 'button', class: 'mdl-toggle', 'aria-pressed': 'true' }, 'Rules of thumb first');
@@ -248,7 +248,7 @@ export function renderModel(m: ModelFile, sample: boolean): HTMLElement {
 
 export function renderModelMissing(): HTMLElement {
   return h('div', { class: 'model prose' },
-    h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works')),
+    h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'How it works'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works')),
     h('p', { role: 'status' }, `${NOT_PUBLISHED}.`),
     h('p', null, 'The model is written down in the project: ', link(MODEL_SPEC_URL, 'the model specification'), '.'),
     h('p', { class: 'mdl-standing' }, STANDING_LINE),
@@ -261,7 +261,7 @@ export interface ModelViewOptions {
 }
 
 export function createModelView(opts: ModelViewOptions = {}): View {
-  const holder = h('div', { class: 'model prose' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works')), h('p', { role: 'status' }, 'Loading the model description…'));
+  const holder = h('div', { class: 'model prose' }, h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'How it works'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works')), h('p', { role: 'status' }, 'Loading the model description…'));
   let destroyed = false;
   const swap = (el: HTMLElement): void => {
     if (destroyed) return;

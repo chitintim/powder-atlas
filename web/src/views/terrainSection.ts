@@ -917,7 +917,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   paintDetail();
   const el = h(
     'section',
-    { class: 'card terrain-section', 'aria-labelledby': 'terrain-heading' },
+    { class: 'terrain-section', 'aria-labelledby': 'terrain-heading' },
     h('h2', { id: 'terrain-heading' }, 'Powder map and runs'),
     h('p', { class: 'small' }, 'Each patch of snow and each run takes the score of the band and facing direction it sits in, for the day you picked. It shows which side of the mountain is best, not a rating of any one run.'),
     body,

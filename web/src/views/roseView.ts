@@ -77,7 +77,7 @@ export function createRose(opts: RoseOptions): Rose {
     svg.append(s('text', { x: p.x, y: p.y, class: 'rose-aspect', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'aria-hidden': 'true' }, a));
   });
   ['outer: top', 'middle: mid', 'inner: base'].forEach((t, i) => {
-    svg.append(s('text', { x: ROSE_CENTRE, y: ROSE_CENTRE + (i - 1) * 15, class: 'rose-key', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'aria-hidden': 'true' }, t));
+    svg.append(s('text', { x: ROSE_CENTRE, y: ROSE_CENTRE + (i - 1) * 20, class: 'rose-key', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'aria-hidden': 'true' }, t));
   });
 
   svg.append(overlay);

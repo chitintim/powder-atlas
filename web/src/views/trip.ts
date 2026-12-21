@@ -36,7 +36,7 @@ interface Field {
 
 export function createTripView(ctx: TripContext): View {
   const now = ctx.now ?? (() => Date.now());
-  const el = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, TRIP_TITLE)));
+  const el = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'Plan a trip'), h('h1', { id: 'page-heading', tabindex: '-1' }, TRIP_TITLE)));
   const body = h('div', null, h('p', { role: 'status' }, 'Loading the trip planner…'));
   el.append(body);
   let destroyed = false;

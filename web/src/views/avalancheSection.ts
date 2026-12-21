@@ -266,7 +266,7 @@ export function createAvalancheSection(opts: AvalancheSectionOptions): Avalanche
   const body = h('div', { class: 'av-body' }, h('p', { class: 'note', role: 'status' }, 'Loading avalanche information…'));
   const recent = h('div', {});
   const standing = h('p', { class: 'rule av-standing' }, STANDING_LINE);
-  const el = h('section', { class: 'card avalanche', id: 'avalanche', 'aria-labelledby': 'avalanche-heading' }, h('h2', { id: 'avalanche-heading', tabindex: '-1' }, 'Avalanche context'), body, recent, standing);
+  const el = h('section', { class: 'avalanche', id: 'avalanche', 'aria-labelledby': 'avalanche-heading' }, h('h2', { id: 'avalanche-heading', tabindex: '-1' }, 'Avalanche context'), body, recent, standing);
   let day: Day | null = null;
   let shown = false;
   let file: AvalancheFile | null = null;

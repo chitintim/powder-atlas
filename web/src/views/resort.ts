@@ -3,7 +3,8 @@ import { BAND_LABELS, LIMITS_LINE, SCORE_CAPTION, confidenceText, readScore, reg
 import { dataInstant } from '../lib/dataAge';
 import { scoreStep } from '../lib/scoreScale';
 import { offsetOf } from '../lib/days';
-import { dayParts } from '../lib/format';
+import { dayParts, fmtUnit } from '../lib/format';
+import { capitalise } from '../lib/days';
 import { buildHash } from '../lib/router';
 import type { RoseCoord } from '../lib/rose';
 import { clear, h, setChildren } from '../ui/dom';
@@ -70,6 +71,41 @@ export function pickDate(days: readonly Day[], offset: number): string {
   return (days[t + offset] ?? days[t])?.date ?? '';
 }
 
+/**
+ * Marks the section chip of the part of the page under the sticky bars (aria-current, colour only, so nothing moves).
+ * Each `.block` carries `data-chip-target`, the id of its heading. Does nothing without IntersectionObserver.
+ */
+/** One stat tile of the hero. The same four labels are drawn with dashes before the file arrives, so nothing moves when it does. */
+function statTile(label: string, value: (HTMLElement | string | null)[], sub: string): HTMLElement {
+  return h('li', { class: 'stat' }, h('span', { class: 'stat-label' }, label), h('span', { class: 'stat-value' }, ...value), h('span', { class: 'stat-sub' }, sub));
+}
+
+const BAND_PX = 24;
+function watchSections(bar: HTMLElement, root: HTMLElement): () => void {
+  if (typeof IntersectionObserver === 'undefined') return () => undefined;
+  const links = [...bar.querySelectorAll<HTMLAnchorElement>('a.chip-link')];
+  const bandTop = Math.round(parseFloat(getComputedStyle(root.querySelector('h2') ?? root).scrollMarginTop) || 0);
+  const inBand = new Set<string>();
+  const order = [...root.querySelectorAll<HTMLElement>('[data-chip-target]')].map((b) => b.dataset.chipTarget as string);
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const id = (e.target as HTMLElement | undefined)?.dataset?.chipTarget;
+        if (!id) continue;
+        if (e.isIntersecting) inBand.add(id);
+        else inBand.delete(id);
+      }
+      const current = [...order].reverse().find((id) => inBand.has(id));
+      if (!current) return;
+      links.forEach((a) => (a.getAttribute('href') === `#${current}` ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    },
+    // A thin band just under the sticky bars (where a jump puts a heading): the block that crosses it is the section being read.
+    { rootMargin: `-${bandTop}px 0px -${Math.max(0, window.innerHeight - bandTop - BAND_PX)}px 0px` },
+  );
+  root.querySelectorAll('[data-chip-target]').forEach((b) => io.observe(b));
+  return () => io.disconnect();
+}
+
 export function createResortView(ctx: ViewContext, id: string, dayParam: number | null): View {
   const { store, session } = ctx;
   const entry = store.index.resorts.find((r) => r.id === id);
@@ -95,17 +131,16 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
   const elevations: Record<BandKey, number> = { base: el.base_m, mid: el.mid_m, top: el.top_m };
   const terrainResort = { id, name: entry.name, lat: entry.lat, lon: entry.lon, timezone: entry.timezone, elevations, country: entry.country };
   const ageHost = h('div', { class: 'age-host' });
+  const heroStats = h('ul', { class: 'stat-row', 'aria-label': 'This day at a glance' }, ['Best score', 'New snow, 24 h', 'Elevation', 'Confidence'].map((l) => statTile(l, ['\u2013'], '\u00a0')));
   const head = h(
     'header',
-    { class: 'page-head' },
+    { class: 'page-head resort-hero' },
+    h('p', { class: 'eyebrow' }, `${regionLabel(entry.region)} · ${COUNTRY[entry.country] ?? entry.country}`),
     h('h1', { id: 'page-heading', tabindex: '-1' }, entry.name, entry.name_local ? h('span', { class: 'local-name', lang: 'ja' }, ` ${entry.name_local}`) : null),
-    h(
-      'p',
-      { class: 'meta' },
-      `${COUNTRY[entry.country] ?? entry.country} · ${regionLabel(entry.region)} · base ${el.base_m} m, mid ${el.mid_m} m, top ${el.top_m} m`,
-    ),
+    h('p', { class: 'meta' }, `base ${el.base_m} m, mid ${el.mid_m} m, top ${el.top_m} m`),
     ageHost,
-    h('p', { class: 'av-notice' }, jumpLink('avalanche-heading', NOTICE_TEXT)),
+    heroStats,
+    h('p', { class: 'av-notice hero-link' }, jumpLink('avalanche-heading', NOTICE_TEXT)),
   );
   const body = h('div', { class: 'resort-body' }, h('p', { class: 'note', role: 'status' }, 'Loading resort data…'));
   root.append(crumbs, head, body);
@@ -189,6 +224,20 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     const timeline = createTimeline(file.hourly);
     const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, officialUrl, modelRun: file.generated_at });
 
+    const stat = statTile;
+    function paintStats(d: Day): void {
+      const bc = bestCell(d);
+      const reading = readScore(bc.class, scoreStep(bc.score).label, bc.powder_depth_cm);
+      const mid = d.bands_summary.find((b) => b.band === 'mid');
+      setChildren(
+        heroStats,
+        stat('Best score', [scoreChip(reading.kind === 'unknown' ? null : bc.score), reading.kind === 'normal' ? h('span', { class: 'stat-class' }, reading.className) : null], dayParts(d.date).long),
+        stat('New snow, 24 h', [fmtUnit(mid?.new_snow_24h_cm, 'cm')], `${BAND_LABELS.mid} elevation`),
+        stat('Elevation', [`${el.base_m}\u2013${el.top_m}\u00a0m`], `${BAND_LABELS.mid} ${el.mid_m}\u00a0m`),
+        stat('Confidence', [capitalise(d.confidence)], d.kind === 'past' ? 'Past day (analysis)' : d.kind === 'today' ? 'Today, 09:00 local' : 'Forecast'),
+      );
+    }
+
     function paintTable(): void {
       setChildren(tableHost, renderRoseTable(currentDay(), elevations, selected));
     }
@@ -200,6 +249,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
         selected = { band: b.band, aspect: b.aspect };
       }
       setChildren(headline, d.headline);
+      paintStats(d);
       const bc = bestCell(d);
       const reading = readScore(bc.class, scoreStep(bc.score).label, bc.powder_depth_cm);
       setChildren(bestLine, `Best cell: ${BAND_LABELS[bc.band]}, ${bc.aspect} facing. ${reading.kind === 'unknown' ? reading.text : reading.kind === 'dry' ? reading.text : `Score ${bc.score}, ${reading.text}.`}`);
@@ -232,36 +282,62 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       },
     });
 
+    const sections: { label: string; target: string }[] = [
+      { label: 'Snow', target: 'rose-heading' },
+      { label: 'Map', target: 'terrain-heading' },
+      { label: 'Table', target: 'rose-table-heading' },
+      { label: 'Bands', target: 'summary-heading' },
+      { label: 'Ensemble', target: 'ensemble-heading' },
+      { label: 'Timeline', target: 'timeline-heading' },
+      { label: 'Avalanche', target: 'avalanche-heading' },
+      { label: 'Sources', target: 'prov-heading' },
+    ];
+    const block = (eyebrow: string, target: string, section: HTMLElement): HTMLElement => h('div', { class: 'block', 'data-chip-target': target }, h('p', { class: 'eyebrow', 'aria-hidden': 'true' }, eyebrow), section);
+    const subbar = h(
+      'div',
+      { class: 'subbar' },
+      h('div', { class: 'controls' }, strip.el),
+      h('nav', { 'aria-label': 'Sections of this page' }, h('ul', { class: 'subbar-chips' }, sections.map((x) => h('li', null, jumpLink(x.target, x.label, 'chip-link'))))),
+    );
+    document.documentElement.classList.add('has-subbar');
     clear(body);
     body.append(
       ...(age.notice ? [age.notice] : []),
       ...(file.status === 'stale' ? [h('p', { class: 'stale-banner', role: 'status' }, h('strong', null, 'Stale data. '), STALE_TEXT)] : []),
-      h('div', { class: 'controls' }, strip.el),
+      subbar,
       headline,
       bestLine,
       confidence,
       contextHost,
       liftHost,
-      h(
-        'section',
-        { class: 'card', 'aria-labelledby': 'rose-heading' },
-        h('h2', { id: 'rose-heading' }, 'Powder by aspect and elevation'),
-        h('p', { class: 'score-caption' }, SCORE_CAPTION),
-        heading3,
-        h('div', { class: 'rose-layout' }, rose.el, h('div', { class: 'why-wrap' }, whyPanel, status)),
-        h('p', { class: 'limits-line' }, LIMITS_LINE, ' ', jumpLink('prov-heading', 'Sources and limits')),
+      block(
+        'Snow',
+        'rose-heading',
+        h(
+          'section',
+          { class: 'rose-section', 'aria-labelledby': 'rose-heading' },
+          h('h2', { id: 'rose-heading' }, 'Powder by aspect and elevation'),
+          h('p', { class: 'score-caption' }, SCORE_CAPTION),
+          heading3,
+          h('div', { class: 'rose-layout' }, rose.el, h('div', { class: 'why-wrap' }, whyPanel, status)),
+          h('p', { class: 'limits-line' }, LIMITS_LINE, ' ', jumpLink('prov-heading', 'Sources and limits')),
+        ),
       ),
       // The map sits right after the rose: the rose says which cells are good, the map shows where they are.
-      terrain.el,
+      block('Map', 'terrain-heading', terrain.el),
       // The rose as a table (the text route to every cell) follows the map, so the map is not pushed down the page.
-      h('section', { class: 'card', 'aria-labelledby': 'rose-table-heading' }, h('h2', { id: 'rose-table-heading' }, 'The same scores as a table'), tableHost),
-      h('section', { class: 'card', 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), summaryHost),
-      ensemble.el,
-      h('section', { class: 'card', 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), timeline.el),
-      avalanche.el,
-      renderProvenance(file, store.sample),
+      block('Table', 'rose-table-heading', h('section', { 'aria-labelledby': 'rose-table-heading' }, h('h2', { id: 'rose-table-heading' }, 'The same scores as a table'), tableHost)),
+      block('Bands', 'summary-heading', h('section', { 'aria-labelledby': 'summary-heading' }, h('h2', { id: 'summary-heading' }, 'Band summary'), summaryHost)),
+      block('Ensemble', 'ensemble-heading', ensemble.el),
+      block('Timeline', 'timeline-heading', h('section', { 'aria-labelledby': 'timeline-heading' }, h('h2', { id: 'timeline-heading' }, 'Hourly timeline'), timeline.el)),
+      block('Avalanche', 'avalanche-heading', avalanche.el),
+      block('Sources', 'prov-heading', renderProvenance(file, store.sample)),
     );
-    terrainDestroy = () => terrain.destroy();
+    const stopWatch = watchSections(subbar, body);
+    terrainDestroy = () => {
+      stopWatch();
+      terrain.destroy();
+    };
     avalancheDestroy = () => avalanche.destroy();
     paintDay();
     timeline.reveal();
@@ -270,6 +346,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
 
   view.destroy = () => {
     destroyed = true;
+    document.documentElement.classList.remove('has-subbar');
     clearTimeout(announceTimer);
     terrainDestroy?.();
     avalancheDestroy?.();

@@ -9,6 +9,7 @@ import { buildHash } from '../lib/router';
 import { presentRegions } from '../lib/regions';
 import { h, setChildren } from '../ui/dom';
 import { createDayStrip } from '../ui/dayStrip';
+import { createRadioGroup } from '../ui/radioGroup';
 import { scoreChip } from '../ui/scoreChip';
 import { NOTICE_TEXT } from './avalancheSection';
 import { renderDataAge } from './dataAge';
@@ -60,10 +61,19 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   let destroyed = false;
   let disconnectMapWatch: (() => void) | null = null;
 
-  const regionSel = h('select', { id: 'region-select', class: 'select' });
-  regionSel.append(h('option', { value: '' }, 'All regions'));
-  for (const r of regions) regionSel.append(h('option', { value: r }, regionLabel(r)));
-  regionSel.value = session.region ?? '';
+  const statement = h('p', { class: 'hero-statement', id: 'hero-statement' });
+  const regionChips = createRadioGroup({
+    label: 'Region',
+    variant: 'chips',
+    options: [{ value: '', label: 'All regions' }, ...regions.map((r) => ({ value: r, label: regionLabel(r) }))],
+    selected: session.region ?? '',
+    onChange(value) {
+      session.region = value || null;
+      renderList();
+      map?.setVisible(visible, true);
+      pushHash();
+    },
+  });
 
   const outlookLink = h('a', { href: buildHash({ name: 'outlook', region: session.region, sort: null, past: null }), class: 'outlook-link' }, 'See all days at once: Outlook');
 
@@ -99,8 +109,14 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     firstPaint = false;
     if (ranked.length === 0) {
       setChildren(list, h('li', { class: 'empty' }, 'No resorts in this region.'));
+      setChildren(statement, 'No resorts in this region.');
       return;
     }
+    const top = ranked[0];
+    if (top?.outlook) {
+      const tr = readScore(top.outlook.class, scoreStep(top.outlook.best_score).label, top.outlook.new_snow_24h_cm);
+      setChildren(statement, `Best for ${offsetPhrase(offset)}: ${top.resort.name}, ${Math.round(top.outlook.best_score)}${tr.kind === 'normal' ? ` \u2014 ${tr.className.toLowerCase()}` : ''}.`);
+    } else setChildren(statement, 'No resort has data for this day.');
     setChildren(
       list,
       ranked.map(({ resort, outlook }) => {
@@ -129,9 +145,13 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
               'span',
               { class: 'rank-main' },
               name,
-              h('span', { class: 'rank-date' }, `${dayParts(outlook.date).long} (local date)`),
-              h('span', { class: 'rank-class' }, reading.text),
-              h('span', { class: 'rank-meta' }, `${snow}. Best: ${outlook.best_cell.band} ${outlook.best_cell.aspect}.`),
+              h(
+                'span',
+                { class: 'rank-line' },
+                h('span', { class: 'rank-class' }, reading.text),
+                h('span', { class: 'rank-meta' }, `${snow}. Best: ${outlook.best_cell.band} ${outlook.best_cell.aspect}.`),
+                h('span', { class: 'rank-date' }, `${dayParts(outlook.date).long} (local date)`),
+              ),
               h('span', { class: 'rank-headline' }, outlook.headline),
               tagText ? h('span', { class: 'rank-ensemble' }, tagText) : null,
               outlook.confidence || stale
@@ -162,13 +182,6 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     },
   });
 
-  regionSel.addEventListener('change', () => {
-    session.region = regionSel.value || null;
-    renderList();
-    map?.setVisible(visible, true);
-    pushHash();
-  });
-
   const legend = h(
     'ul',
     { class: 'legend', 'aria-label': 'Score colours' },
@@ -179,9 +192,22 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     }),
   );
 
-  const tagLegend = h('p', { class: 'ensemble-legend small', hidden: true });
+  const tagLegend = h('details', { class: 'ensemble-legend tag-details', hidden: true }, h('summary', null, 'About the ensemble tag'), h('p', null));
 
   const age = renderDataAge(dataInstant(store.index), (ctx.now ?? Date.now)());
+  const mapToggle = h('button', { type: 'button', class: 'btn btn-quiet map-toggle', 'aria-expanded': 'false', 'aria-controls': 'map-body' }, 'Show map');
+  const mapBody = h('div', { class: 'map-body', id: 'map-body' },
+    h('a', { class: 'skip-inline', href: '#list-heading', onClick: (ev: Event) => { ev.preventDefault(); listHeading.setAttribute('tabindex', '-1'); listHeading.focus(); } }, 'Skip the map to the ranked list'),
+    mapEl,
+    mapNote,
+  );
+  const mapPane = h('section', { class: 'map-pane is-collapsed', 'aria-labelledby': 'map-heading' }, h('h2', { id: 'map-heading', class: 'visually-hidden' }, 'Map of the resorts'), mapToggle, mapBody, legend, h('p', { class: 'score-caption' }, SCORE_CAPTION), tagLegend);
+  // On a phone the answers (the ranked list) come first and the map waits behind this button; from 960 px up it is always shown.
+  mapToggle.addEventListener('click', () => {
+    const open = mapPane.classList.toggle('is-collapsed') === false;
+    mapToggle.setAttribute('aria-expanded', String(open));
+    setChildren(mapToggle, open ? 'Hide map' : 'Show map');
+  });
   const el = h(
     'div',
     { class: `home${age.level === 'outdated' ? ' is-outdated' : ''}` },
@@ -189,33 +215,30 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     h(
       'div',
       { class: 'page-head' },
+      h('p', { class: 'eyebrow' }, 'Powder outlook'),
       heading,
-      h('p', { class: 'lede' }, 'The best powder score at each resort for the day you pick, from soft snow depth, density, wind, surface, layering and what is underneath. Pick a resort for the reasons.'),
-      h('p', { class: 'small' }, 'Days count from each resort\u2019s own local today, so the date shown on each row can differ between Japan and France.'),
+      statement,
       age.line,
+      h('p', { class: 'home-notice av-notice' }, NOTICE_TEXT, ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
+      h(
+        'details',
+        { class: 'hero-details' },
+        h('summary', null, 'About these rankings'),
+        h('p', { class: 'lede' }, 'The best powder score at each resort for the day you pick, from soft snow depth, density, wind, surface, layering and what is underneath. Pick a resort for the reasons.'),
+        h('p', { class: 'small' }, 'Days count from each resort\u2019s own local today, so the date shown on each row can differ between Japan and France.'),
+        h('p', { class: 'small' }, outlookLink),
+      ),
       store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
     ),
-    h('p', { class: 'small' }, outlookLink),
-    h('div', { class: 'controls' }, strip.el, h('label', { class: 'field', for: 'region-select' }, h('span', { class: 'field-label' }, 'Region'), regionSel)),
+    h('div', { class: 'home-controls' }, h('div', { class: 'controls' }, strip.el), regionChips.el),
     h(
       'div',
       { class: 'home-grid' },
-      h(
-        'section',
-        { class: 'map-pane', 'aria-labelledby': 'map-heading' },
-        h('h2', { id: 'map-heading', class: 'visually-hidden' }, 'Map of the resorts'),
-        h('a', { class: 'skip-inline', href: '#list-heading', onClick: (ev: Event) => { ev.preventDefault(); listHeading.setAttribute('tabindex', '-1'); listHeading.focus(); } }, 'Skip the map to the ranked list'),
-        mapEl,
-        mapNote,
-        legend,
-        h('p', { class: 'score-caption' }, SCORE_CAPTION),
-        tagLegend,
-      ),
+      mapPane,
       h(
         'section',
         { class: 'list-pane', 'aria-labelledby': 'list-heading' },
         listHeading,
-        h('p', { class: 'home-notice av-notice' }, NOTICE_TEXT, ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
         status,
         list,
       ),
@@ -229,7 +252,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     if (destroyed || !p) return;
     probIndex = p;
     tagLegend.hidden = false;
-    setChildren(tagLegend, 'Powder day in N % of ensemble members: the share of ensemble members (separate runs of one weather model) with 15 cm or more of light new snow and no rain, at mid elevation. Shown only when it is 5 % or more. It is not a calibrated probability, it is not part of the score and the list is not sorted by it.');
+    setChildren(tagLegend.querySelector('p') as HTMLElement, 'Powder day in N % of ensemble members: the share of ensemble members (separate runs of one weather model) with 15 cm or more of light new snow and no rain, at mid elevation. Shown only when it is 5 % or more. It is not a calibrated probability, it is not part of the score and the list is not sorted by it.');
     renderList(true);
   });
 
