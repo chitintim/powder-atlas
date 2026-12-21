@@ -111,14 +111,38 @@ def _variants(fc, resort: dict, z_station: float) -> tuple[dict[str, Variant], s
     return variants, band, diff
 
 
-def evaluate(ser: SnotelSeries, offline_forecasts: dict | None = None) -> StationResult:
+def window_edges(start: np.datetime64, last_stamp: np.datetime64 | None, n_days: int) -> np.ndarray:
+    """Day edges from ``start`` every 24 h, at most ``n_days`` of them; a final PARTIAL day ends at
+    ``last_stamp`` when the observations stop before the next full edge (second check, 2026-12-21).
+    """
+    edges = stats.day_edges(start, n_days)
+    if last_stamp is None or last_stamp >= edges[-1]:
+        return edges
+    full = edges[edges <= last_stamp]
+    if full[-1] < last_stamp:
+        full = np.append(full, np.datetime64(last_stamp, "h"))
+    return full
+
+
+def evaluate(
+    ser: SnotelSeries,
+    offline_forecasts: dict | None = None,
+    *,
+    start: np.datetime64 = START,
+    n_days: int = N_DAYS,
+    edges: np.ndarray | None = None,
+) -> StationResult:
+    """Station result for the window ``(edges[0], edges[-1]]`` (default: the first check's)."""
+    if edges is None:
+        edges = stats.day_edges(start, n_days)
+    t_start, t_end = edges[0], edges[-1]
     resort_id = PAIRS[ser.station.triplet]
     resort = modelside.registry()[resort_id]
     fc = modelside.load_forecast(resort_id)
     z = ser.station.elevation_m
     variants, band, diff = _variants(fc, resort, z)
     axis = fc.time_utc
-    sel = (axis > START) & (axis <= END)
+    sel = (axis > t_start) & (axis <= t_end)
     obs_t = _obs_on_forecast_axis(ser, axis, ser.temp_c)
     res = StationResult(
         name=ser.station.name,
@@ -147,10 +171,9 @@ def evaluate(ser: SnotelSeries, offline_forecasts: dict | None = None) -> Statio
         }
 
     # ---- 10-day totals (obs: gauge / pillow / sensor changes between the window edges)
-    obs_prec = stats.state_at(ser.time_utc, ser.prec_mm, END) - stats.state_at(
-        ser.time_utc, ser.prec_mm, START
+    obs_prec = stats.state_at(ser.time_utc, ser.prec_mm, t_end) - stats.state_at(
+        ser.time_utc, ser.prec_mm, t_start
     )
-    edges = stats.day_edges(START, N_DAYS)
     d_swe = stats.daily_state_change(ser.time_utc, ser.swe_mm, edges)
     d_hs = stats.daily_state_change(ser.time_utc, ser.depth_cm, edges)
     d_prec = stats.daily_state_change(ser.time_utc, ser.prec_mm, edges)
@@ -158,29 +181,30 @@ def evaluate(ser: SnotelSeries, offline_forecasts: dict | None = None) -> Statio
     res.totals = {
         "obs_prec_mm": obs_prec,
         "obs_swe_pos_mm": float(np.nansum(stats.positive_part(d_swe))),
-        "obs_swe_net_mm": stats.state_at(ser.time_utc, ser.swe_mm, END)
-        - stats.state_at(ser.time_utc, ser.swe_mm, START),
+        "obs_swe_net_mm": stats.state_at(ser.time_utc, ser.swe_mm, t_end)
+        - stats.state_at(ser.time_utc, ser.swe_mm, t_start),
         "obs_hs_pos_cm": float(np.nansum(stats.positive_part(d_hs))),
-        "obs_hs_net_cm": stats.state_at(ser.time_utc, ser.depth_cm, END)
-        - stats.state_at(ser.time_utc, ser.depth_cm, START),
+        "obs_hs_net_cm": stats.state_at(ser.time_utc, ser.depth_cm, t_end)
+        - stats.state_at(ser.time_utc, ser.depth_cm, t_start),
     }
     for name, v in variants.items():
         if name in ("raw 2 m (cell)", "2 m + 6.5 K/km"):
             continue
-        res.totals[f"{name}|prec_mm"] = stats.window_sum(axis, v.precip_mm, START, END)
-        res.totals[f"{name}|snow_mm"] = stats.window_sum(axis, v.snow_mm, START, END)
+        res.totals[f"{name}|prec_mm"] = stats.window_sum(axis, v.precip_mm, t_start, t_end)
+        res.totals[f"{name}|snow_mm"] = stats.window_sum(axis, v.snow_mm, t_start, t_end)
         depth = stats.fresh_depth_cm(v.snow_mm, v.rho)
-        res.totals[f"{name}|depth_cm"] = stats.window_sum(axis, depth, START, END)
+        res.totals[f"{name}|depth_cm"] = stats.window_sum(axis, depth, t_start, t_end)
     for m, arr in fc.precip_by_model_mm.items():
-        res.model_precip_by_source[m] = stats.window_sum(axis, arr, START, END)
+        res.model_precip_by_source[m] = stats.window_sum(axis, arr, t_start, t_end)
 
     # ---- daily rows
     day_obs_t = []
-    for k in range(N_DAYS):
+    n_win = len(edges) - 1
+    for k in range(n_win):
         a, b = edges[k], edges[k + 1]
         d = (axis > a) & (axis <= b)
         day_obs_t.append(float(np.nanmean(obs_t[d])) if np.isfinite(obs_t[d]).any() else np.nan)
-    for k in range(N_DAYS):
+    for k in range(n_win):
         a, b = edges[k], edges[k + 1]
         d = (axis > a) & (axis <= b)
         row = {

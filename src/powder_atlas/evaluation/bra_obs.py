@@ -14,7 +14,7 @@ too. Dates in the file are French local time (``Europe/Paris``).
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -35,10 +35,21 @@ class NewSnowRow:
 class Iso0Row:
     local_time: datetime  # tz-aware Europe/Paris
     iso0_m: float
+    rain_snow_limit_m: float = float("nan")  # PLUIENEIGE; NaN when published as -1 (none)
 
     @property
     def utc(self) -> np.datetime64:
         return np.datetime64(self.local_time.astimezone(ZoneInfo("UTC")).replace(tzinfo=None), "h")
+
+
+@dataclass(frozen=True)
+class DepthTable:
+    """One day's snow-depth table: altitude (m) -> (north cm, south cm), plus the snow limits."""
+
+    day: date
+    levels: dict[int, tuple[float, float]]
+    limit_south_m: float
+    limit_north_m: float
 
 
 @dataclass(frozen=True)
@@ -49,6 +60,7 @@ class BraPast:
     ref_altitude_m: int | None
     new_snow: list[NewSnowRow]
     iso0_past: list[Iso0Row]  # BSH block only
+    depth_tables: list[DepthTable] = field(default_factory=list)
 
 
 def _f(v: str | None) -> float:
@@ -89,8 +101,30 @@ def parse_past(xml_text: str) -> BraPast:
     if bsh is not None:
         for e in bsh.findall("./METEO/ECHEANCE"):
             v = _f(e.get("ISO0"))
+            rsl = _f(e.get("PLUIENEIGE"))
             if np.isfinite(v) and v >= 0:
-                iso.append(Iso0Row(_local(e.get("DATE", "")), v))
+                iso.append(
+                    Iso0Row(
+                        _local(e.get("DATE", "")),
+                        v,
+                        rsl if np.isfinite(rsl) and rsl >= 0 else np.nan,
+                    )
+                )
+    tables: list[DepthTable] = []
+    for el in root.iter("ENNEIGEMENT"):
+        d = el.get("DATE")
+        if not d:
+            continue
+        lv = {
+            int(float(n.get("ALTI"))): (_f(n.get("N")), _f(n.get("S")))
+            for n in el.findall("NIVEAU")
+            if n.get("ALTI")
+        }
+        tables.append(
+            DepthTable(
+                date.fromisoformat(d[:10]), lv, _f(el.get("LimiteSud")), _f(el.get("LimiteNord"))
+            )
+        )
     return BraPast(
         massif_id=int(root.get("ID", "0")),
         massif=root.get("MASSIF", ""),
@@ -98,6 +132,7 @@ def parse_past(xml_text: str) -> BraPast:
         ref_altitude_m=alt,
         new_snow=rows,
         iso0_past=iso,
+        depth_tables=tables,
     )
 
 

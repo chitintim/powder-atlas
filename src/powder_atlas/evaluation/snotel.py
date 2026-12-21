@@ -91,10 +91,20 @@ def parse_series(station: Station, element_blocks: list[dict]) -> SnotelSeries:
 
 
 def load(
-    triplets: list[str], begin: str, end: str, *, state: str = "UT", offline: bool = False
+    triplets: list[str],
+    begin: str,
+    end: str,
+    *,
+    state: str = "UT",
+    offline: bool = False,
+    cache_dir=None,
+    max_requests: int | None = None,
 ) -> list[SnotelSeries]:
-    meta_text = get_cached(stations_url(state), offline=offline, tag="snotel stations")
-    data_text = get_cached(data_url(triplets, begin, end), offline=offline, tag="snotel hourly")
+    kw = {"cache_dir": cache_dir, "max_requests": max_requests}
+    meta_text = get_cached(stations_url(state), offline=offline, tag="snotel stations", **kw)
+    data_text = get_cached(
+        data_url(triplets, begin, end), offline=offline, tag="snotel hourly", **kw
+    )
     if meta_text is None or data_text is None:
         raise FileNotFoundError("SNOTEL data not cached and offline mode is on")
     meta = {s["stationTriplet"]: parse_station(s) for s in json.loads(meta_text)}

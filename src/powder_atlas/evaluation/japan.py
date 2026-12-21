@@ -55,21 +55,52 @@ def _val(rec: dict | None, key: str) -> tuple[float, int | None]:
     return float(v[0]), (int(v[1]) if len(v) > 1 else None)
 
 
-def load_maps(offline: bool = False) -> dict[date, dict]:
+def load_maps(
+    offline: bool = False, days: list[date] | None = None, cache_dir=None, max_requests=None
+) -> dict[date, dict]:
     out = {}
-    for d in DAYS:
-        t = get_cached(MAP_URL.format(stamp=f"{d:%Y%m%d}090000"), offline=offline, tag="amedas map")
+    for d in days or DAYS:
+        t = get_cached(
+            MAP_URL.format(stamp=f"{d:%Y%m%d}090000"),
+            offline=offline,
+            tag="amedas map",
+            cache_dir=cache_dir,
+            max_requests=max_requests,
+        )
         if t:
             out[d] = json.loads(t)
     return out
 
 
-def evaluate(offline: bool = False) -> list[JapanStation]:
-    table = json.loads(get_cached(TABLE_URL, offline=offline, tag="amedas table") or "{}")
-    maps = load_maps(offline)
+def evaluate(
+    offline: bool = False,
+    *,
+    days: list[date] | None = None,
+    stations: dict[str, str] | None = None,
+    cache_dir=None,
+    max_requests=None,
+) -> list[JapanStation]:
+    """Compare AMeDAS 09:00 JST snapshots on ``days`` with the nearest resort's cached forecast.
+
+    Defaults are the first check's days, stations and cache; the second check passes its own.
+    A day whose snapshot is missing (JMA keeps about 9 days) gives NaN observations.
+    """
+    days = days or DAYS
+    stations = stations or STATIONS
+    table = json.loads(
+        get_cached(
+            TABLE_URL,
+            offline=offline,
+            tag="amedas table",
+            cache_dir=cache_dir,
+            max_requests=max_requests,
+        )
+        or "{}"
+    )
+    maps = load_maps(offline, days, cache_dir, max_requests)
     reg = modelside.registry()
     res = []
-    for sid, rid in STATIONS.items():
+    for sid, rid in stations.items():
         info = table[sid]
         z = float(info["alt"])
         fc = modelside.load_forecast(rid)
@@ -89,7 +120,7 @@ def evaluate(offline: bool = False) -> list[JapanStation]:
             "mod_depth_here": 0.0,
             "mod_p": 0.0,
         }
-        for d in DAYS:
+        for d in days:
             rec = maps.get(d, {}).get(sid)
             t_end = np.datetime64(f"{d.isoformat()}T00", "h")
             t_start = t_end - np.timedelta64(24, "h")
