@@ -79,7 +79,9 @@ def test_thin_model_cell_gates_and_says_so_with_its_evidence() -> None:
     res = build(0.02, {})
     _, day = summaries(res)
     texts = [w for c in day.cells for w in c.why if "grass or rocks" in w]
-    assert texts and all("The weather model has about 2 cm on the ground" in t for t in texts)
+    assert texts and all(
+        "The weather model's grid square here has about 2 cm on the ground" in t for t in texts
+    )
 
 
 def test_bulletin_zero_below_the_snow_limit_gates_that_band_only() -> None:

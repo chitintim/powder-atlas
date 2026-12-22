@@ -24,28 +24,28 @@ def gated(ev: GroundEvidence | None, **kw):
 CASES = [
     (
         GroundEvidence("model cell", 15.4, "2026-12-21", 2220, "north"),
-        "The weather model has about 15 cm on the ground in this grid cell, so new snow may "
-        "sit on grass or rocks.",
-    ),
-    (
-        GroundEvidence("model cell", 0.0, "2026-12-21", 2220, "south"),
-        "The weather model has no snow on the ground in this grid cell, so new snow may sit "
+        "The weather model's grid square here has about 15 cm on the ground. New snow may sit "
         "on grass or rocks.",
     ),
     (
+        GroundEvidence("model cell", 0.0, "2026-12-21", 2220, "south"),
+        "The weather model's grid square here has no snow on the ground. New snow may sit on "
+        "grass or rocks.",
+    ),
+    (
         GroundEvidence("bulletin", 14.0, "2026-12-18", 1726, "south"),
-        "The avalanche bulletin of 18 Dec gives about 14 cm at 1,750 m on south slopes, so new "
-        "snow may sit on grass or rocks.",
+        "The avalanche bulletin of 18 Dec gives about 14 cm at 1,750 m on south-facing slopes. "
+        "New snow may sit on grass or rocks.",
     ),
     (
         GroundEvidence("bulletin", 0.0, "2026-12-18", 1124, "north", 1600),
-        "The avalanche bulletin of 18 Dec puts the snow limit on north slopes at 1,600 m, and "
-        "this band is at 1,100 m, so new snow may sit on grass or rocks.",
+        "The avalanche bulletin of 18 Dec puts the snow limit on north-facing slopes at 1,600 m. "
+        "This part of the mountain is at 1,100 m. New snow may sit on grass or rocks.",
     ),
     (
         GroundEvidence("bulletin", 0.0, "2026-12-18", 1124, "south"),
-        "The avalanche bulletin of 18 Dec gives no snow at 1,100 m on south slopes, so new snow "
-        "may sit on grass or rocks.",
+        "The avalanche bulletin of 18 Dec gives no snow at 1,100 m on south-facing slopes. New "
+        "snow may sit on grass or rocks.",
     ),
 ]
 

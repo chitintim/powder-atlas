@@ -53,7 +53,7 @@ def test_850_below_ground_falls_back_to_700() -> None:
     s = steering(w)
     assert s is not None and s.level_hpa == 700
     text = wind_line(make_inputs(fc)).text  # type: ignore[union-attr]
-    assert "(700 hPa)" in text and "south-west" in text and "65 km/h" in text
+    assert "about 3,100 m" in text and "south-west" in text and "65 km/h" in text
 
 
 def test_850_above_ground_is_preferred() -> None:

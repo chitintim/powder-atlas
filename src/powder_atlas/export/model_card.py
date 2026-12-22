@@ -369,7 +369,7 @@ def _example() -> Example:
     }
     score = comp.score_from_components(comp.Components(**vals))
     return Example(
-        description="Deep cold powder: about 32 cm of 79 kg/m3 snow, calm, dry, base unknown "
+        description="Deep cold powder: about 32 cm of 79 kg/m3 snow, calm, dry, what lies underneath unknown "
         "(worked example 1 in docs/design/02_powder_quality_model.md).",
         components=vals,
         score=score,
@@ -413,7 +413,7 @@ def _density_rules() -> list[DensityRule]:
             key="hedstrom_pomeroy",
             label="Hedstrom and Pomeroy",
             formula_text="density = 67.92 + 51.25 × exp(T / 2.59), T in °C; " + clip,
-            inputs=["air temperature at the band"],
+            inputs=["air temperature at that height"],
             source="Hedstrom and Pomeroy 1998, as printed in Helfricht et al. 2018, Hydrology "
             "and Earth System Sciences 22:2655, Eq. 3 (the 51.25 coefficient reproduces a value "
             "quoted by Pomeroy and Brun 2001).",
@@ -426,7 +426,10 @@ def _density_rules() -> list[DensityRule]:
             label="Crocus",
             formula_text="density = max(50, 109 + 6 × T + 26 × sqrt(wind)), T in °C, wind in m/s "
             f"(capped at {DEFAULT_PARAMS.u_dens_cap_ms:g} m/s here); " + clip,
-            inputs=["air temperature at the band", "10 m wind speed at the band"],
+            inputs=[
+                "air temperature at that height",
+                "wind speed 10 m above the ground at that height",
+            ],
             source="Vionnet et al. 2012, Geoscientific Model Development 5:773, Eq. 1 "
             "(also the SNOWPACK Pahaut rule).",
             x_axis=x_t,
@@ -506,18 +509,18 @@ FLAG_META: dict[str, tuple[str, str]] = {
 
 # Standing limitations, from section 11 of docs/design/02_powder_quality_model.md.
 LIMITS = [
-    "Precipitation comes from one model grid cell (2.5 to 25 km) for all bands; the bands differ only in how much of it falls as snow.",
-    "Mountain snowfall is probably under-forecast and base snowfall over-forecast; storm timing errors of 3 to 6 hours matter at the 09:00 snapshot.",
-    "There is no orographic or aspect precipitation and no sub-grid wind: one wind direction serves the whole resort, and the top band uses model free-air winds, not ridge measurements.",
+    "Precipitation comes from one of the weather model's grid squares (2.5 to 25 km wide) for the whole mountain; the lower, mid and upper mountain differ only in how much of it falls as snow.",
+    "Mountain snowfall is probably under-forecast and base snowfall over-forecast; storm timing errors of 3 to 6 hours matter at the 09:00 reading.",
+    "The mountain's shape and the way a slope faces add no extra snowfall, and wind smaller than the grid square is missed: one wind direction serves the whole resort, and the upper mountain uses the model's winds in open air, not ridge measurements.",
     "There is no terrain shading and no overnight radiative surface model; the melt test is one simple energy balance.",
-    "Bands below the model's own cell height use the 2 m temperature moved with a fixed 6.5 K per km, which is the standard atmosphere, not a measurement; in a cold-air pool or an inversion it can be wrong.",
+    "Heights below the ground height of the model's grid square use the air temperature 2 m above the ground, moved with a fixed 6.5 K per km, which is the standard atmosphere, not a measurement; in a cold-air pool or an inversion it can be wrong.",
     "The old snow surface is unknown: with no information on what is below the new snow, the base is treated as unknown and the score is reduced.",
-    "A cell with no fresh snow in the data scores near 0. That means no fresh snow we know of, not bare ground.",
+    "A slope with no fresh snow in the data scores near 0. That means no fresh snow we know of, not bare ground.",
     "Scores are for a 30 degree slope; real runs are steeper or flatter, sheltered or exposed. Depth is measured vertically.",
     "The new-snow density rules disagree with each other and are not more accurate than a constant 10:1 on measured Swiss events.",
     "Crust, wind and sun rules are our own simple rules with no literature thresholds and have not been checked against observations. Treat the surface classes as an informed guess.",
     "Japan wet snow and sea-effect snow are untested; riming, graupel and the depth of the dendritic growth zone are not modelled.",
-    "The product of six components is a design choice, not a measured law: components overlap, and one poor component can push the score near 0.",
+    "Multiplying the six parts is a design choice, not a measured law: the parts overlap, and one poor part can push the score near 0.",
     "Past days use archived forecasts, not measurements. Precipitation beyond day 3 comes from a 25 km global model, and confidence is a heuristic, not a calibrated probability.",
     "Skier traffic, lift and run status, and the snow depth on the ground are not modelled. This is surface-quality information, not avalanche information.",
 ]

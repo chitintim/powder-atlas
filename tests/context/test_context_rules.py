@@ -42,8 +42,8 @@ def japan(t850=-9.0, dirn=315.0, ws=14.0, **kw):
     ("t850", "want"),
     [
         (-5.4, None),  # rounds to -5: no tier
-        (-6.0, "snow rather than rain down to low levels"),
-        (-8.4, "snow rather than rain down to low levels"),
+        (-6.0, "snow, not rain, down to low levels"),
+        (-8.4, "snow, not rain, down to low levels"),
         (-9.0, "associate with heavy snow in the mountains"),
         (-11.4, "associate with heavy snow in the mountains"),
         (-12.0, "associate with heavy snow in the mountains"),  # the plains tier is unused
@@ -67,10 +67,10 @@ def test_jma_t850_tiers_at_their_thresholds(t850: float, want: str | None) -> No
     ("snow", "rain", "t850", "want"),
     [
         (2.9, 0.0, -10.0, None),  # under 3 cm: neither tier
-        (3.0, 0.0, -7.0, "snow rather than rain"),
+        (3.0, 0.0, -7.0, "snow, not rain"),
         (3.0, 1.0, -7.0, None),  # 1 mm of rain at the mid band switches the guide off
-        (3.0, 0.9, -7.0, "snow rather than rain"),
-        (9.9, 0.0, -10.0, "snow rather than rain"),  # not enough snow for the heavy tier
+        (3.0, 0.9, -7.0, "snow, not rain"),
+        (9.9, 0.0, -10.0, "snow, not rain"),  # not enough snow for the heavy tier
         (10.0, 0.0, -10.0, "heavy snow in the mountains"),
         (15.0, 4.0, -10.0, "heavy snow in the mountains"),  # the heavy tier has no rain gate
         (None, 0.0, -10.0, None),  # unknown snow: no sentence
@@ -123,7 +123,7 @@ def test_jma_triple_all_three_needed(t500, t700, t850, fires) -> None:
     line = rules.jma_triple_line(make_inputs(fc))
     assert (line is not None) is fires
     if line is not None:
-        assert "all three were met" in line.text and line.basis == "rule"
+        assert "All three were met" in line.text and line.basis == "rule"
 
 
 def test_jma_triple_needs_the_winter_flow() -> None:
@@ -165,8 +165,8 @@ def test_sea_effect_temperature_edge(t850: float, fires: bool) -> None:
 def test_sea_effect_needs_precipitation_and_wording() -> None:
     assert "sea_effect" not in keys(japan(precip_mm=0.0))
     txt = text_of(japan(t850=-9.0), "sea_effect")
-    assert "cold air crossing the Sea of Japan" in txt and "usual sea-effect set-up" in txt
-    assert "-9 °C" in txt and txt.startswith("The flow at 850 hPa")  # self-contained
+    assert "Cold air crossing the Sea of Japan" in txt and "usual pattern for sea-effect" in txt
+    assert "-9 °C" in txt and txt.startswith("At about ")  # self-contained
     assert "sea_effect" not in keys(japan(), snow_mid_cm=2.9)
     assert "sea_effect" in keys(japan(), snow_mid_cm=3.0)
 
@@ -226,7 +226,9 @@ def test_regime_needs_precipitation() -> None:
 def test_nw_regime_wording_makes_no_claim_about_winners() -> None:
     txt = text_of(france(315.0), "fr_nw", "french-alps")
     assert "régime de nord-ouest" in txt and "French forecasters call" in txt
-    assert "the kind French forecasters call" in txt  # hedged: the name is not verified
+    assert (
+        "the kind of north-westerly flow French forecasters call" in txt
+    )  # hedged: the name is not verified
     for fn in ("fr_nw", "fr_atlantic", "fr_retour"):
         flow = france(315.0 if fn == "fr_nw" else 250.0 if fn == "fr_atlantic" else 110.0, ws=11.0)
         kw = dict(freezing_level_m=2300.0, massif="Haute-Tarentaise")
@@ -299,7 +301,7 @@ def test_rain_snow_limit_margin_and_wording() -> None:
     # freezing level 2,900: limit 2,500-2,700; top band 2,500 is inside
     txt = text_of(fc, "fr_rain_snow", "french-alps", freezing_level_m=2900.0)
     assert "200 to 400 m below the freezing level" in txt and "2,500 to 2,700 m" in txt
-    assert "top band (about 2,500 m)" in txt
+    assert "upper mountain (about 2,500 m)" in txt
     # freezing level 3,200: limit 2,800-3,000; top at 2,500 is 300 m below the limit: not near
     assert "fr_rain_snow" not in keys(fc, "french-alps", freezing_level_m=3200.0)
     # margin of 100 m: limit 2,600-2,800 (fl 3,000) is within 100 m of 2,500
@@ -337,7 +339,7 @@ def test_utah_nw_description_sector(dirn: float, fires: bool) -> None:
 def test_utah_nw_description_makes_no_lake_effect_claim() -> None:
     fc = utah(315.0)
     txt = text_of(fc, "us_nw", "benchmark-us")
-    assert "any lake-effect snow depends on the lake's temperature, which we do not use" in txt
+    assert "Any lake-effect snow depends on the lake's temperature, which we do not use" in txt
     assert (
         "Alcott"
         in next(x for x in compose(make_inputs(fc, "benchmark-us")) if x.key == "us_nw").source
@@ -353,10 +355,10 @@ def test_wind_sentence_exact_form_and_tense() -> None:
     fc = japan(ws=12.4, dirn=315.0)
     past = text_of(fc, "wind", past=True)
     assert past == (
-        "In the model, winds at about 1,500 m (850 hPa) were from the north-west at about 45 km/h."
+        "In the model, winds at about 1,500 m were from the north-west at about 45 km/h."
     )
     fut = text_of(fc, "wind", past=False)
-    assert fut == "Winds at about 1,500 m (850 hPa) will be from the north-west at about 45 km/h."
+    assert fut == "Winds at about 1,500 m will be from the north-west at about 45 km/h."
 
 
 def test_every_sentence_follows_the_tense() -> None:

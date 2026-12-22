@@ -37,8 +37,8 @@ def test_gust_slow_band_and_rounding():
     assert notes(top_wind_gust_kmh=49.9) == []
     (s,) = notes(top_wind_gust_kmh=50.0)
     assert s == (
-        "Gusts near the top are modelled at about 50 km/h during lift hours, "
-        "enough to slow or stop exposed lifts."
+        "Gusts near the top are modelled at about 50 km/h during lift hours. "
+        "That is enough to slow or stop exposed lifts."
     )
     assert "about 55 km/h" in notes(top_wind_gust_kmh=52.6)[0]
 
@@ -54,18 +54,19 @@ def test_snow_threshold():
 def test_rain_threshold_and_where():
     assert notes(rain_base_mm=0.9) == []
     assert notes(rain_base_mm=1.0) == [
-        "Rain is modelled at the base during lift hours (about 1 mm)."
+        "Rain is modelled on the lower mountain during lift hours (about 1 mm)."
     ]
     (s,) = notes(rain_base_mm=2.0, rain_mid_mm=1.0)
-    assert "at the base and mid-mountain" in s
-    assert "mid-mountain" not in notes(rain_base_mm=2.0, rain_mid_mm=0.9)[0]
+    assert "on the lower and mid mountain" in s
+    assert "mid mountain" not in notes(rain_base_mm=2.0, rain_mid_mm=0.9)[0]
 
 
 def test_cold_threshold():
     assert notes(top_temp_min_c=-19.9) == []
     (s,) = notes(top_temp_min_c=-20.0)
     assert (
-        s == "It is modelled very cold at the top during lift hours, about -20 °C before any wind."
+        s == "It is modelled very cold on the upper mountain during lift hours, "
+        "about -20 °C before any wind."
     )
 
 
@@ -112,7 +113,7 @@ def test_wording_scan():
 
 def test_rain_whole_mm_and_floor_of_one():
     assert notes(rain_base_mm=7.0) == [
-        "Rain is modelled at the base during lift hours (about 7 mm)."
+        "Rain is modelled on the lower mountain during lift hours (about 7 mm)."
     ]
     assert "(about 1 mm)" in notes(rain_base_mm=1.2)[0]
     assert "(about 2 mm)" in notes(rain_base_mm=1.6)[0]

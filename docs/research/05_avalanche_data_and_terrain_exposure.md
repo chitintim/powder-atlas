@@ -145,7 +145,7 @@ UI consequence: for Japan show the JAN area link if the point is inside an appro
 - Release-area detection: slope angle is the decisive parameter; 1-10 m resolution gives better derivatives such as ruggedness and curvature (NHESS 18, 3235, 2018, https://nhess.copernicus.org/articles/18/3235/2018/nhess-18-3235-2018.pdf). VERIFIED (search summary).
 - Runout: 5 m and 15 m grids simulate avalanches that run too far vs a 2 m lidar DEM (NHESS 22, 2673, 2022). VERIFIED (search summary).
 - AutoATES v2 authors tested cell sizes 5-30 m and recommend 5-30 m (26 m ALOS DEM used for large-scale). VERIFIED (https://nhess.copernicus.org/articles/24/1779/2024/).
-- Copernicus GLO-30 is a 30 m surface model (DSM, includes trees/buildings) `[unverified here]`: slope under forest is biased; lidar DTMs (swissALTI3D 0.5 m, IGN RGE ALTI 1 m/5 m, Japan GSI DEM5/10 m) are far better `[unverified specifics]`. GSI Japan "DEM10B" 10 m is key-less on `cyberjapandata.gsi.go.jp` `[unverified; belongs to the terrain subagent]`.
+- Copernicus GLO-30 is a 30 m surface model (DSM, includes trees/buildings) `[unverified here]`: slope under forest is biased; lidar DTMs (swissALTI3D 0.5 m, IGN RGE ALTI 1 m/5 m, Japan GSI DEM5/10 m) are far better `[unverified specifics]`. GSI Japan "DEM10B" 10 m is key-less on `cyberjapandata.gsi.go.jp` `[unverified; belongs to the terrain work]`.
 - **Caveat text:** "Slopes are computed from a {30} m elevation model. Steepness can be underestimated by several degrees on narrow ridges, couloirs and cliff bands, and small features are not shown. Terrain outside the displayed steep areas can still avalanche."
 
 ### B.3 ATES and AutoATES

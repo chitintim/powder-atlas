@@ -131,6 +131,13 @@ def metres(x: float) -> str:
     return f"{round_to(x, 100):,} m"
 
 
+def aloft(s: LevelStats) -> str:
+    """Where a pressure level is, as a height (the pressure itself is not quoted)."""
+    if s.height_m is None:
+        return f"At the model's {s.level_hpa} hPa pressure level"
+    return f"At about {metres(s.height_m)}"
+
+
 def in_sector(deg: float | None, sector: tuple[float, float]) -> bool:
     return deg is not None and sector[0] <= deg % 360.0 < sector[1]
 
@@ -202,7 +209,7 @@ def wind_line(i: Inputs) -> Line | None:
     if past and i.past:
         # past days are short-range model output, not measurements
         lead = "In the model, " + lead[0].lower() + lead[1:]
-    where = f"{lead} at about {metres(s.height_m)} ({s.level_hpa} hPa)"
+    where = f"{lead} at about {metres(s.height_m)}"
     v = kmh(s.wind_kmh)
     if v == 0:
         text = f"{where} {_be(past, True)} nearly calm."
@@ -239,8 +246,9 @@ def sea_effect_line(i: Inputs) -> Line | None:
     be = _be(_tense(i, w))
     return _line(
         "sea_effect",
-        f"The flow at 850 hPa {be} from the {compass(s.wind_dir_deg)} with air of about "
-        f"{temp(s.t_mean_c)}: cold air crossing the Sea of Japan, the usual sea-effect set-up.",
+        f"{aloft(s)} the air {be} coming from the {compass(s.wind_dir_deg)} at about "
+        f"{temp(s.t_mean_c)}. Cold air crossing the Sea of Japan is the usual pattern for "
+        "sea-effect snow.",
     )
 
 
@@ -252,12 +260,12 @@ def jma_t850_line(i: Inputs) -> Line | None:
         return None
     t = round_to(s.t_mean_c, 1)
     be = _be(_tense(i, w))
-    lead = f"At 850 hPa (about {metres(s.height_m)}) the air {be} about {temp(s.t_mean_c)}."
+    lead = f"{aloft(s)} the air {be} about {temp(s.t_mean_c)}."
     if t <= JMA_HEAVY_SNOW_C and _snow_at_least(i, HEAVY_SNOW_CM):
         return _line(
             "jma_t850",
-            f"{lead} That is {JMA_HEAVY_SNOW_C:.0f} °C or colder, at or below the level "
-            "Japanese forecasters associate with heavy snow in the mountains.",
+            f"{lead} That is {JMA_HEAVY_SNOW_C:.0f} °C or colder, the level Japanese "
+            "forecasters associate with heavy snow in the mountains.",
         )
     if (
         t <= JMA_SNOW_NOT_RAIN_C
@@ -267,9 +275,8 @@ def jma_t850_line(i: Inputs) -> Line | None:
     ):
         return _line(
             "jma_t850",
-            f"{lead} That is {JMA_SNOW_NOT_RAIN_C:.0f} °C or colder, cold enough at 850 hPa "
-            "for snow rather than rain down to low levels, by the rule of thumb Japanese "
-            "forecasters use.",
+            f"{lead} That is {JMA_SNOW_NOT_RAIN_C:.0f} °C or colder. By the rule of thumb "
+            "Japanese forecasters use, that means snow, not rain, down to low levels.",
         )
     return None
 
@@ -284,12 +291,18 @@ def jma_triple_line(i: Inputs) -> Line | None:
         if t is None or round_to(t, 1) > thr:
             return None
         vals[lv] = t
+    heights = [w.levels[lv].height_m for lv in (500, 700, 850)]
+    if None in heights:
+        at = "at the 500, 700 and 850 hPa pressure levels"
+    else:
+        h5, h7, h8 = (f"{round_to(h, 100):,}" for h in heights if h is not None)
+        at = f"at about {h5}, {h7} and {h8} m"
+    found = f"{round_to(vals[500], 1)}, {round_to(vals[700], 1)} and {round_to(vals[850], 1)} °C"
     return _line(
         "jma_triple",
-        "By the rule of thumb Japanese forecasters use, a winter-monsoon pattern with "
-        "-30 °C or colder at 500 hPa, -20 °C or colder at 700 hPa and -10 °C or colder at "
-        f"850 hPa is a rough guide to heavy snow; all three {_be(_tense(i, w), True)} met (about "
-        f"{round_to(vals[500], 1)}, {round_to(vals[700], 1)} and {round_to(vals[850], 1)} °C).",
+        "Japanese forecasters have a rough guide to heavy snow in a winter-monsoon pattern. "
+        f"It asks for -30, -20 and -10 °C or colder {at}. "
+        f"All three {_be(_tense(i, w), True)} met (about {found}).",
     )
 
 
@@ -302,13 +315,11 @@ def inland_wind_line(i: Inputs) -> Line | None:
     speeds = [w.levels[lv].wind_kmh for lv in (925, 850) if w.levels[lv].wind_kmh is not None]
     if not speeds:
         return None
-    used = [lv for lv in (925, 850) if w.levels[lv].wind_kmh is not None]
-    span = f"{used[0]}-{used[-1]} hPa" if len(used) > 1 else f"{used[0]} hPa"
     return _line(
         "inland_wind",
-        "In studies of Japan's Hokuriku coast, stronger low-level winds "
-        f"({INLAND_BINS_TEXT}) tended to carry more of the sea-effect snow further inland, "
-        f"onto the mountains; the {span} wind here {_be(_tense(i, w))} about "
+        "Studies of Japan's Hokuriku coast compared low-level winds of "
+        f"{INLAND_BINS_TEXT}. Stronger winds tended to carry more sea-effect snow inland, "
+        f"onto the mountains. The low-level wind here {_be(_tense(i, w))} about "
         f"{kmh(sum(speeds) / len(speeds))} km/h.",
     )
 
@@ -334,8 +345,8 @@ def fr_nw_line(i: Inputs) -> Line | None:
         return None
     return _line(
         "fr_nw",
-        f"The flow at 700 hPa {_be(_tense(i, f[0]))} from the north-west with moist air, a "
-        "north-westerly flow of the kind French forecasters call a 'régime de nord-ouest'.",
+        f"{aloft(f[1])} the air {_be(_tense(i, f[0]))} moist and from the north-west. It is the "
+        "kind of north-westerly flow French forecasters call a 'régime de nord-ouest'.",
     )
 
 
@@ -349,8 +360,8 @@ def fr_atlantic_line(i: Inputs) -> Line | None:
     be = _be(_tense(i, f[0]))
     return _line(
         "fr_atlantic",
-        f"The flow at 700 hPa {be} from the {compass(s.wind_dir_deg)}, which resembles an "
-        f"Atlantic westerly to south-westerly flow; the freezing level {be} about "
+        f"{aloft(s)} the air {be} coming from the {compass(s.wind_dir_deg)}. This resembles an "
+        f"Atlantic westerly to south-westerly flow. The freezing level {be} about "
         f"{metres(i.freezing_level_m)} on average over the same 24 hours.",
     )
 
@@ -366,10 +377,10 @@ def fr_retour_line(i: Inputs) -> Line | None:
         return None
     return _line(
         "fr_retour",
-        f"The flow at 700 hPa {_be(_tense(i, f[0]))} from the {compass(s.wind_dir_deg)} at "
-        f"about {kmh(s.wind_kmh)} km/h with precipitation, so it resembles the easterly "
-        "set-up called a 'retour d'est'; that usually needs a low over the western "
-        "Mediterranean as well, which this point forecast cannot show.",
+        f"{aloft(s)} the air {_be(_tense(i, f[0]))} from the {compass(s.wind_dir_deg)} at "
+        f"about {kmh(s.wind_kmh)} km/h, with rain or snow. This resembles the easterly "
+        "pattern called a 'retour d'est'. That usually needs a low over the western "
+        "Mediterranean too, which this single-point forecast cannot show.",
     )
 
 
@@ -387,16 +398,18 @@ def fr_rain_snow_line(i: Inputs) -> Line | None:
     ]
     if not near:
         return None
-    noun = "bands" if len(near) > 1 else "band"
+    names = [{"base": "lower", "mid": "mid", "top": "upper"}[b] for b in near]
+    if len(names) > 1:
+        names = [", ".join(names[:-1]) + f" and {names[-1]}"]
     heights = " and ".join(metres(i.band_elev_m[b]) for b in near)
-    where = f"{' and '.join(near)} {noun} (about {heights})"
+    where = f"{names[0]} mountain (about {heights})"
     be = _be(_tense(i, w))
     return _line(
         "fr_rain_snow",
         "Météo-France's rule of thumb puts the rain-snow limit 200 to 400 m below the "
-        f"freezing level. The freezing level {be} about {fl:,} m on average over the 24 hours, "
-        f"so by that rule the limit {be} roughly {lo:,} to {hi:,} m, close to the {where}, "
-        "where rain or wet snow is possible.",
+        f"freezing level. The freezing level {be} about {fl:,} m on average over the 24 hours. "
+        f"By that rule, the limit {be} roughly {lo:,} to {hi:,} m. That is close to the "
+        f"{where}, where rain or wet snow is possible.",
     )
 
 
@@ -409,8 +422,8 @@ def us_nw_line(i: Inputs) -> Line | None:
         return None
     return _line(
         "us_nw",
-        f"The flow at 700 hPa {_be(_tense(i, w))} from the north-west, across the Great Salt "
-        "Lake towards the Wasatch; any lake-effect snow depends on the lake's temperature, "
+        f"{aloft(s)} the air {_be(_tense(i, w))} from the north-west, crossing the Great Salt "
+        "Lake towards the Wasatch. Any lake-effect snow depends on the lake's temperature, "
         "which we do not use.",
     )
 
@@ -427,9 +440,8 @@ def trend_line(i: Inputs) -> Line | None:
         return None
     return _line(
         "trend",
-        f"At about {metres(j.height_m)} ({t.level_hpa} hPa) the air {_be(_tense(i, w))} turning "
-        f"{t.kind} through the precipitation, from about {temp(t.first_c)} early to about "
-        f"{temp(t.last_c)} late.",
+        f"{aloft(j)} the air {_be(_tense(i, w))} turning {t.kind} through the rain or snow. "
+        f"From about {temp(t.first_c)} early to about {temp(t.last_c)} late.",
     )
 
 

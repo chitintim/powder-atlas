@@ -84,22 +84,23 @@ def _age_hours(now: datetime, fetched_at: datetime) -> float:
 
 def notes_for(n_members: int, rh_source: str, wind_source: str) -> list[str]:
     return [
-        f"Every percentage here is the share of the {n_members} ensemble members that meet the "
-        "condition, not a calibrated probability for a mountain point, and the words "
-        '("unlikely", "about even") label that share. The members are one coarse (about 25 km) '
-        "global ensemble; they are usually "
-        "too alike (under-dispersed) and the model smooths mountains, so big totals are "
-        "more likely to be under- than over-called. Nothing was done to correct this.",
+        f"Every percentage here is the share of the {n_members} forecast runs that meet the "
+        "condition, not a calibrated probability for a point on the mountain, and the words "
+        '("unlikely", "about even") label that share. The runs all come from one coarse (about '
+        "25 km grid) global model; they are usually too alike and the model "
+        "smooths mountains, so big totals are more likely to be under- than over-called. Nothing "
+        "was done to correct this.",
         "A powder day here means 15 cm or more of new snow in the 24 hours to 09:00 local, "
         "with a mean new-snow density of 110 kg/m3 or less and under 1 mm of rain at that "
         "height. It is a simple rule, not the powder score, which needs the full snow model.",
-        f"Band temperature = ensemble 2 m temperature moved to the band height with a fixed "
-        f"{LAPSE_K_PER_KM} K per km (heuristic). Relative humidity: {rh_source}. "
-        f"Wind for the density rule: {wind_source}.",
-        f"Shares of the {n_members} members are shown to the nearest 5 % and never as 0 % or "
-        '100 %. "Middle 80 % of members" is the range from the 6th lowest to the 6th highest '
-        "member; the detailed model's own number can fall outside it (it did on 22 of 252 "
-        "resort-days in the first run).",
+        "The temperature for the lower, mid and upper mountain is each run's air temperature "
+        f"2 m above the ground, moved to that height by a fixed {LAPSE_K_PER_KM} K per km (a "
+        f"rule of thumb). Relative humidity: {rh_source}. Wind for the density rule: "
+        f"{wind_source}.",
+        f"Shares of the {n_members} forecast runs are shown to the nearest 5 % and never as 0 % "
+        'or 100 %. "Middle 80 % of runs" is the range from the 6th lowest to the 6th highest '
+        "run; the detailed model's own number can fall outside it (it did on 22 of 252 "
+        "resort-days in the first test).",
         "Not avalanche information.",
     ]
 
@@ -157,14 +158,14 @@ def build_resort_file(
         raise ValueError("no day with a complete 24 h window in the ensemble data")
     n = max(p.n_members for p in days[0].per_band)
     rh_src = (
-        "85 % (heuristic default)"
+        "85 % (a rule of thumb)"
         if ctx is None
-        else "the deterministic run's band value for that hour (85 % where it has none)"
+        else "the detailed model's value at that height and hour (85 % where it has none)"
     )
     wind_src = (
-        "none (Hedstrom-Pomeroy density only)"
+        "not used (only the density rule that needs no wind, Hedstrom-Pomeroy)"
         if ctx is None
-        else ("the deterministic run's band wind (Hedstrom-Pomeroy only where it has none)")
+        else ("the detailed model's wind at that height (Hedstrom-Pomeroy only where it has none)")
     )
     return ProbabilityFile(
         schema_version=SCHEMA_VERSION,
@@ -252,7 +253,7 @@ def build_index(files: list[ProbabilityFile], generated_at: datetime) -> IndexFi
         fetched_at=oldest,
         run_age_hours=_age_hours(generated_at, _parse(oldest)),
         model=files[0].model.id,
-        note="Mid band. p_* are raw shares of the ensemble members from a coarse ensemble, not "
+        note="Mid mountain. p_* are raw shares of the forecast runs of one coarse model, not "
         "calibrated probabilities; display_p_powder_day is the same share rounded to the "
         "nearest 5 % (never 0 % or 100 %).",
         resorts=resorts,

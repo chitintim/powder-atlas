@@ -91,13 +91,13 @@ def lift_notes(
         if g >= r.gust_hold_kmh:
             hold.append(head + ". Exposed upper lifts are often put on hold in wind like this.")
         else:
-            slow.append(head + ", enough to slow or stop exposed lifts.")
+            slow.append(head + ". That is enough to slow or stop exposed lifts.")
     if _ok(rain_base_mm) and rain_base_mm >= r.rain_mm:
-        where = "the base"
+        where = "the lower mountain"
         if _ok(rain_mid_mm) and rain_mid_mm >= r.rain_mm:
-            where = "the base and mid-mountain"
+            where = "the lower and mid mountain"
         mm = max(1, int(math.floor(rain_base_mm + 0.5)))
-        rain.append(f"Rain is modelled at {where} during lift hours (about {mm} mm).")
+        rain.append(f"Rain is modelled on {where} during lift hours (about {mm} mm).")
     if _ok(snow_mid_cm) and snow_mid_cm >= r.snow_cm:
         snow.append(
             f"About {depth_for_display(snow_mid_cm)} cm is modelled to fall during lift hours, "
@@ -107,7 +107,7 @@ def lift_notes(
     if _ok(top_temp_min_c) and top_temp_min_c <= r.cold_c:
         n = int(math.floor(abs(top_temp_min_c) + 0.5))
         cold.append(
-            f"It is modelled very cold at the top during lift hours, about {MINUS}{n} "
-            "°C before any wind."
+            f"It is modelled very cold on the upper mountain during lift hours, about "
+            f"{MINUS}{n} °C before any wind."
         )
     return (hold + rain + snow + slow + cold)[: r.max_notes]

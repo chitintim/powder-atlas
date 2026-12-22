@@ -169,7 +169,7 @@ def test_classes_and_flags_match_the_classifier(doc) -> None:
     assert all(c["label"] and c["meaning"] for c in doc["classes"] + doc["flags"])
     assert by_key(doc["classes"], "wind_slab")["label"] == "Wind-packed"
     assert len(doc["limits"]) >= 10 and all(s.endswith(".") for s in doc["limits"])
-    assert any("one model grid cell" in s for s in doc["limits"])
+    assert any("weather model's grid squares" in s for s in doc["limits"])
 
 
 def test_wording_rules(doc) -> None:

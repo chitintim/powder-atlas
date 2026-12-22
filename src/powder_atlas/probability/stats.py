@@ -161,7 +161,7 @@ def cm_display(x: float) -> str:
 
 
 def snow_range_display(p10: float, p50: float, p90: float) -> str:
-    """For example ``"typical 7 cm, middle 80 % of members 2-14 cm"``."""
+    """For example ``"typical 7 cm, middle 80 % of runs 2-14 cm"``."""
     lo, mid, hi = cm_display(p10), cm_display(p50), cm_display(p90)
     if mid == "< 1" and hi == "< 1":
         return "little or no new snow (< 1 cm)"
@@ -172,4 +172,4 @@ def snow_range_display(p10: float, p50: float, p90: float) -> str:
         span = f"about {lo} cm"
     else:
         span = f"{lo}-{hi} cm"
-    return f"{typical}, middle 80 % of members {span}"
+    return f"{typical}, middle 80 % of runs {span}"

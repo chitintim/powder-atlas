@@ -172,8 +172,8 @@ def test_flags_rules_and_order() -> None:
 def test_why_ex1_and_ex4_exact_sentences() -> None:
     c = run_example(1)["N"]
     assert c.why == [
-        "We do not know what is under the snow; with only about 30 cm it may be firm or bare "
-        "in places.",
+        "We do not know what is under the snow. With only about 30 cm, it may be firm or "
+        "bare in places.",
         "About 30 cm of loose snow on top.",
         "Light snow (about 80 kg/m³).",
         "It is cold (-11 °C), so the snow stays dry.",
@@ -222,14 +222,16 @@ def test_headline_tiers_and_tense() -> None:
     good = _cell({})
     assert good.score >= 60
     assert day_headline([good], "forecast", "high") == (
-        "Top N slopes have the best snow: about 30 cm of light powder."
+        "The best snow is on north-facing slopes, upper mountain: about 30 cm of light powder."
     )
-    assert day_headline([good], "past", "high").startswith("Top N slopes had the best snow")
-    assert day_headline([good], "forecast", "low").startswith("Uncertain: top N slopes")
+    assert day_headline([good], "past", "high").startswith(
+        "The best snow was on north-facing slopes, upper mountain"
+    )
+    assert day_headline([good], "forecast", "low").startswith("Uncertain: the best snow")
     mixed = _cell({}, powder_depth_cm=12.0, surface_density_kg_m3=110.0)
     assert 30 <= mixed.score < 60
     assert day_headline([mixed], "today", "medium").startswith(
-        "Mixed day: the best snow is on Top N"
+        "Mixed day. The best snow is on north-facing slopes, upper"
     )
     poor = _cell({}, powder_depth_cm=4.0, under="rain", r=0.1, surface_density_kg_m3=90.0)
     assert poor.score < 30
@@ -251,7 +253,7 @@ def test_headline_best_cell_tie_goes_to_higher_band_then_north() -> None:
     b = _cell({}, band="top", aspect="S")
     c = _cell({}, band="top", aspect="N")
     h = day_headline([a, b, c], "forecast", "high")
-    assert h.startswith("Top N slopes")
+    assert h.startswith("The best snow is on north-facing slopes, upper mountain")
 
 
 # ---------------------------------------------------------------------------- confidence

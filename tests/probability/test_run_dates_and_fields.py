@@ -88,7 +88,7 @@ def test_notes_wording() -> None:
         fetched_at=datetime(2026, 12, 1, 11, tzinfo=UTC), ctx=None,
     )  # fmt: skip
     notes = " ".join(pf.notes)
-    assert "share of the 51 ensemble members" in notes
+    assert "share of the 51 forecast runs" in notes
     assert "22 of 252 resort-days" in notes
     assert "Show next to the score" not in notes
     low = notes.lower()

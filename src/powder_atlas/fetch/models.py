@@ -70,6 +70,21 @@ class ForecastValidationError(ValueError):
     """The forecast failed a shape, time or plausibility check."""
 
 
+# How each forecast model is named in sentences people read.
+MODEL_WORDS = {
+    "jma_msm": "the Japanese short-range model (MSM)",
+    "ecmwf_ifs025": "the European global model (ECMWF)",
+    "meteofrance_arome_france": "the French short-range model (AROME)",
+    "gfs_hrrr": "the US short-range model (HRRR)",
+    "gfs_global": "the US global model (GFS)",
+}
+
+
+def model_words(model_id: str) -> str:
+    """The plain name of a forecast model; an unknown one is not shown as a raw id."""
+    return MODEL_WORDS.get(model_id, "another weather model")
+
+
 @dataclass(frozen=True)
 class SourceInfo:
     """One model that took part in the blend for a resort."""
@@ -233,19 +248,22 @@ class ResortForecast:
         days = self.precip_substituted_days()
         if not days:
             return None
-        primary = self.sources[0].model_id if self.sources else "the primary model"
+        primary_id = self.sources[0].model_id if self.sources else ""
+        primary = model_words(primary_id) if primary_id else "the main weather model"
         others = sorted(
             {
-                m
+                model_words(m)
                 for lab in np.unique(self.model_by_hour["precip"][self.precip_substituted])
-                for m in str(lab).removeprefix("median(").removesuffix(")").split(",")
+                for m in str(lab).split("(")[-1].removesuffix(")").split(",")
             }
         )
+        shown = " and ".join(others)
         return (
-            f"On past day(s) {', '.join(days)} (local dates) {primary} reported no precipitation "
-            f"at all while {' and '.join(others)} each reported more than 1 mm, which looks like "
-            f"a gap in {primary}'s recent hours. Precipitation for those days is the average of "
-            f"the other models, not a measurement and not scaled. Confidence for those days is low."
+            f"{primary[0].upper()}{primary[1:]} shows no precipitation at all on these past days "
+            f"(local dates): {', '.join(days)}. {shown[0].upper()}{shown[1:]} each show more than "
+            "1 mm, so this looks like a gap in the first model's recent hours. For those days we "
+            "average the other models. That is not a measurement, and nothing is scaled. "
+            "Confidence for those days is low."
         )
 
     def daily_precip_by_model(

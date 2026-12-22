@@ -107,19 +107,13 @@ def test_words_are_monotone_in_probability():
 
 def test_snow_range_text():
     assert stats.snow_range_display(0.0, 0.1, 0.2) == "little or no new snow (< 1 cm)"
-    assert (
-        stats.snow_range_display(2.2, 7.4, 14.0) == "typical 7 cm, middle 80 % of members 2-14 cm"
-    )
-    assert (
-        stats.snow_range_display(0.1, 3.0, 8.0) == "typical 3 cm, middle 80 % of members up to 8 cm"
-    )
+    assert stats.snow_range_display(2.2, 7.4, 14.0) == "typical 7 cm, middle 80 % of runs 2-14 cm"
+    assert stats.snow_range_display(0.1, 3.0, 8.0) == "typical 3 cm, middle 80 % of runs up to 8 cm"
     assert (
         stats.snow_range_display(0.1, 0.2, 1.2)
-        == "typical: little (under 1 cm), middle 80 % of members up to 1 cm"
+        == "typical: little (under 1 cm), middle 80 % of runs up to 1 cm"
     )
-    assert (
-        stats.snow_range_display(2.0, 2.2, 2.4) == "typical 2 cm, middle 80 % of members about 2 cm"
-    )
+    assert stats.snow_range_display(2.0, 2.2, 2.4) == "typical 2 cm, middle 80 % of runs about 2 cm"
     for t in (stats.snow_range_display(0.1, 0.2, 1.2), stats.snow_range_display(0.1, 3.0, 8.0)):
         assert "< 1-" not in t and "plausible" not in t
 

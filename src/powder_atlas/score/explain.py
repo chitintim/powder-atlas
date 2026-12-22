@@ -20,7 +20,17 @@ from powder_atlas.snow.snapshot import ASPECT_NAMES, CellSnapshot
 from .classify import classify, compute_flags
 from .components import Components, compute_components, score_from_components
 
-BAND_LABEL = {"base": "Base", "mid": "Mid", "top": "Top"}
+BAND_LABEL = {"base": "lower mountain", "mid": "mid mountain", "top": "upper mountain"}
+ASPECT_LABEL = {
+    "N": "north",
+    "NE": "north-east",
+    "E": "east",
+    "SE": "south-east",
+    "S": "south",
+    "SW": "south-west",
+    "W": "west",
+    "NW": "north-west",
+}
 BAND_RANK = {"base": 0, "mid": 1, "top": 2}
 
 CLASS_PHRASE = {
@@ -106,10 +116,8 @@ _cm = depth_for_display
 _rho = density_for_display
 
 
-GATE_SENTENCE = (
-    "The weather model has little or no snow on the ground here, so new snow may sit on "
-    "grass or rocks."
-)
+_GATE_TAIL = "New snow may sit on grass or rocks."
+GATE_SENTENCE = f"The weather model has little or no snow on the ground here. {_GATE_TAIL}"
 
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -132,7 +140,7 @@ def gate_sentence(s: CellSnapshot, p: ModelParams = DEFAULT_PARAMS) -> str:
     ev = s.ground
     if ev is None or ev.depth_cm is None:
         return GATE_SENTENCE
-    tail = ", so new snow may sit on grass or rocks."
+    tail = f". {_GATE_TAIL}"
     if ev.source == "bulletin":
         when = _day_month(ev.date)
         slopes = "north" if ev.group == "north" else "south"
@@ -141,19 +149,20 @@ def gate_sentence(s: CellSnapshot, p: ModelParams = DEFAULT_PARAMS) -> str:
         if ev.depth_cm < 0.5:
             if ev.limit_m:
                 return (
-                    f"{head} puts the snow limit on {slopes} slopes at {ev.limit_m:,} m, "
-                    f"and this band is at {alt:,} m{tail}"
+                    f"{head} puts the snow limit on {slopes}-facing slopes at {ev.limit_m:,} m. "
+                    f"This part of the mountain is at {alt:,} m{tail}"
                 )
-            return f"{head} gives no snow at {alt:,} m on {slopes} slopes{tail}"
-        return f"{head} gives about {_cm(ev.depth_cm, p)} cm at {alt:,} m on {slopes} slopes{tail}"
+            return f"{head} gives no snow at {alt:,} m on {slopes}-facing slopes{tail}"
+        cm = _cm(ev.depth_cm, p)
+        return f"{head} gives about {cm} cm at {alt:,} m on {slopes}-facing slopes{tail}"
+    where = "The weather model's grid square here"
     if ev.depth_cm < 0.5:
-        return f"The weather model has no snow on the ground in this grid cell{tail}"
-    cm = _cm(ev.depth_cm, p)
-    return f"The weather model has about {cm} cm on the ground in this grid cell{tail}"
+        return f"{where} has no snow on the ground{tail}"
+    return f"{where} has about {_cm(ev.depth_cm, p)} cm on the ground{tail}"
 
 
 def _is_gate_sentence(x: str) -> bool:
-    return x == GATE_SENTENCE or x.endswith(", so new snow may sit on grass or rocks.")
+    return x.endswith(_GATE_TAIL)
 
 
 def density_word(rho: float, p: ModelParams = DEFAULT_PARAMS) -> str:
@@ -225,14 +234,14 @@ def _flag_sentence(flag: str, s: CellSnapshot) -> str | None:
     if flag == "rain_snow_line_near":
         return "The rain-snow line is close to this height."
     if flag == "right_side_up":
-        return "The storm got lighter as it went on (right-side-up), which helps skis float."
+        return "The snow got lighter as the storm went on, so skis stay on top more easily."
     if flag == "thin_cover_unknown":
         d = _cm(s.powder_depth_cm)
         if d < 1:
             return "We do not know what is under the snow; it may be firm or bare in places."
         return (
-            f"We do not know what is under the snow; with only about {d} cm it may be firm or bare "
-            "in places."
+            f"We do not know what is under the snow. With only about {d} cm, it may be firm or "
+            "bare in places."
         )
     return None
 
@@ -438,26 +447,27 @@ def day_headline(
     """One plain sentence for the day, from the best cell (spec 8.2)."""
     b = best_cell(cells)
     past = kind == "past"
-    where = f"{BAND_LABEL[b.band]} {b.aspect} slopes"
+    where = f"{ASPECT_LABEL[b.aspect]}-facing slopes, {BAND_LABEL[b.band]}"
     d = _cm(b.snap.powder_depth_cm)
     if b.score >= p.headline_good:
         rho = b.snap.surface_density_kg_m3 or 0.0
         kind_word = density_word(rho, p)
         if kind_word == "very light":
             kind_word = "light"  # the headline keeps one word for everything up to 100 kg/m3
-        verb = "had" if past else "have"
-        text = f"{where} {verb} the best snow: about {d} cm of {kind_word} powder"
+        verb = "was" if past else "is"
+        text = f"The best snow {verb} on {where}: about {d} cm of {kind_word} powder."
         caveat = None
         for k in ("wind", "surface", "layering", "underneath"):
             if getattr(b.comp, k) < p.headline_caveat_below:
                 caveat = _component_phrase(k, b)
                 if caveat:
                     break
-        text += f", with {caveat}." if caveat else "."
+        if caveat:
+            text += f" Also in the model: {caveat}."
     elif b.score >= p.headline_mixed:
         verb = "was" if past else "is"
         amount = f"about {d} cm" if d >= 1 else "almost no loose snow"
-        text = f"Mixed day: the best snow {verb} on {where} ({amount}, {CLASS_PHRASE[b.cls]})."
+        text = f"Mixed day. The best snow {verb} on {where} ({amount}, {CLASS_PHRASE[b.cls]})."
     else:
         ph = _limiting_phrase(b, p) or "thin or heavy snow"
         text = f"No good powder: {ph}."

@@ -717,13 +717,13 @@ new-snow thresholds appear anywhere near our numbers.
 | surface: sun only | "The sun has warmed this slope, so the surface is getting heavy." |
 | layering < 0.95 | "Heavier snow sits on top of lighter snow (an upside-down storm), so skis may sink through." |
 | underneath < 0.75 | "That new snow lies on a {hard rain crust / melt-freeze crust / sun crust / wind-packed layer (hard, dense snow) / layer of wet snow}: expect to feel it." |
-| early-season gate (D8) | Names its evidence (amended 2026-12-21). Model cell: "The weather model has about 15 cm on the ground in this grid cell, so new snow may sit on grass or rocks." ("no snow" for 0). Bulletin: "The avalanche bulletin of 18 Dec gives about 14 cm at 1,750 m on south slopes, so new snow may sit on grass or rocks."; below the snow limit: "The avalanche bulletin of 18 Dec puts the snow limit on north slopes at 1,600 m, and this band is at 1,100 m, so ...". Without evidence on the snapshot: "The weather model has little or no snow on the ground here, so new snow may sit on grass or rocks." (limiting sentence if `underneath` is limiting and not a crust, else a flag-level sentence before `thin_cover_unknown`) |
+| early-season gate (D8) | Names its evidence (amended 2026-12-21). Model cell: "The weather model's grid square here has about 15 cm on the ground. New snow may sit on grass or rocks." ("has no snow on the ground" for 0). Bulletin: "The avalanche bulletin of 18 Dec gives about 14 cm at 1,750 m on south-facing slopes. New snow may sit on grass or rocks."; below the snow limit: "The avalanche bulletin of 18 Dec puts the snow limit on north-facing slopes at 1,600 m. This part of the mountain is at 1,100 m. New snow may sit on grass or rocks." Without evidence on the snapshot: "The weather model has little or no snow on the ground here. New snow may sit on grass or rocks." (limiting sentence if `underneath` is limiting and not a crust, else a flag-level sentence before `thin_cover_unknown`) |
 | `wind_scoured` | "Wind has stripped snow from this slope; expect a firm, thin cover." |
 | `wind_loaded` | "Wind-drifted snow has collected here: a hard, packed layer is on top." |
 | `rain_on_snow` | "Rain fell on the snowpack in the last day." |
 | `rain_snow_line_near` | "The rain-snow line is close to this height." |
-| `thin_cover_unknown` | "We do not know what is under the snow; with only about {d} cm it may be firm or bare in places." |
-| `right_side_up` | "The storm got lighter as it went on (right-side-up), which helps skis float." |
+| `thin_cover_unknown` | "We do not know what is under the snow. With only about {d} cm, it may be firm or bare in places." |
+| `right_side_up` | "The snow got lighter as the storm went on, so skis stay on top more easily." |
 | gap hours (D9) | "Weather data were missing for {N} hours while this snow built up, so treat it with care." (no snow: "..., so snow may have been missed.") |
 | class `settled_powder` | "This snow fell {n} days ago and has settled." (`n` = hs div 24) |
 | asset depth | "About {d} cm of loose snow on top." |
@@ -748,13 +748,13 @@ it). The cold-context sentence uses the band mean temperature of the last 24 h, 
 
 ### 8.2 Day `headline`
 
-From the best cell of the day (highest score; ties: higher band, then N, NE, ...). Score 60 or more: "{Band} {aspect}
-slopes have the best snow: about {d} cm of {light|medium-weight|heavy} powder{, with a caveat}." (light up to 100 kg/m3, as printed) Caveat = the first limiting phrase under
-0.9, if any. Score 30 to 59: "Mixed day: the best snow is on {band} {aspect} slopes (about {d} cm, {class phrase})." Under
+From the best cell of the day (highest score; ties: higher band, then N, NE, ...). Score 60 or more: "The best snow is on {direction}-facing
+slopes, {lower|mid|upper} mountain: about {d} cm of {light|medium-weight|heavy} powder." (plus " Also in the model: {caveat}.") (light up to 100 kg/m3, as printed) Caveat = the first limiting phrase under
+0.9, if any. Score 30 to 59: "Mixed day. The best snow is on {direction}-facing slopes, {lower|mid|upper} mountain (about {d} cm, {class phrase})." Under
 30: "No good powder: {top limiting phrase of the best cell}." (the crust-on-thin-snow phrase is "{crust} under a dusting of new
 snow" up to 3 cm of new snow, else "{crust} under about {d} cm of new snow"; the density phrase "{word} snow (about {rho} kg/m³)" is used only above 100
 kg/m3; the class phrase of `dust_on_crust` is "new snow on a crust") Prefix "Uncertain: " when confidence is `low`. Past
-days: past tense. Examples: "Top N slopes have the best snow: about 30 cm of light powder." (Ex 1); "No good powder: rain
+days: past tense. Examples: "The best snow is on north-facing slopes, upper mountain: about 30 cm of light powder." (Ex 1); "No good powder: rain
 crust under about 4 cm of new snow." (Ex 4). With no snow: "No good powder: no snow in the weather data for the last 8 days."
 
 ### 8.3 Day `confidence` (D8; HEURISTIC thresholds)

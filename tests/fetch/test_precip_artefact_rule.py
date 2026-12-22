@@ -74,7 +74,13 @@ def test_artefact_day_takes_the_mean_of_the_two_others_with_provenance():
     assert fc.has_substituted_precip(10, 12) and not fc.has_substituted_precip(40, 60)
     assert fc.precip_substituted_days() == ["2026-12-10"]
     note = fc.precip_note()
-    assert note and "2026-12-10" in note and "gfs_hrrr" in note and "low" in note
+    assert (
+        note
+        and "2026-12-10" in note
+        and "US short-range model (HRRR)" in note
+        and "gfs_" not in note
+        and "low" in note
+    )
 
 
 def test_median_of_three_others_when_a_fourth_model_exists():

@@ -262,9 +262,7 @@ def test_right_side_up_has_a_sentence() -> None:
     s = snap(layering="right_side_up", g=0.3)
     cell = score_cell("mid", s)
     assert "right_side_up" in cell.flags
-    assert (
-        "The storm got lighter as it went on (right-side-up), which helps skis float." in cell.why
-    )
+    assert "The snow got lighter as the storm went on, so skis stay on top more easily." in cell.why
     assert cp.layering_component("right_side_up", 0.3, P) == 1.0
 
 

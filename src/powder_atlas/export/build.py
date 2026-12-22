@@ -71,19 +71,21 @@ def _stamp(t: datetime) -> str:
 
 
 NOTES = [
-    "Precipitation comes from one model grid cell and is the same for all bands. "
-    "Bands differ only in how much of it falls as snow.",
-    "Not modelled: skier traffic (track-out), lift or run status, and the snow depth on the "
-    "ground. A cell with no new snow in the data scores near 0. That means no fresh snow we "
+    "All three heights get the same precipitation, from the weather model's grid square. "
+    "They differ only in how much falls as snow.",
+    "Not modelled: how tracked the snow already is, lift or run status, and snow depth on the "
+    "ground. A spot with no new snow in the data scores near 0. That means no fresh snow we "
     "know of, not bare ground.",
     "Crust, wind and sun effects come from simple rules that have not been checked against "
-    "observations yet. Treat the surface classes as an informed guess.",
+    "observations yet. Treat the surface types as an informed guess.",
     "Scores are for a 30 degree slope. Real runs are steeper or flatter, sheltered or exposed.",
-    "Past days use archived forecasts, not measurements. Confidence falls with lead time and "
-    "when the weather models disagree, and a past day is never rated higher than medium.",
-    "Wind speeds are 10 m equivalents: the wind at ridge height is stronger than the number shown.",
-    "Snapshots are at 09:00 local time (first lifts). Hourly values are labelled with the end "
-    "of each hour, in local time.",
+    "Past days use archived forecasts, not measurements. We are less sure about days further "
+    "ahead and when the weather models disagree. A past day is never rated higher than "
+    "'fairly sure'.",
+    "Wind speeds are worked out for 10 m above the ground. The wind on ridges is stronger than "
+    "the number shown.",
+    "Scores are for 09:00 local time, at first lifts. Each hourly value is labelled with the end "
+    "of its hour, in local time.",
     "This is surface-quality information, not avalanche information.",
 ]
 
