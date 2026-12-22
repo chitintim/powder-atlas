@@ -1,6 +1,6 @@
 # Status
 
-First written 2026-11-30, the day everything here was built; updated 2026-12-21.
+First written 2026-11-30, the day everything here was built; updated 2026-12-22.
 This is the handover and the entry point for both owners. Read it top to bottom in about five minutes.
 Where a number comes from a document, the document is named.
 
@@ -14,20 +14,29 @@ A working, free, key-less web app that scores powder quality for 36 ski areas
 (18 in Japan, 16 in the French Alps, 2 in Utah as a benchmark). A Python
 pipeline fetches weather from Open-Meteo, runs a snow-surface model for 3
 elevation bands by 8 slope aspects, and writes static JSON. A TypeScript site
-(Vite, MapLibre) shows a map, a list, a day strip, a resort page with a 3D
-resort map (a "powder map": the terrain itself is coloured by the day's score for each
-patch's elevation band and facing direction, with runs and lifts on top), official French avalanche bulletins, a "chance of fresh snow"
-block from the ensemble, a beta trip planner, an outlook grid (all resorts by day on one page), a "How it works" page that draws the score model, and a forecast archive that keeps each online run for later skill checks.
+(Vite, MapLibre) reads those files. Its interface was rebuilt on 21 and 22
+December, phone first, around four pages: **Best snow** (the best three for a
+day, a ranked list, a week-ahead view and a map), **Resorts** (search and an A
+to Z), **Trips** (which resorts you can reach, from 29 departure cities or 8
+starting points near the snow, plus best days for your dates and a side-by-side
+compare) and **More** (units, safety, sources and "The geeky stuff", which draws
+the score model). A resort page gives a one-line verdict, the day hour by hour,
+where on the mountain, what might spoil the skiing, a 3D resort map and the
+official avalanche bulletin where there is one. The pipeline also keeps each
+online run in a forecast archive for later skill checks.
 
 **It is deployed** on GitHub Pages at https://chitintim.github.io/powder-atlas/
-(first deploy 2026-12-21). There is no schedule. The data on the public site is
-refreshed only when someone runs the `Site` workflow by hand: on GitHub, Actions,
-Site, Run workflow, tick "publish", Run workflow. So the data on the public site
-can be days old, and the page says how old it is. The code was checked by tests,
-by text-based reads of the running page and, since 2026-12-21, by a measured audit
-of the deployed site. The score has never been compared with a skier's judgement.
+(first deploy 2026-12-21). There is no schedule. The public site changes, both
+its code and its data, only when someone runs the `Site` workflow by hand: on
+GitHub, Actions, Site, Run workflow, tick "publish", Run workflow. So the data
+on the public site can be days old, and the page says how old it is. The new
+interface appears there from the first such run after it is merged. The code was
+checked by tests, by four reviews and by reading the running page as text and
+numbers. Nobody has judged the look by eye. The score has never been compared
+with a skier's judgement.
 
-The repository has 72 commits and 565 tracked files.
+As of 22 Dec the repository has 666 tracked files. The work behind this release will be
+squashed into a few commits.
 
 ## Run it in three commands
 
@@ -72,16 +81,25 @@ own reasoning.
 | Registry | List of 36 resorts with elevations, bands, time zones | `registry/`, `src/powder_atlas/registry/` | Tested. Some quirks (below) |
 | Forecast fetch | Open-Meteo, one named model per region, cached, call budget enforced | `src/powder_atlas/fetch/` | Tested |
 | Snow model and score | Layered snow replay per band and aspect; score is six factors multiplied, times 100 | `physics/`, `snow/`, `score/` | Tested, physics hand-checked. Observed once for weather inputs only. Score itself: assumptions |
-| Explanations and regional context | Plain "why" sentences and a few sentences on the weather pattern. They never change a score | `export/`, `context/` | Tested. Wording not reviewed by a skier |
+| Explanations and regional context | Plain "why" sentences and a few sentences on the weather pattern, reworded for this release ("upper mountain, south-west-facing", no pressure levels). They never change a score. Data written before the change keeps the old wording until the next pipeline run | `score/explain.py`, `export/`, `context/` | Tested. Wording not reviewed by a skier |
 | Ensemble outlook | Share of 51 ECMWF members giving a 15 cm light-snow day. Raw, uncalibrated | `probability/` | Tested. Not compared with outcomes |
 | Avalanche information | France: official bulletin shown as published, with strict expiry. Japan and Utah: links. Elsewhere: "no source" message | `avalanche/`, `registry/avalanche_regions.json` | Tested. 14 of 36 area assignments need a human check |
 | Terrain, 3D resort map, zone rasters, slope overlay | 3D map with a powder map over the terrain (from zone rasters: one image per resort that assigns each patch of ground to one of the 24 cells), runs coloured by score or difficulty, lifts, sun time, opacity, viewpoints, full screen, slope bands from 30 degrees up. The map loads by itself on wide screens | `terrain/` (`zones*.py`, `slope.py`), `web/public/terrain/zones/`, `web/` | Tested. Slope overlay compared numerically with per-run slopes. Zone rasters checked against run aspects (below). Never looked at |
-| Outlook grid | One table at `#/outlook`: a row per resort, a column per day counted from each resort's own local today, with best score, new snow, low-confidence and ensemble markers; sorting and a region filter; linked from the home page | `web/src/views/outlook.ts`, `web/src/lib/outlookGrid.ts` | Tested. Not seen by eye |
-| Model card and "How it works" page | The pipeline writes `web/public/data/model.json`: the six component curves sampled from the real functions, the density rules and their known weakness, and every model parameter with its source or a HEURISTIC label. The page at `#/model` draws it | `src/powder_atlas/export/model_card.py`, `web/src/views/model.ts` | Tested. Not seen by eye |
+| Navigation and pages | Four destinations: Best snow, Resorts, Trips, More. A bottom tab bar under 720 px, the same four in the header above it. Hash links carry the date, region and trip settings; old `day=+N` links still work. Back returns to the scroll position | `web/src/app.ts`, `routes.ts`, `lib/router.ts`, `ui/tabBar.ts` | Tested. Back and the layout targets read in a browser on 22 Dec (second run-through, below); changes made after it are covered by tests only |
+| Search and Resorts directory | A search box in the header that accepts some typos and local names; `#/resorts` lists My resorts first, then A to Z by region | `lib/search.ts`, `ui/searchBox.ts`, `views/resortsDirectory.ts` | Tested. Typos, local names and keys tried in the second browser run-through |
+| My resorts | A star on each resort. Kept in this browser only (`localStorage`); no account, nothing sent anywhere | `lib/prefs.ts`, `ui/favButton.ts` | Tested |
+| Units | cm or inches, °C or °F, km/h or mph, m or ft. Numbers in pipeline sentences are converted in the browser by pattern. Avalanche bulletins are never converted | `lib/units.ts`, `ui/prefsControl.ts` | Tested, including against the sentences in one local data set. Gaps listed below |
+| Best snow home page | Day strip with weekday names, opened on today; a top-three answer card; region chips; compact rows; List, Week ahead and Map | `views/home.ts`, `views/homeSwitch.ts` | Tested. Not seen by eye |
+| Week ahead | `#/outlook`: a table on wide screens, one card per resort with day chips on a phone | `views/outlook.ts`, `lib/outlookGrid.ts` | Tested. Not seen by eye |
+| Resort page | Order: score and one-line verdict with "How sure" (about the weather forecast only), week strip, the day hour by hour, where on the mountain, what might spoil the skiing (wind, rain, crust, sun, thin cover), resort map (3D loads by itself on wide screens, on request on a phone), avalanche information, the forecast runs, why this score, data and limits | `views/resort.ts`, `views/spoilers.ts`, `lib/verdict.ts` | Tested. Spoiler thresholds are rules of thumb. Not seen by eye |
+| The day, hour by hour | When it snows, freezing level against the mountain's heights, wind and temperature, from 10:00 the day before to 16:00 | `views/dayDetail.ts`, `lib/hourly.ts` | Tested. Sums matched the daily numbers on 36 real files (largest difference 0.6 cm) |
+| Compare | `#/compare`: 2 to 4 resorts side by side for a day; shows the highest score, never a "winner" | `views/compare.ts`, `lib/compare.ts` | Tested. Not seen by eye |
+| Best days for my dates | `#/best`: pick dates and a region, get resort days ranked by score, today or later only | `views/bestDays.ts`, `lib/bestDays.ts` | Tested. Not seen by eye |
+| Model card and "The geeky stuff" | The pipeline writes `web/public/data/model.json`: the six component curves sampled from the real functions, the density rules and their known weakness, and every model parameter with its source or a HEURISTIC label. `#/model` draws it, plain summary and limits first | `src/powder_atlas/export/model_card.py`, `web/src/views/model.ts` | Tested. Not seen by eye |
 | Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. 4 runs archived so far; none compared with observations |
-| Lift-day notes | A block on the resort page with rules of thumb: gusts that often put upper lifts on hold, snow or rain in lift hours, deep cold. Never change a score | `src/powder_atlas/context/lift_notes.py`, `web/src/views/liftNotesBlock.ts` | Tested. Thresholds are rules of thumb, not checked with resort staff |
-| Trip planner (beta) | Which resorts you can reach on a weekend from London. No flights or prices | `logistics/`, `web/public/logistics/` | Tested. Assumptions for times and buffers |
-| Ground evidence for the thin-cover rule | The early-season gate (new snow over bare ground) reads the French bulletins' snow-depth tables from the cache when they are at most 7 days old, else the weather model's cell depth (threshold 5 cm), else the snow our own model keeps below the powder. Adds optional `ground_depth_cm`, `ground_depth_source` and `ground_depth_date` to each day's band summary. The UI shows it only inside the why-sentence | `src/powder_atlas/snow/ground.py`, `snow/snapshot.py`, [evaluation 08](evaluation/08_ground_evidence.md) | Tested. Thresholds are HEURISTIC; nothing compared with ground observations |
+| Lift-day notes | Lines on the resort page, under what might spoil the skiing, with rules of thumb: gusts that often put upper lifts on hold, snow or rain in lift hours, deep cold. Never change a score | `src/powder_atlas/context/lift_notes.py`, `web/src/views/liftNotesBlock.ts` | Tested. Thresholds are rules of thumb, not checked with resort staff |
+| Trip planner | Which resorts you can reach, from 29 departure cities (42 airports) or 8 "already there" starting points, with date presets and the forecast on each result. No flights, schedules or prices. No longer labelled beta in the interface; its assumptions are as unverified as before | `logistics/`, `registry/origins.json`, `web/public/logistics/`, `web/src/lib/trip/` | Tested; London results matched the old engine. Times and buffers are assumptions |
+| Ground evidence for the thin-cover rule | The early-season gate (new snow over bare ground) reads the French bulletins' snow-depth tables from the cache when they are at most 7 days old, else the weather model's cell depth (threshold 5 cm), else the snow our own model keeps below the powder. Adds optional `ground_depth_cm`, `ground_depth_source` and `ground_depth_date` to each day's band summary. The UI shows the depth with its source and date, as a clue about cover, not an amount of powder | `src/powder_atlas/snow/ground.py`, `snow/snapshot.py`, [evaluation 08](evaluation/08_ground_evidence.md) | Tested. Thresholds are HEURISTIC; nothing compared with ground observations |
 | Precipitation rule for Utah | In the Utah plan only: a complete past day on which HRRR gives exactly 0.0 mm and two other models each give more than 1 mm takes the median of those two. A note names the days. Other plans unchanged | `src/powder_atlas/fetch/blend.py`, `fetch/plan.py`, [evaluation 07](evaluation/07_precipitation_blend.md) | Tested. Passed its acceptance test on two December storms at four stations |
 | Deployment | `Site` workflow (manual): avalanche step, forecast step, ensemble step, data check, web build, `check-dist`, optional deploy to Pages. Pages source is "GitHub Actions". No schedule | `.github/workflows/site.yml` | Run on GitHub; first deploy 2026-12-21. Site audited (below) |
 | Evaluation | First observation check, density dataset, density model study, band-temperature experiment, second observation check, precipitation study, ground-evidence study | `evaluation/`, `ml/`, `docs/evaluation/` | Notes 01 to 08. See below |
@@ -91,21 +109,83 @@ own reasoning.
 
 ## What was verified, and how
 
-Counts are from fresh runs on 2026-12-21, except the front-end count (see below).
+Counts are from runs on 2026-12-22 unless a date is given.
 
-- **Python tests:** 1,380 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** 767 passed (`npm --prefix web test`). CI also runs a CSS audit
-  (`npm run css-audit`) that fails if the built styles use values outside the design
-  tokens. The interface was restyled on 2026-12-21 on one small design system and
-  redeployed; it was checked by numbers (no horizontal overflow at 375 px, smallest text
-  12.5 px, contrast tables in both themes, Lighthouse and an accessibility scan), not by eye.
-- **Offline pipeline run:** `36 resorts written, 0 failed.` (from cache, no network).
-- **Measured audit of the public site (2026-12-21).** Lighthouse, mobile profile, scored 99 to 100 in performance, accessibility, best practices and SEO on the home, outlook, resort and how-it-works pages. An automated accessibility scan (axe) found nothing serious. The site has page metadata, a web manifest, `robots.txt` and a 404 page, and data is fetched fresh after a redeploy.
-- **Deployed site read in a real browser (2026-12-21):** 36 resorts listed, the map shown, no console errors. Read as text and numbers, not judged by eye.
+- **Python tests:** 1,411 passed (`uv run --all-groups pytest -q`).
+- **Front-end tests:** 1,209 passed in 99 files (`npm --prefix web test`).
+- **Other checks:** lint, type check, build, `check-dist`, `css-audit` (the built styles use
+  only the design tokens) and `validate-data` all pass.
+- **Size:** first-load script 45.4 kB gzip (48.3 kB before this release). The resort page
+  is a separate chunk, loaded when a resort is opened.
+- **Offline pipeline run (2026-12-21):** `36 resorts written, 0 failed.` (from cache, no network).
+- **Four reviews of the new interface (2026-12-22).** Findings by severity, as reported:
+
+  | Review | How | Blocker | Major | Minor |
+  |---|---|---|---|---|
+  | Code | Reading the changes; tests and a build | 1 | 5 | 14 |
+  | Safety and honesty of wording | Reading the strings; replaying the verdicts over 36 local resort files | 3 | 14 | 11 |
+  | Accessibility and plain language | Code and styles; 14 pages rendered in a simulated DOM with axe; contrast computed | 0 | 17 | 57 |
+  | Browser run-through | Emulated 375 px, 320 px and 1280 px screens in Chromium, read as DOM and numbers | 2 | 10 | 15 |
+
+  All blockers and majors were then fixed in code or settled by a decision, with tests.
+  Exceptions and limits of that statement:
+  - Layout findings and targets were fixed in code and then read again in a browser (second
+    run-through, below).
+  - Trips from Tokyo: the default drive limit for "already there" starts is now 6 hours and the
+    page says which regions have no route. Train times are still not in the data.
+  - The minor findings were not re-checked one by one. Treat any of them as possibly open.
+- **What the browser run-through measured, before the fixes.** At 375 px the home page was
+  609 px wide, which pushed the tab bar off screen, and the geeky page was 389 px wide. A past
+  day was labelled "Today". No ranked row was in the first screen. The resort week strip started
+  789 to 837 px down and the page was about 14,100 px tall (old site: 546 and 13,406). Trip
+  result cards were 261 px high (old: 1,643 to 1,806) and the trip page about 9,300 px (old:
+  31,608), but the first result was 1,703 px down (old: 1,268).
+- **Second browser run-through (2026-12-22), after those fixes.** Emulated Chromium at 375x812,
+  320x568, 700x375 and 1280x800, read as DOM, rectangles, styles, console and network. Not a real
+  phone or iOS Safari, and nothing was judged by eye. It used data fetched on 21 December, so the
+  old-data notice was showing.
+  - Confirmed fixed: no sideways overflow on home or The geeky stuff (375 and 320); the Map switch
+    shows the map in place of the list; forecast values follow the units setting on the pages
+    read, and French bulletin text stays as written; the About anchors; Back returns to the
+    scroll position; trips from Tokyo, Sapporo, Geneva and Salt Lake City list resorts; relaxation
+    buttons keep the scroll position; the trip summary stays in view and changes with each choice;
+    the resort week strip and hero are within their targets; verdict and score agree on the 70
+    resort days read. No console errors or failed requests.
+  - Only partly fixed: a past day labelled "Today" (correct on home, resort, Week ahead and Best
+    days, still wrong on Compare).
+
+  | Measure (375 px unless said) | Old site | First run | Second run |
+  |---|---|---|---|
+  | Ranked rows in the first screen | 1 | 0 | 0 in full (6 px of the first) |
+  | Same at 1280x800 | 1 | 0 | 1 in part |
+  | Ranked row height, px | 198 to 244 | 103 to 145 | 116 to 163 |
+  | Above the first control, px | 356 | 257 | 182 |
+  | Resort page height, px (Niseko) | 13,406 | 14,082 | 14,855 |
+  | Day strip from the top, px | 546 | 789 to 837 | 498 |
+  | Trip page height, px | 31,608 | about 9,300 | about 9,700 |
+  | Trip card height, px | 1,643 to 1,806 | 261 | 282 to 303 |
+  | First trip result from the top, px | 1,268 | 1,703 | 1,653 |
+  | The geeky stuff height, px | 28,184 | 15,182 | 15,515 |
+  | Sideways page overflow | none | home and geeky | none |
+
+  - It also found three new major faults: after midnight in Japan, Compare labelled the old date
+    "today" and ranked a day that was over; a past day, once opened, stayed the day for Best snow
+    and Compare; and on 9 of 36 resorts the snow on the ground shown was less than the powder
+    modelled, with nothing to say so. The first two were fixed, and the third is now stated on the
+    page. **These three fixes, and the minor fixes made with them, were written after that run:
+    they are covered by tests only and have not been re-measured in a browser.**
+  - Still short: no ranked row is fully in the first 375x812 screen while the old-data notice
+    shows. With fresh data it may fit, by calculation from the styles only. Several minor
+    findings remain (history does not step through days; long presets show days past the
+    forecast; two 3D map console warnings; some small inline links).
+- **Public site, previous interface (2026-12-21).** Lighthouse, mobile profile, scored 99 to 100
+  in performance, accessibility, best practices and SEO on the home, outlook, resort and model
+  pages; axe found nothing serious; 36 resorts listed with no console errors. **None of this has
+  been run on the new interface.**
 - **CI checks** (`.github/workflows/ci.yml`): `ruff` lint and format; the full
   Python suite with all dependency groups, failing on any skip not on a short
   allow-list; a test that fails on duplicate test-file names; for the web, `eslint`,
-  `tsc`, `vitest`, a production build, and `check-dist` (no sample data ships).
+  `tsc`, `vitest`, a production build, `check-dist` (no sample data ships) and `css-audit`.
 - **Physics:** hand-checked tests for snow density rules (Kuchera, Hedstrom-Pomeroy,
   Crocus), solar position, slope sunlight and wet-bulb temperature. The six
   worked examples in the model spec are generated by the test suite.
@@ -114,7 +194,7 @@ Counts are from fresh runs on 2026-12-21, except the front-end count (see below)
   repeatable, and east and west mirrored correctly.
 - **Real data through the front end's own validators:** all pipeline output passes
   `npm run validate-data`.
-- **Running page, read as text (done during the day; not re-run for this file):**
+- **Running page of the first interface, read as text (2026-11-30):**
   home page with 36 resorts and markers; resort page with 24 aspect cells that
   have accessible names; 3D terrain with tiles loading; slope overlay toggle;
   avalanche card states; ensemble block; trip planner; 320 px layout; keyboard
@@ -123,7 +203,7 @@ Counts are from fresh runs on 2026-12-21, except the front-end count (see below)
   one sector for 86 to 100 percent of runs, depending on the resort.
 - **3D map in a browser:** checked by reading element sizes, layer order and image
   checksums, not by eye.
-- **Reviews:** five independent reviews (design documents, pipeline code, front
+- **Earlier reviews:** five independent reviews (design documents, pipeline code, front
   end code, model code, late features). Findings and what happened to them are below.
 - **Observation checks:** the first (late November) and a second, out-of-sample
   check of the 30 November rules on ten December days ([06](evaluation/06_second_observation_check.md)),
@@ -143,13 +223,14 @@ Counts are from fresh runs on 2026-12-21, except the front-end count (see below)
 
 Most important first.
 
-1. **Nobody has looked at the user interface.** Every check so far read the DOM,
-   the console and computed styles, or ran tests, and the Lighthouse and axe scores
-   say nothing about looks. The home page, resort page, 3D powder map, outlook grid, "How it works" page and trip planner have all never been seen by eye. Layout, spacing, colour and
-   readability may have flaws a person would see at once. This applies most of all to the 3D map: whether the
-   coloured patches line up with the terrain, the opacity, whether the toolbar is
-   crowded on a phone, dark mode and full screen were never seen. The owners can
-   now look at the live site: https://chitintim.github.io/powder-atlas/.
+1. **Nobody has judged the look of anything by eye.** Every check read the DOM,
+   the console and computed styles, or ran tests. This covers all the new pages: Best
+   snow, Resorts, the resort page and hour-by-hour view, Week ahead, Compare, Best days,
+   Trips, More, The geeky stuff, and the 3D map. Not known: whether spacing, colour and
+   reading order work, whether map patches line up with the terrain, how sticky bars and
+   date pickers behave on a real phone or in iOS Safari, and how a screen reader sounds.
+   The last fixes came after the second browser run-through. Look at the live site once this
+   release is published: https://chitintim.github.io/powder-atlas/.
 2. **The score has no ground truth.** The six component curves and most
    thresholds are marked HEURISTIC. The score has never been compared with how
    skiing actually felt. The ski-day diary is meant to fix this.
@@ -174,6 +255,12 @@ Most important first.
    whether a 27 cm cell at Niseko means a real base is UNVERIFIED. Nothing has been
    compared with AMeDAS or SNOTEL snow depth. Above 2800 m (most French top bands) the
    bulletin table does not reach.
+   **Open question: ground cover below the modelled powder.** On 9 of 36 resorts the weather
+   model's grid square held less snow than the powder we model there (21 December data, a stale
+   local run; for example Lotte Arai 4 cm against 35 cm, with a score of 72). A recount of each
+   resort's best spot for 22 December gives 10, adding Asahidake (45 cm against 85 cm). One of
+   the two numbers must be wrong. The page now says so where it happens; no score was changed.
+   Which is wrong is unverified against any snow-depth observation.
 5. **Crust, wind and sun rules are untuned.** Sun crust may be over-called.
 6. **Model hand-over.** Where the weather model changes mid-forecast, band
    temperatures step by a median 1.4 to 2.2 K and up to 8.5 K at single resorts,
@@ -191,9 +278,15 @@ Most important first.
    other French pattern rules have not been seen on real data. The Japanese forecaster-rule
    sentences appear on about 50 resort days.
 8. **Ensemble shares are raw.** Not calibrated. The archive that could calibrate them holds 4 runs, three of them from 30 November (about a week ahead, before any observation held here), so no lead-time skill can be computed yet.
-9. **Trip planner is assumption-based.** Flight durations, buffers and the winter
-   drive factor are assumed. Rail times for Honshu are missing. 57 road routes carry
-   a winter-check note and need a person. No deep links.
+9. **Trip planner is assumption-based.** Buffers and the winter drive factor are
+   assumed. London's flight times are set by hand. For every other departure city the
+   time is an estimate from the great-circle distance, not checked against any
+   timetable, plus a rule-of-thumb allowance of 2.5 hours where we guess a change of
+   plane. The formula has an 11-minute step at 2,000 km and is 76 minutes short on
+   London to Tokyo against the hand-set number. The planner knows nothing about
+   schedules, direct flights, prices or visas. Starting in Tokyo does not reach
+   Hokkaido, and starting in Sapporo does not reach Honshu. Rail times for Honshu are
+   missing. 57 road routes carry a winter-check note and need a person. No deep links.
 10. **Avalanche area assignments.** 14 of 36 rows in `registry/avalanche_regions.json`
     are marked `needs-human-check` (resort to massif or Japanese area). No
     Japanese-language check of avalanche sources for Tohoku and other areas.
@@ -204,6 +297,13 @@ Most important first.
 13. **Registry quirks.** Val d'Isere and Tignes share one OpenSkiMap area. Flaine
     covers the whole Grand Massif (its 682 m base is really Samoens). Piste data is
     sparse at Asahidake and Hakkoda.
+14. **"Today" comes from the visitor's clock**, read in each resort's time zone. Old
+    data therefore shows as old, with no day called today once the data run out, instead
+    of an old day being called today. A wrong device clock gives wrong labels. With no
+    refresh schedule, visitors are likely to see the old-data notice often.
+15. **Units are partly converted.** Pipeline sentences are converted by pattern matching
+    in the browser, so a new phrasing could be missed. Trip planner distances stay in km.
+    The charts and tables on The geeky stuff stay metric.
 
 ## What we found out
 
@@ -306,8 +406,9 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
     hand-over get low confidence when the two models differ by more than 2x on precipitation.
 12. **Weather-context sentences need snow.** The Japanese forecaster-rule sentences need at least 10 cm of modelled snow for the heavy-snow wording, and the regional-context rules need modelled snow at all.
 13. **Ensemble stage writes separate files** with raw member shares, labelled uncalibrated.
-14. **Trip planner is a beta** on static data and editable assumptions. No flight
-    times or prices: no key-less source exists.
+14. **Trip planner runs on static data and editable assumptions.** No schedules or
+    prices: no key-less source exists. Flight times are assumptions or estimates and
+    are labelled as such.
 15. **Deploy now, refresh by hand for now (2026-12-21).** The site is published on
     GitHub Pages. No schedule until the owners decide on the Open-Meteo cost.
 16. **Keep the working name `powder-atlas`.** No collisions found on npm, PyPI or
@@ -319,6 +420,18 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
 18. **Ground evidence order (2026-12-21):** bulletin snow-depth table (at most 7 days
     old), then the model cell (threshold 5 cm), then our own snow below the powder.
     The thresholds are HEURISTIC. Only the depth table is read from the bulletin.
+19. **Phone first, four destinations (2026-12-21).** Best snow, Resorts, Trips and
+    More. The model detail is one tap away, not in the way.
+20. **Plain words.** Lower, mid and upper mountain; "facing"; "Week ahead"; "My
+    resorts"; "The geeky stuff". "How sure" refers to the weather forecast, not the
+    score.
+21. **"Today" is decided by the clock (2026-12-22)**, per resort time zone, not by the
+    data. Only today and later days are recommended.
+22. **Estimates are labelled.** Flight times from distance are called estimates, and
+    the planner states that it has no timetables.
+23. **Avalanche wording is not traded for space.** The full disclaimer stays under the 3D
+    map as well as in the avalanche section, and pages that rank resorts carry the
+    bulletin notice. How bulletins are shown is unchanged.
 
 ## Open questions for the two of us
 
@@ -329,6 +442,7 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
   It would make French bulletins current instead of two days old.
 - Ungroomed and backcountry-tagged runs: show at all? (Off by default now.)
 - Show the two Utah benchmark resorts publicly, or keep them for validation only? (They are public now.)
+- Do the plain words (verdicts, score words, "what might spoil the skiing") match how a skier would say it?
 - Is the trip planner worth pursuing with no flight data? Would a bring-your-own-key
   mode be acceptable later? (Candidates are in research 09 and design 07; none used.)
 - Keep the name `powder-atlas`?
@@ -344,25 +458,28 @@ Pages is enabled and the site is published. None of the items below has been don
 - **Licence confirmations** for the 16 unconfirmed items in DATA_LICENSES.md.
 - **A human look at the live site** (https://chitintim.github.io/powder-atlas/) on a phone and a laptop.
 - **By-hand checks of the trip planner**: timetables, buffers, rail times, the 57
-  winter-flagged routes (FIRST_TASKS task 13).
+  winter-flagged routes (FIRST_TASKS task 13), and flight-time anchors for other
+  departure cities (task 19).
 - **Any account or API key.** None is used anywhere.
 
 ## Next five steps
 
-1. Look at the live site on a phone and a laptop, the 3D map above all, and say what is wrong.
-2. Decide on a refresh schedule for the Site workflow (or keep it manual).
-3. Decide the interim density rule and rerun the density experiments
-   ([FIRST_TASKS](FIRST_TASKS.md) tasks 2 and 3).
-4. Work on precipitation at altitude against SNOTEL gauges and French bulletin
-   snowfall (task 6).
-5. Once a schedule exists and the archive holds two snowy weeks, write the first
-   lead-time skill report. Without a schedule the archive fills only when someone runs the pipeline.
+1. Look at the published site on a real phone, then a laptop, and say what is wrong
+   ([FIRST_TASKS](FIRST_TASKS.md) task 17). Re-measure the fixes made after the second
+   run-through, and run Lighthouse and axe on the new pages.
+2. Decide on a refresh schedule for the Site workflow (or keep it manual). It matters
+   more now: the site shows old data as old.
+3. Have a skier read the wording (task 18).
+4. Check flight-time anchors against real timetables for a few departure cities
+   (tasks 13 and 19).
+5. Decide the interim density rule and rerun the density experiments (tasks 2 and 3).
+   Precipitation at altitude (task 6) follows.
 
 ## Where to read more
 
 - [README.md](../README.md): what it is, quick start, how the score works
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with reasons
-- [FIRST_TASKS.md](FIRST_TASKS.md): 16 starter tasks with sizes
+- [FIRST_TASKS.md](FIRST_TASKS.md): 21 starter tasks with sizes
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit
 - [design/02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec, with worked examples
 - [design/review_2026-11-30.md](design/review_2026-11-30.md): the design review and its Resolution

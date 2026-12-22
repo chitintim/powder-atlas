@@ -1,8 +1,8 @@
 # First tasks
 
-Sixteen starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
+Twenty-one starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold, and 17 to 21 about the interface released on 22 December. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
@@ -42,7 +42,7 @@ and a guess at which model part is responsible (precipitation, density, crust, w
 A fixed 10:1 (100 kg/m³) gives 26 and the training-set median gives 25
 ([03_density_model.md](evaluation/03_density_model.md) §0 and §5.1). The density sets one of the six score components, so
 a choice that is simply better would help every score. No statistical model has passed the shipping rule, so this is a
-decision between simple options, and it can be taken now. A better density rule would show up for users on the "How it works" page (`#/model`), which draws the density rules from `web/public/data/model.json`.
+decision between simple options, and it can be taken now. A better density rule would show up for users on "The geeky stuff" page (`#/model`), which draws the density rules from `web/public/data/model.json`.
 
 **Read first.** [03_density_model.md](evaluation/03_density_model.md) §4 and §5, `physics/density.py`,
 `snow/bandmet.py` (where the blend is used), evaluation plan §1.
@@ -257,10 +257,10 @@ the validator and the types in one pull request.
 
 ## 13. Check the trip planner's assumptions for London to Geneva (an afternoon, by hand, no scraping)
 
-**Why.** The trip planner (beta) computes flight windows from assumptions: elapsed flight times, airport buffers, a 1.25 winter-drive factor, four hours of sleep. It
+**Why.** The trip planner computes flight windows from assumptions: elapsed flight times, airport buffers, a 1.25 winter-drive factor, four hours of sleep. It
 does not know any flight. Whether the windows it prints hold for a real weekend is unverified.
 
-**Read first.** [07_trip_planner.md](design/07_trip_planner.md) (the built and not-built split, §7 for the worked example),
+**Read first.** [07_trip_planner.md](design/07_trip_planner.md) (the built and not-built split, §7 for the worked example, §12 for departure cities),
 `web/src/lib/trip/assumptions.ts`, `web/public/logistics/README.md`.
 
 **Do.** Open the planner with the London to Geneva weekend rules. On a real timetable (airline and airport sites, read by eye; no scraping, no keys), check: the elapsed time
@@ -314,3 +314,59 @@ confirm as unverified.
 **Done when.** A note in `docs/evaluation/` with the table, the threshold the data support (or "the data cannot say"), and a one-line change to `gate_model_cell_m` if you propose one.
 
 **Pitfalls.** The stations sit in valleys and the cell is a coarse average over peaks and valleys. Do not mix the 18 Dec bulletin evidence with the cell reading in one comparison. Mark anything you could not confirm as unverified.
+
+---
+
+## 17. Read the site on a real phone (an afternoon)
+
+**Why.** Nobody has judged the look of the new interface by eye, or tried it on a real phone.
+
+**Do.** After the release is published, open the live site on your phone. Do four things: find the best snow for Saturday, check one resort, plan a trip from your city, change units. Then repeat on a laptop. Note anything cramped, hidden, confusing or ugly, and anything odd with the tab bar, date pickers, the map and dark mode.
+
+**Files.** Fixes mostly live in `web/src/styles/` and `web/src/views/`. Reading needs none.
+
+**Done when.** A list with page, device, browser and what you saw.
+
+---
+
+## 18. A skier reads the words (an afternoon, no code needed)
+
+**Why.** The verdicts, score words, "How sure" reasons and "what might spoil the skiing" lines have never been read by a skier who did not write them.
+
+**Files.** `web/src/lib/verdict.ts`, `lib/classes.ts`, `lib/glossary.ts`, `web/src/views/spoilers.ts`, `src/powder_atlas/score/explain.py`.
+
+**Done when.** One line per sentence you would change, with your wording. Do not suggest anything that reads as go or no-go advice or an all-clear.
+
+---
+
+## 19. Verify flight-time anchors for more departure cities (a weekend, by hand, no scraping)
+
+**Why.** Only London's flight times are hand-set. The other 28 cities use a formula on distance that nobody has checked against a timetable.
+
+**Files.** `registry/origins.json` (`anchors`), `src/powder_atlas/logistics/origins.py`, `web/public/logistics/origins.json` (rebuild with `uv run python -m powder_atlas.logistics.origins`), `tests/logistics/test_logistics_origins.py`.
+
+**Do.** For two or three cities you know, read elapsed times and whether a change is needed on airline or airport sites by eye. Compare with the estimates. Do not copy timetables or fares into the repo.
+
+**Done when.** New anchors with the date and how you read them, or a note saying the estimates held, and the tests pass.
+
+---
+
+## 20. Rail times for the Honshu resorts (an afternoon, by hand)
+
+**Why.** Train legs from Tokyo are not in the data, so the traveller has to type them.
+
+**Files.** `registry/origins.json`, `web/src/lib/trip/engine.ts`, `lib/trip/assumptions.ts`, `web/src/data/originsData.ts`.
+
+**Do.** Read typical times to the four rail hubs from the operators' sites by eye. Propose how to store them as labelled assumptions, with the date read.
+
+**Done when.** The times, their sources and a small design proposal or pull request with tests.
+
+---
+
+## 21. Show distances in km or miles (an afternoon to a day, front end)
+
+**Why.** The units setting covers snow, temperature, wind and height, not road distances.
+
+**Files.** `web/src/lib/units.ts`, `lib/prefs.ts`, `ui/prefsControl.ts`, `views/tripResults.ts`, and their tests.
+
+**Done when.** Trip distances follow the setting, stored preferences still load, and the web checks pass.

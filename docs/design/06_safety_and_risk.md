@@ -7,7 +7,7 @@ source, we say so.
 
 ## 1. Standing disclaimer
 
-Exact wording, shown in every avalanche panel, under the 3D view and on `#/about`.
+Exact wording. Shown on a resort page under the 3D map and in the avalanche section (with a short pointer line under the map), on `#/trip`, and on `#/about`.
 
 > powder-atlas shows official avalanche bulletins as published, unchanged,
 > from the sources named. It does not issue avalanche forecasts or ratings.

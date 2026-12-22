@@ -10,39 +10,47 @@ keys, no accounts, no paid services.
 
 ## What you get
 
+The site is built for a phone first and has four pages: **Best snow**, **Resorts**,
+**Trips** and **More**.
+
 - **36 resorts**: 18 in northern Japan (Hokkaido, Tohoku, Niigata/Nagano), 16 in
   the French Alps and two Utah benchmarks (Alta, Snowbird).
-- **A score from 0 to 100 for every cell**: 3 elevation bands (base, mid, top) by
-  8 slope aspects (N to NW) per resort, per day, each with a short "why".
-- **A day strip**: the pipeline fetches 10 past and 8 forecast days. The site shows
-  3 past days, today and 6 forecast days. Each day is the state at 09:00 local
-  time, when the lifts open. Days the weather data do not reach are left out, and
-  past days are never marked high confidence.
-- **Chance of fresh snow.** A separate block per resort and a tag in the home list:
-  the share of 51 ECMWF ensemble members that give a powder day (15 cm or more of
-  light new snow, no rain). Raw member shares, not calibrated, and never part of
-  the score.
-- **Weather context.** A few plain sentences per day on the weather pattern behind
-  the numbers. They describe; they never change a score.
-- **3D resort map**: a "powder map" that colours the terrain itself by the day's score
-  for each patch's elevation band and facing direction, with runs (coloured by score
-  or difficulty) and lifts on top, sun-position lighting for the chosen hour, a
-  toolbar, full screen, and a slope-angle overlay (30 to 35, 35 to 40, 40 to 45, over 45 degrees).
-- **Avalanche context.** For the French Alps the official Météo-France bulletin
+- **Best snow**: pick a day and see the best three, then a ranked list. Switch to
+  **Week ahead** (every resort by day) or a **Map**. Filter by region or to your own resorts.
+- **Find and keep resorts**: search, an A to Z directory, and **My resorts** (a star,
+  kept in your browser; there are no accounts).
+- **Resort page**: a score and one-line verdict with "How sure" (about the weather
+  forecast, not the score), the day hour by hour, the best height and facing, what
+  might spoil the skiing, the resort map, avalanche information and "Why this score".
+- **A score from 0 to 100 for every cell**: 3 elevation bands (lower, mid, upper
+  mountain) by 8 slope aspects (N to NW) per resort, per day.
+- **Days**: the site shows 3 past days, today and up to 6 forecast days, each as the
+  state at 09:00 local time. "Today" follows your clock in the resort's time zone, so
+  old data is shown as old. Past days are never marked high confidence.
+- **The forecast runs**: the share of 51 ECMWF ensemble runs that give a powder day
+  (15 cm or more of light new snow, no rain). Raw shares, not calibrated, never part
+  of the score.
+- **3D resort map**: a "powder map" colours the terrain by the day's score for each
+  patch's height and facing, with runs, lifts, sun lighting and a slope-angle overlay.
+  It loads by itself on wide screens and on request on a phone.
+- **Compare and best days**: put 2 to 4 resorts side by side, or pick your dates and
+  get resort days ranked by score.
+- **Trips**: "Can I get there?" from 29 departure cities, or from 8 starting points if
+  you are already near the snow. It uses road times from a router and your own
+  assumptions. It knows no flight schedules or prices; flight times are hand-set for
+  London and estimated from distance elsewhere, unverified.
+  See [docs/design/07_trip_planner.md](docs/design/07_trip_planner.md).
+- **Avalanche information.** For the French Alps the official Météo-France bulletin
   (BRA) is shown as published, with strict expiry handling: an expired rating is
   never shown as current (the build and the browser both check), and a bulletin
   that cannot be parsed completely becomes a link. For other areas the app links to
   the official source, or says plainly: "We have no avalanche bulletin source for
   this area."
-- **Outlook grid.** One page (`#/outlook`) with a row per resort and a column per day,
-  counted from each resort's own local today: best score, new snow, and markers for
-  low confidence and the ensemble. Sort it or filter by region; linked from the home page.
-- **How it works.** A page (`#/model`) that draws the score model from `model.json`: the
-  six component curves, the density rules and every parameter with its source or HEURISTIC label.
-- **Trip planner (beta).** A page that works out, in your browser, which resorts you
-  can reach on a weekend trip from London and how long the flight windows are. It
-  uses gateway airports, road times from a router and your own assumptions. It does
-  not know flights or prices. See [docs/design/07_trip_planner.md](docs/design/07_trip_planner.md).
+- **The geeky stuff**: what the score is, what it cannot tell you, the six component
+  curves and every parameter with its source or HEURISTIC label.
+- **Settings**: cm or inches, °C or °F, km/h or mph, m or ft. Bulletins are never converted.
+
+Nobody has yet judged the look of the site by eye.
 
 ## Status
 
@@ -53,7 +61,8 @@ keys, no accounts, no paid services.
 | How good are the scores? | A first physics-based version. Checked against observations twice, on quiet stretches: late November ([first check](docs/evaluation/02_first_observation_check.md)) and ten days in December ([second check](docs/evaluation/06_second_observation_check.md)). Not validated. |
 | Known weaknesses | Precipitation comes from one weather-model grid cell for all bands. A gap in the Utah regional model's recent-past precipitation is now repaired by a narrow rule ([note](docs/evaluation/07_precipitation_blend.md)); the coarse models still under-predict at altitude. The thin-cover rule now uses the French bulletins' snow-depth tables ([note](docs/evaluation/08_ground_evidence.md)); in Japan and Utah it still rests on the coarse model cell with an uncalibrated 5 cm threshold. The crust and wind rules are HEURISTIC, with no fitted thresholds. The density rule blend is worse than a constant 10:1 on the Swiss measured data (error about 30 against 26 kg/m³). |
 | Density model | Evaluated, not used: no statistical model passed the acceptance rule ([evaluation](docs/evaluation/03_density_model.md)). The rules stay. |
-| Trip planner | Beta, built on unverified assumptions (flight times, buffers). Rail times are missing. 57 road routes carry a winter-check note. |
+| Interface | Rebuilt on 21 and 22 December and reviewed by tests, reading and DOM measurements. Not judged by eye. |
+| Trip planner | Built on unverified assumptions (flight times, buffers). Rail times are missing. 57 road routes carry a winter-check note. |
 
 More detail: [docs/STATUS.md](docs/STATUS.md), [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -103,10 +112,11 @@ Without generated data, `npm run dev` (the development server only) shows bundle
 sample data and says so. Production builds never contain sample data
 (`npm --prefix web run check-dist` checks this).
 
-The trip planner reads `web/public/logistics/transfers.json`, which is committed.
-Rebuild it only when you add a resort: `uv run python -m powder_atlas.logistics.build`
+The trip planner reads `web/public/logistics/transfers.json` and `origins.json`, which are
+committed. Rebuild the first only when you add a resort: `uv run python -m powder_atlas.logistics.build`
 (about 220 routing requests at most, to the public FOSSGIS router; `--plan` counts
-what is missing and `--offline` uses the cache only).
+what is missing and `--offline` uses the cache only). Rebuild the second when you change
+`registry/origins.json` or a gateway: `uv run python -m powder_atlas.logistics.origins`.
 
 ### (c) Rebuild terrain, slope and zone files (optional, slow)
 
@@ -159,7 +169,7 @@ which serves JMA, Météo-France, ECMWF and NOAA model data and the ECMWF ensemb
 Resort outlines, runs and lifts come from OpenSkiMap and OpenStreetMap (ODbL). 3D
 elevation comes from Mapterhorn tiles. French avalanche bulletins come from
 Météo-France (Licence Ouverte 2.0). The trip planner uses OurAirports (public
-domain) and road routes from the FOSSGIS OSRM server over OpenStreetMap data
+domain) for airports and departure cities, and road routes from the FOSSGIS OSRM server over OpenStreetMap data
 (ODbL). Required credits: "Weather data by Open-Meteo.com" and
 "© OpenStreetMap contributors". Every source, its exact credit string and the
 items we have not confirmed are in [DATA_LICENSES.md](DATA_LICENSES.md).

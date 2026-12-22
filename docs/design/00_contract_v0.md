@@ -70,7 +70,7 @@ listed resorts); `generated_at` is when the files were built.
     {
       "date": "2026-11-30",
       "kind": "past | today | forecast",
-      "headline": "One plain-English sentence for the day.",
+      "headline": "The best snow is on north-facing slopes, upper mountain: about 30 cm of light powder.",
       "confidence": "low | medium | high",
       "bands_summary": [
         {"band": "top", "new_snow_24h_cm": 22, "new_snow_72h_cm": 41,
@@ -86,7 +86,7 @@ listed resorts); `generated_at` is when the files were built.
          "components": {"depth": 0.90, "density": 0.95, "wind": 0.80,
                         "surface": 1.00, "layering": 1.00, "underneath": 0.90},
          "flags": ["wind_affected"],
-         "why": ["32 cm of loose snow on top.", "Very light snow (65 kg/m³)."]}
+         "why": ["About 30 cm of loose snow on top.", "Very light snow (about 65 kg/m³)."]}
       ]
     }
   ],
@@ -101,7 +101,7 @@ listed resorts); `generated_at` is when the files were built.
     }
   },
   "avalanche": null,
-  "notes": ["Precipitation comes from one model grid cell and is the same for all bands."]
+  "notes": ["All three heights get the same precipitation, from the weather model's grid square. They differ only in how much falls as snow."]
 }
 ```
 
@@ -357,6 +357,15 @@ Rules:
   (the design multiplies it by 1.25 and adds buffers). Rail times from airports to stations are
   not in the file; a person adds them. The target can be a ski-area road a few km from the
   village, so times are to the ski area, not to a bed.
+
+`web/public/logistics/origins.json` (committed; built by `powder_atlas.logistics.origins`, model in
+`07_trip_planner.md` section 12) holds the departure cities. The front end reads `not_a_timetable`,
+`attribution`, `timezone_source`, `groups` (`{id, label}`), `airports` (origin airports), `origins`
+(by id: `{label, kind, group, country, timezone}` plus `airports`, `home_to_airport_min`,
+`local_gateways` for `kind: air`, or `starts` and `home_to_start_min` for `kind: local`), `flights`
+(`[origin airport][gateway] = [km, min, basis, connection_likely]`) and `assumptions.connection`.
+For a city with several airports the front end takes, for each gateway, a hand-set pair first, then
+the fewest minutes. If the file is missing or unreadable the planner offers London only.
 
 ## Model card file
 

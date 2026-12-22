@@ -1,6 +1,6 @@
 # Roadmap
 
-First written 2026-11-30; updated 2026-12-21. Three horizons: Now, Next, Later. Each line says what and why.
+First written 2026-11-30; updated 2026-12-22. Three horizons: Now, Next, Later. Each line says what and why.
 The "why" comes from the [design review](design/review_2026-11-30.md), the
 [first observation check](evaluation/02_first_observation_check.md), the
 [second observation check](evaluation/06_second_observation_check.md), the
@@ -13,6 +13,19 @@ The honest picture: the pipeline works and the site is live at https://chitintim
 checked twice, on quiet stretches, with little snow to check. The first real test of a part of the model, the density
 rule, failed: a constant 10:1 beats it on the Swiss measured data. Most of the work below is about finding out how
 good the numbers are, and making them better where they are not.
+
+## Done on 2026-12-22
+
+Built on 21 and 22 December; on the public site from the next manual `Site` run after merge.
+
+- **Phone-first interface** with four destinations (Best snow, Resorts, Trips, More), a bottom tab bar, search, a Resorts directory and My resorts.
+- **Best snow** answer card and compact rows, with List, Week ahead and Map; Week ahead works as cards on a phone.
+- **Resort page** reordered: one-line verdict, the day hour by hour, where on the mountain, what might spoil the skiing, ground depth with its source and date.
+- **Compare** (2 to 4 resorts) and **Best days for my dates**.
+- **Trip planner:** 29 departure cities and 8 "already there" starting points, date presets, shareable links. Flight times outside London are unverified estimates.
+- **Units** (cm or in, °C or °F, km/h or mph, m or ft), tap-to-open help for terms, "The geeky stuff" in place of "How it works", plainer pipeline sentences.
+- **"Today" from the clock**, per resort time zone; old data is shown as old.
+- **Four reviews** (code, safety wording, accessibility and language, browser run-through); blockers and majors fixed or decided. A second browser run-through confirmed the layout fixes by DOM (emulated, not a real phone) and found three new majors; those were fixed afterwards and are covered by tests only. Nothing judged by eye. See [STATUS.md](STATUS.md).
 
 ## Done on 2026-12-21
 
@@ -38,7 +51,7 @@ good the numbers are, and making them better where they are not.
 - Ensemble stage: chance of fresh snow from the 51-member ECMWF ensemble (raw member shares).
 - Trip logistics data and the trip planner page (beta).
 - Outlook grid page (`#/outlook`): all resorts by day on one table, sortable, filter by region.
-- Model card (`model.json`) and the "How it works" page (`#/model`): the score curves, density rules and every parameter with its source or HEURISTIC label.
+- Model card (`model.json`) and the "How it works" page (`#/model`, now called "The geeky stuff"): the score curves, density rules and every parameter with its source or HEURISTIC label.
 - Forecast archive (`archive/`, [design 10](design/10_forecast_archive.md)): each online run kept with lead times and a parameter hash.
 - Lift-day notes ([design 11](design/11_lift_day_notes.md)): up to three plain sentences per day (wind, rain, snow, deep cold)
   from rules of thumb; they say nothing about whether a lift is open.
@@ -56,8 +69,8 @@ good the numbers are, and making them better where they are not.
 
 - **Decide on a refresh schedule for the `Site` workflow.** Today each refresh is a manual run, so the public data can be days old.
   A run costs about 750 weighted Open-Meteo calls with the ensemble; every 6 hours is 3,000 a day of the 10,000 free.
-- **Look at the live site and fix it by eye.** Phone and laptop, 3D map above all. The Lighthouse and axe scores say nothing about how it looks.
-- **Show ground evidence in the band table.** `ground_depth_cm`, `ground_depth_source` and `ground_depth_date` are in the data but the UI shows them only inside the why-sentence.
+- **Look at the published site and fix it by eye.** A real phone first, then a laptop, 3D map above all. Re-measure the layout and run Lighthouse and axe on the new pages; the earlier scores were for the previous interface, and no score says how it looks.
+- **Have a skier read the wording.** Verdicts, score words and "what might spoil the skiing" were written without one. FIRST_TASKS task 18.
 - **Validate the Japan and Utah thin-cover threshold** (5 cm of model-cell depth) against AMeDAS and SNOTEL snow depth. The Japanese scores rose on 21 December because a threshold fell, not because new evidence arrived. FIRST_TASKS task 16.
 - **Re-run the evaluation-05 experiment on the next storm cycle.** Note 06 recommends keeping the fixed 6.5 K/km lapse for now: the one gain (0.2 to 0.6 K in 17 to 19 hours) was too small.
 - **The 3D map specifically.** Whether the coloured patches line up with the terrain, the opacity,
@@ -86,10 +99,10 @@ good the numbers are, and making them better where they are not.
 - **Calibrate the ensemble from the archive.** The "chance of fresh snow" is a raw share of 51 members, probably
   too sure (under-dispersed) and without mountain detail. Runs are now archived; match them to observations, and report
   reliability before any wording says "probability". FIRST_TASKS task 12.
-- **Check the trip planner by hand.** The planner's flight times, buffers and winter-flagged routes are assumptions.
+- **Check the trip planner by hand.** Flight times, buffers and winter-flagged routes are assumptions.
   A person must read real timetables for the London to Geneva weekend, add rail times for the Honshu stations, and
   review the 57 road routes that carry a winter-check note (closed passes, studless tyres, driving permit). FIRST_TASKS
-  task 13. Until then the page stays "beta".
+  task 13. The page no longer says "beta", but none of this has been checked.
 - **Start the shadow log.** Store each day's forecast outputs per resort, so later observations can be matched
   to forecast-time numbers (not only past hours of short-range runs). It is free now and impossible to recover
   later. JMA keeps AMeDAS maps for only about 9 days, so log them too. Evaluation plan §6.
@@ -130,6 +143,21 @@ good the numbers are, and making them better where they are not.
   The depth range is already shown from `powder_depth_low_cm` and `powder_depth_high_cm`.
 - **Trip planner, next steps.** Rail legs from timetables, a Japan week mode, and a decision on any bring-your-own-key
   flight search. See [07_trip_planner.md](design/07_trip_planner.md).
+
+## Deferred from the 22 December release
+
+Not built. Each has a reason.
+
+- **Installable app with offline reading.** Signal is poor on the mountain, but a cached page must never show an old bulletin or forecast as current, and that needs its own design.
+- **Atom and iCalendar feeds of predicted powder days.** Possible as static files, but they are only useful with a refresh schedule, and a feed reader can keep a withdrawn prediction.
+- **"Since your last visit".** Needs a stored snapshot and a rule for what counts as a real change, not forecast noise.
+- **Alerts without a server.** No clear way to send one with no server, account or key; feeds may be enough.
+- **Other languages.** Wording is still changing, and translated safety text needs a fluent reader.
+- **"I'm already there, where tomorrow", with a resort-to-resort table.** Needs road times between resorts, which we have not routed.
+- **Time-of-day score bars.** Needs a pipeline change: scores exist only for the 09:00 snapshot.
+- **km or miles for distances.** The units setting covers snow, temperature, wind and height only.
+- **Verified flight-time anchors for more cities.** Only London's times are hand-set; the rest are estimates from distance. FIRST_TASKS task 19.
+- **Rail times for Honshu.** No key-less source is in use; they must be read by hand. FIRST_TASKS task 20.
 
 ## Later (a season or more)
 

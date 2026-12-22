@@ -100,12 +100,13 @@ to the code as `*.test.ts`. The trip planner runs entirely in the browser and lo
 | `registry/avalanche_regions.json` | `avalanche.run --rebuild-regions` (committed) | `avalanche.run` |
 | `web/public/data/index.json` | pipeline (git-ignored) | web home page and map |
 | `web/public/data/resorts/{id}.json` | pipeline (git-ignored) | web resort page |
-| `web/public/data/model.json` | pipeline, `export/model_card.py` (git-ignored) | web "How it works" page |
+| `web/public/data/model.json` | pipeline, `export/model_card.py` (git-ignored) | web "The geeky stuff" page |
 | `data/archive/` | pipeline and `probability.run`, via `archive` (git-ignored) | `archive` loader; skill reports |
 | `web/public/data/avalanche/{id}.json`, `index.json` | `avalanche.run` (git-ignored) | web avalanche section |
 | `web/public/data/probability/{id}.json`, `index.json` | `probability.run` (git-ignored) | web ensemble section and the home-list tag |
 | `registry/gateways.json` | by hand | `logistics.build` |
 | `web/public/logistics/transfers.json` | `logistics.build` (committed) | web trip planner |
+| `web/public/logistics/origins.json` | `logistics.origins` (committed) | web trip planner |
 | `web/public/terrain/{id}.json`, `index.json` | `terrain.build` (committed) | web 3D view |
 | `web/public/terrain/slope/{id}.png`, `index.json` | `terrain.slope` (committed) | web slope overlay |
 | `web/public/terrain/zones/{id}.png`, `index.json` | `terrain.zones` (committed) | web powder map (terrain coloured by cell score) |
@@ -156,3 +157,34 @@ Add `--offline` to each (and `--allow-stale` to the pipeline) to rebuild from th
 `logistics.build` runs only when a resort or gateway changes. The manual workflow `.github/workflows/site.yml`
 does the same steps in CI in the same order (avalanche, forecast, ensemble, data check, `npm run build`, `check-dist`; the ensemble step may fail without stopping the build) and uploads the site.
 With the `publish` input ticked it also deploys to GitHub Pages: the site is live at https://chitintim.github.io/powder-atlas/ (Pages source "GitHub Actions"). There is no schedule, so each refresh is a manual run.
+
+## Front end: routes, settings, modules (2026-12-22)
+
+Hash routes (`web/src/lib/router.ts` parses and builds them; `web/src/routes.ts` maps them to views).
+The four destinations are Best snow, Resorts, Trips and More (a tab bar under 720 px, the header above).
+
+| Address | Page | Tab |
+|---|---|---|
+| `#/?region=&date=` | Best snow | Best snow |
+| `#/outlook?region=&sort=&past=&date=` | Week ahead | Best snow |
+| `#/resorts?q=` | Resorts directory | Resorts |
+| `#/resort/{id}?date=` | One resort | Resorts |
+| `#/trip?from=&leave=&back=&drive=&door=&days=&conn=` | Trips | Trips |
+| `#/compare?r=a,b,c&date=` | Compare resorts | Trips |
+| `#/best?from=&to=&region=` | Best days for my dates | Trips |
+| `#/more` | More and settings | More |
+| `#/model?s=good` or `?s=limits` | The geeky stuff, optionally at a section | More |
+| `#/about` | About | More |
+
+Old `day=+N` links still work (`date=` wins when both are present), and `region=mine` reads as `my`
+(My resorts, the one pseudo-region id, `lib/regions.ts`).
+
+Settings and favourites are one `localStorage` key, `powder-atlas.prefs.v1` (`lib/prefs.ts`): units,
+favourite resort ids, last region. Trip rules are kept separately (`lib/trip/storage.ts`). Numbers are
+shown through `lib/units.ts`. The pipeline writes its sentences in metric; the browser converts the
+quantities inside them by pattern (`localiseText`), so a new phrasing could be missed. Official
+avalanche bulletin text is never converted.
+
+Modules added with this interface: `lib/{units,prefs,glossary,search,bestOf,bestDays,compare,hourly,verdict,shareDate}.ts`,
+`lib/trip/{origins,params,presets,fit,urlState}.ts`, `ui/{tabBar,searchBox,favButton,help,prefsControl}.ts`,
+`views/{more,resortsDirectory,compare,bestDays,dayDetail,spoilers,spotPicker,homeSwitch,titles}.ts`.

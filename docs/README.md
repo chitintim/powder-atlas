@@ -8,7 +8,7 @@ picture. New here? Read the root [README](../README.md), then
 
 - [STATUS.md](STATUS.md): the handover. What works, what was verified, what was decided.
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with the reason for each item.
-- [FIRST_TASKS.md](FIRST_TASKS.md): sixteen starter tasks, from an afternoon to a couple of weekends.
+- [FIRST_TASKS.md](FIRST_TASKS.md): twenty-two starter tasks, from an afternoon to a couple of weekends.
 - [ARCHITECTURE.md](ARCHITECTURE.md): data flow, packages, files, time zones, caches.
 - [../DATA_LICENSES.md](../DATA_LICENSES.md): every data source, its licence, the credit we show, and what is unconfirmed.
 - [../CONTRIBUTING.md](../CONTRIBUTING.md): set-up, the checks CI runs, branch and test rules.
@@ -24,7 +24,7 @@ Decisions and designs. Where a design and the code disagree, the code is the fac
 - [04_ui_information_architecture.md](design/04_ui_information_architecture.md): pages, score scale, wording rules, accessibility, the 3D view.
 - [05_evaluation_plan.md](design/05_evaluation_plan.md): how each part is checked, what has been run so far, the ski diary and the rule for shipping an ML model.
 - [06_safety_and_risk.md](design/06_safety_and_risk.md): the standing disclaimer and how official avalanche bulletins are shown.
-- [07_trip_planner.md](design/07_trip_planner.md): "can I get there?": what is built (beta) and what is still assumption or open.
+- [07_trip_planner.md](design/07_trip_planner.md): "can I get there?": what is built and what is still assumption or open.
 - [08_powder_day_probability.md](design/08_powder_day_probability.md): the ensemble "chance of fresh snow": method, limits, how to check it later.
 - [09_regional_context.md](design/09_regional_context.md): the weather-context sentences per day: what is shown and what never is.
 - [10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive: what each run stores, lead times, parameter hash, how skill is checked later.
