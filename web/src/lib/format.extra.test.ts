@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { compass16, dayParts, densityWord, fmtNum } from './format';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { compass16, dayParts, densityWord, depthText, fmtNum, formatCm } from './format';
+import { reloadPrefs, setPrefs } from './prefs';
 import { boundsOf, presentRegions } from './regions';
 
 describe('format helpers', () => {
@@ -39,5 +40,22 @@ describe('regions', () => {
   });
   it('presentRegions keeps the display order and drops absent regions', () => {
     expect(presentRegions(['french-alps', 'hokkaido', 'french-alps', 'zz'])).toEqual(['hokkaido', 'french-alps', 'zz']);
+  });
+});
+
+describe('depth text follows the snow unit', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reloadPrefs();
+  });
+  it('is unchanged in metric', () => {
+    expect(formatCm(12.4)).toBe('12 cm');
+    expect(depthText(30, 25, 45)).toBe('about 30 cm (25–45 cm depending on snow density)');
+  });
+  it('converts to inches when asked', () => {
+    setPrefs({ units: { snow: 'in' } });
+    expect(formatCm(25.4)).toBe('10 in');
+    expect(formatCm(0.5)).toBe('<0.4 in');
+    expect(depthText(25.4, 12.7, 38.1)).toBe('about 10 in (5–15 in depending on snow density)');
   });
 });

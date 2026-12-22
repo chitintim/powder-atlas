@@ -1,3 +1,4 @@
+import { dayParts } from '../lib/format';
 import { describe, expect, it } from 'vitest';
 import { loadAvalanche, type FetchLike } from '../data/load';
 import type { AvalancheFile, Day } from '../data/types';
@@ -31,7 +32,7 @@ describe('every status', () => {
       const el = await mountId(id);
       expect(text(el)).toContain(sampleAvalanche(id).disclaimer);
       expect(text(el)).toContain(STANDING_LINE);
-      expect(el.querySelector('h2')?.textContent).toBe('Avalanche context');
+      expect(el.querySelector('h2')?.textContent).toBe('Avalanche information');
     });
     it(`${id}: no score-scale classes or colour attributes anywhere in the section`, async () => {
       const el = await mountId(id);
@@ -61,7 +62,7 @@ describe('current', () => {
     expect(rows).toContain('Below 2200 m');
     const levels = [...(file.bulletin?.danger.by_elevation.map((r) => r.level) ?? []), file.bulletin?.danger.max];
     expect([...el.querySelectorAll('.av-danger dd[data-level]')].map((n) => Number(n.getAttribute('data-level')))).toEqual(levels);
-    expect(t).toContain('Aspects flagged in the bulletin: N, NE, E.');
+    expect(t).toContain('Slope directions flagged in the bulletin: N, NE, E.');
     const svg = el.querySelector('svg.av-aspects');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
     expect(svg?.querySelectorAll('path')).toHaveLength(8);
@@ -174,12 +175,12 @@ describe('recent snow and wind', () => {
     expect(block.querySelector('h3')?.textContent).toBe('Recent snow and wind (our weather-model numbers)');
     expect(RECENT_TITLE).toBe('Recent snow and wind (our weather-model numbers)');
     expect(text(block)).toContain('weather-model numbers');
-    expect(text(block)).toContain('model run 30 Nov 2026, 16:00 UTC');
+    expect(text(block)).toContain('forecast made 30 Nov 2026, 16:00 UTC');
     expect(text(block)).toContain(RECENT_CAVEAT);
     expect(RECENT_CAVEAT).toBe('Might be wrong by tens of cm in complex terrain. How much new snow matters depends on weak layers and wind, which no model here knows. Read the official bulletin.');
     expect(block.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect([...block.querySelectorAll('thead th')].map((n) => n.textContent)).toEqual(['Band', 'New snow 24 h', 'New snow 72 h']);
-    expect(text(block.querySelector('.av-wind') as HTMLElement)).toMatch(/Maximum wind in the day: about \d+ km\/h from the [A-Z]+/);
+    expect([...block.querySelectorAll('thead th')].map((n) => n.textContent)).toEqual(['Height', 'New snow 24 h', 'New snow 72 h']);
+    expect(text(block.querySelector('.av-wind') as HTMLElement)).toMatch(/Maximum wind in the day: about \d+\skm\/h from the [A-Z]+/);
     // neither the positive nor the negative form of a wind-loaded statement
     expect(text(block)).not.toMatch(/wind-loaded|loaded|flags no aspect|aspects where/i);
     expect(block.querySelector('.av-windloaded')).toBeNull();
@@ -197,9 +198,9 @@ describe('recent snow and wind', () => {
     const days = sampleResort('val-disere').days;
     sec.setDay(days[3] as Day);
     await sec.ready;
-    expect(text(sec.el)).toContain((days[3] as Day).date);
+    expect(text(sec.el)).toContain(`for ${dayParts((days[3] as Day).date).long}`);
     sec.setDay(days[5] as Day);
-    expect(text(sec.el)).toContain((days[5] as Day).date);
+    expect(text(sec.el)).toContain(`for ${dayParts((days[5] as Day).date).long}`);
   });
 });
 

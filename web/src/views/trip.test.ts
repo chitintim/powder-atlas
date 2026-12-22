@@ -46,13 +46,13 @@ describe('trip planner page', () => {
   it('shows the form, the fitting resorts without scores, and the hand-off sentence', async () => {
     stubFetch(raw);
     const { root } = await mount();
-    expect(root.querySelector('h1')?.textContent).toBe('Trip planner (beta)');
+    expect(root.querySelector('h1')?.textContent).toBe('Trips');
     expect(root.textContent).toContain('Your rules stay in this browser');
     expect(root.querySelector('details > summary')?.textContent).toBe('Assumptions you can change');
     const fit = [...root.querySelectorAll('.trip-card h4')].map((e) => e.textContent);
     expect(fit).toContain('Chamonix');
     expect(fit).not.toContain('Pass Only');
-    expect(root.querySelector('[role="status"][aria-live="polite"]')?.textContent).toMatch(/resorts? fits? your rules/);
+    expect(root.querySelector('[role="status"][aria-live="polite"]')?.textContent).toMatch(/resorts? fits?\./);
     expect(root.textContent).toContain('We do not know flight times or prices. Use the windows above when you search.');
     const links = [...root.querySelectorAll<HTMLAnchorElement>('.trip-links a')];
     expect(links.length).toBeGreaterThanOrEqual(2);
@@ -70,7 +70,7 @@ describe('trip planner page', () => {
   it('prints Chamonix windows for the default weekend and moves them when the return changes; rules persist', async () => {
     stubFetch(raw);
     const { root } = await mount();
-    const card = () => root.querySelector('[data-resort-id="chamonix"]')?.textContent ?? '';
+    const card = () => root.querySelector('li[data-resort-id="chamonix"]')?.textContent ?? '';
     expect(card()).toContain('Fri 4 Dec');
     expect(card()).toContain('Mon 7 Dec');
     expect(card()).toContain('between 21:49 on Sun 6 Dec and 05:35 on Mon 7 Dec Geneva time');
@@ -84,7 +84,8 @@ describe('trip planner page', () => {
     expect(input.value).toBe('2026-12-06T22:00');
     // Reset puts the default weekend back and forgets the saved rules.
     [...again.root.querySelectorAll('button')].find((b) => b.textContent === 'Reset to defaults')?.click();
-    expect(input.value).toBe('2026-12-07T08:00');
+    const after = [...again.root.querySelectorAll('label')].find((l) => /must be back/.test(l.textContent ?? ''))?.control as HTMLInputElement;
+    expect(after.value).toBe('2026-12-07T08:00');
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
@@ -113,7 +114,7 @@ describe('trip planner page', () => {
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
     expect(root.querySelector('nav a[href="#/trip"]')).not.toBeNull();
     expect(root.querySelector('nav a[href="#/trip"]')?.getAttribute('aria-current')).toBe('page');
-    expect(root.querySelector('main h1')?.textContent).toBe('Trip planner (beta)');
+    expect(root.querySelector('main h1')?.textContent).toBe('Trips');
     expect(root.querySelector('.trip-card')).not.toBeNull();
   });
 });
@@ -156,7 +157,7 @@ describe('trip planner honesty', () => {
   it('the default weekend warns about the night-only return and shows the key assumptions on the card', async () => {
     stubFetch(raw);
     const root = await mountWith(null);
-    const card = root.querySelector('[data-resort-id="chamonix"]') as HTMLElement;
+    const card = root.querySelector('li[data-resort-id="chamonix"]') as HTMLElement;
     expect(card.textContent).toMatch(/Only \d+ min of the return window is in daytime/);
     expect(card.textContent).toContain('Return daylight');
     const line = card.querySelector('.trip-assumed')?.textContent ?? '';
@@ -164,15 +165,16 @@ describe('trip planner honesty', () => {
     expect(line).toContain('first lifts 09:00');
     expect(line).toContain('4 h sleep');
     expect(line).toContain('75 min after landing');
-    // The line is visible without opening anything.
-    expect(card.querySelector('.trip-assumed')?.closest('details')).toBeNull();
+    // The line is in the folded details; the card's own travel line is visible and says it is an estimate.
+    expect((card.querySelector('.trip-assumed') as HTMLElement).closest('.trip-more-body')).not.toBeNull();
+    expect(card.querySelector('.trip-travel')?.textContent).toContain('(estimate)');
   });
 
   it('a night-only return says it only works if you drive and fly through the night', async () => {
     stubFetch(raw);
     const root = await mountWith(null);
     setInput(root, /must be back/, '2026-12-07T06:00');
-    const text = (root.querySelector('[data-resort-id="chamonix"]') ?? root).textContent ?? '';
+    const text = (root.querySelector('li[data-resort-id="chamonix"]') ?? root).textContent ?? '';
     expect(text).toMatch(/through the night|daytime/);
   });
 
@@ -180,8 +182,8 @@ describe('trip planner honesty', () => {
     stubFetch(raw);
     const store = fakeStore([chamonixIndex([outlook('2026-12-05', 9, 'Uncertain: no good powder: only about 2 cm of loose snow.'), outlook('2026-12-06', 12)])]);
     const root = await mountWith(store);
-    const card = root.querySelector('[data-resort-id="chamonix"]') as HTMLElement;
-    const row = card.querySelector('tbody tr') as HTMLElement;
+    const card = root.querySelector('li[data-resort-id="chamonix"]') as HTMLElement;
+    const row = card.querySelector('.trip-dayitem') as HTMLElement;
     expect(row.textContent).toContain('Uncertain: no good powder: only about 2 cm of loose snow.');
     const reading = row.querySelector('.trip-reading')?.textContent ?? '';
     expect(reading).toMatch(/^Powder, .+/);
@@ -192,14 +194,14 @@ describe('trip planner honesty', () => {
   it('does not say "no good powder" when a day scores 40 or more', async () => {
     stubFetch(raw);
     const root = await mountWith(fakeStore([chamonixIndex([outlook('2026-12-05', 55), outlook('2026-12-06', 12)])]));
-    expect(root.querySelector('[data-resort-id="chamonix"]')?.textContent).not.toContain('No good powder in the model');
+    expect(root.querySelector('li[data-resort-id="chamonix"]')?.textContent).not.toContain('No good powder in the model');
   });
 
   it('groups by forecast coverage and says what each group covers', async () => {
     stubFetch(raw);
     const root = await mountWith(fakeStore([chamonixIndex([outlook('2026-12-05', 55), outlook('2026-12-06', 12)])]));
     const heads = [...root.querySelectorAll('h3')].map((e) => e.textContent ?? '');
-    expect(heads[0]).toMatch(/^Forecast covers all 2 ski days \(\d+ resorts?\)\. Every scored day here is low confidence\./);
+    expect(heads[0]).toMatch(/^Forecast covers all 2 ski days \(\d+ resorts?\)\. We are not very sure about any of these days\./);
     expect(heads.some((t) => /^No forecast for these ski days/.test(t))).toBe(true);
   });
 

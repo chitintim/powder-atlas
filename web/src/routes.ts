@@ -13,7 +13,7 @@ import type { Route, RouteName } from './lib/router';
 import { createAboutView } from './views/about';
 import { createHomeView } from './views/home';
 import { createLazyView } from './views/lazyView';
-import { createResortView } from './views/resort';
+import { BEST_TITLE, COMPARE_TITLE, MODEL_TITLE, MORE_TITLE, OUTLOOK_TITLE, RESORTS_TITLE, TRIP_TITLE } from './views/titles';
 import type { ShellContext, View, ViewContext } from './views/types';
 
 /** Routes that have a page (a bare #fragment and an unknown path are handled by the shell). */
@@ -52,79 +52,86 @@ export const ROUTES: readonly AnyRouteDef[] = [
   def({
     name: 'home',
     path: '/',
-    nav: { label: 'Resorts', also: ['resort'] },
+    nav: { label: 'Best snow', icon: 'snow', also: ['outlook'] },
     needsStore: true,
     create: (env, r) => createHomeView(viewContext(env), { region: r.region, day: r.day, ...(r.date ? { date: r.date } : {}) }),
   }),
   def({
-    name: 'outlook',
-    path: '/outlook',
-    nav: { label: 'Outlook' },
+    name: 'resorts',
+    path: '/resorts',
+    nav: { label: 'Resorts', icon: 'mountain', also: ['resort'] },
     needsStore: true,
     create: (env, r) => {
       const ctx = viewContext(env);
       return createLazyView(
-        { className: 'outlook', title: 'Outlook: every resort, every day', loadingText: 'Loading the outlook…', errorText: 'The outlook could not load. Check your connection and reload.' },
-        () => import('./views/outlook').then(({ createOutlookView }) => () => createOutlookView(ctx, { region: r.region, sort: r.sort, past: r.past })),
+        { className: 'resorts-directory', title: RESORTS_TITLE, loadingText: 'Loading the resort list…', errorText: 'The resort list could not load. Check your connection and reload.' },
+        () => import('./views/resortsDirectory').then(({ createResortsView }) => () => createResortsView(ctx, { q: r.q })),
+      );
+    },
+  }),
+  def({
+    name: 'outlook',
+    path: '/outlook',
+    needsStore: true,
+    create: (env, r) => {
+      const ctx = viewContext(env);
+      return createLazyView(
+        { className: 'outlook', title: OUTLOOK_TITLE, loadingText: 'Loading the week ahead…', errorText: 'The week ahead could not load. Check your connection and reload.' },
+        () => import('./views/outlook').then(({ createOutlookView }) => () => createOutlookView(ctx, { region: r.region, sort: r.sort, past: r.past, ...(r.date ? { date: r.date } : {}) })),
       );
     },
   }),
   def({
     name: 'trip',
     path: '/trip',
-    nav: { label: 'Trip planner (beta)' },
+    nav: { label: 'Trips', icon: 'trip', also: ['compare', 'best'] },
     // The planner needs no forecast: without one it still shows what is reachable, just without scores.
     needsStore: false,
-    create: (env) =>
+    create: (env, r) =>
       createLazyView(
-        { className: 'trip', title: 'Trip planner (beta)', loadingText: 'Loading the trip planner…', errorText: 'The trip planner could not load. Check your connection and reload.', awaitReady: true },
-        () => import('./views/trip').then(({ createTripView }) => () => createTripView({ store: env.store, ...(env.now ? { now: env.now } : {}) })),
+        { className: 'trip', title: TRIP_TITLE, loadingText: 'Loading the trip planner…', errorText: 'The trip planner could not load. Check your connection and reload.', awaitReady: true },
+        () => import('./views/trip').then(({ createTripView }) => () => createTripView({ store: env.store, replaceHash: env.replaceHash, ...(r.query ? { initial: r.query } : {}), ...(env.now ? { now: env.now } : {}) })),
       ),
   }),
   def({
     name: 'model',
     path: '/model',
-    nav: { label: 'How it works' },
     // The description of the score needs no forecast either.
     needsStore: false,
-    create: () =>
+    create: (_env, r) =>
       createLazyView(
-        { className: 'model prose', title: 'How the score works', loadingText: 'Loading the model description…', errorText: 'The model page could not load. Check your connection and reload.', awaitReady: true },
-        () => import('./views/model').then(({ createModelView }) => () => createModelView()),
+        { className: 'model prose', title: MODEL_TITLE, loadingText: 'Loading the model description…', errorText: 'The model page could not load. Check your connection and reload.', awaitReady: true },
+        () => import('./views/model').then(({ createModelView }) => () => createModelView(r.section ? { section: r.section } : {})),
       ),
   }),
   def({
     name: 'about',
     path: '/about',
-    nav: { label: 'About' },
     needsStore: true,
-    create: () => createAboutView(),
+    create: (_env, r) => createAboutView(r.section ? { section: r.section } : {}),
   }),
   def({
     name: 'resort',
     path: '/resort/:id',
     needsStore: true,
-    create: (env, r) => createResortView(viewContext(env), r.id, r.day, r.date ?? null),
-  }),
-  def({
-    name: 'resorts',
-    path: '/resorts',
-    needsStore: true,
+    // A separate chunk: the resort page is the largest view, and most visits start on a list.
     create: (env, r) => {
       const ctx = viewContext(env);
+      const name = ctx.store.index.resorts.find((x) => x.id === r.id)?.name ?? 'Resort not found';
       return createLazyView(
-        { className: 'resorts-directory', title: 'Resorts', loadingText: 'Loading the resort list…', errorText: 'The resort list could not load. Check your connection and reload.' },
-        () => import('./views/resortsDirectory').then(({ createResortsView }) => () => createResortsView(ctx, { q: r.q })),
+        { className: 'resort', title: name, loadingText: 'Loading the resort…', errorText: 'This resort could not load. Check your connection and reload the page.', awaitReady: true },
+        () => import('./views/resort').then(({ createResortView }) => () => createResortView(ctx, r.id, r.day, r.date ?? null)),
       );
     },
   }),
   def({
     name: 'more',
     path: '/more',
+    nav: { label: 'More', icon: 'more', also: ['model', 'about'] },
     needsStore: false,
     create: (env) =>
       createLazyView(
-        { className: 'more', title: 'More', loadingText: 'Loading…', errorText: 'This page could not load. Check your connection and reload.' },
+        { className: 'more', title: MORE_TITLE, loadingText: 'Loading…', errorText: 'This page could not load. Check your connection and reload.' },
         () => import('./views/more').then(({ createMoreView }) => () => createMoreView(env)),
       ),
   }),
@@ -135,7 +142,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     create: (env, r) => {
       const ctx = viewContext(env);
       return createLazyView(
-        { className: 'compare', title: 'Compare resorts', loadingText: 'Loading the comparison…', errorText: 'The comparison could not load. Check your connection and reload.' },
+        { className: 'compare', title: COMPARE_TITLE, loadingText: 'Loading the comparison…', errorText: 'The comparison could not load. Check your connection and reload.' },
         () => import('./views/compare').then(({ createCompareView }) => () => createCompareView(ctx, { ids: r.ids, day: r.day, ...(r.date ? { date: r.date } : {}) })),
       );
     },
@@ -147,7 +154,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     create: (env, r) => {
       const ctx = viewContext(env);
       return createLazyView(
-        { className: 'best-days', title: 'Best days for my dates', loadingText: 'Loading…', errorText: 'This page could not load. Check your connection and reload.' },
+        { className: 'best-days', title: BEST_TITLE, loadingText: 'Loading…', errorText: 'This page could not load. Check your connection and reload.' },
         () => import('./views/bestDays').then(({ createBestDaysView }) => () => createBestDaysView(ctx, { from: r.from, to: r.to, region: r.region })),
       );
     },

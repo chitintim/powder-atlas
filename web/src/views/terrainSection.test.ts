@@ -260,7 +260,7 @@ describe('terrain section with a map', () => {
     const panel = s.el.querySelector('.run-detail') as HTMLElement;
     expect(panel.querySelector('.run-detail-title')?.textContent).toBe(btn.textContent);
     const labels = [...panel.querySelectorAll('dt')].map((d) => d.textContent);
-    expect(labels).toEqual(['Difficulty', 'Grooming', 'Length', 'Elevation', 'Slope', 'Faces', 'Band']);
+    expect(labels).toEqual(['Difficulty', 'Grooming', 'Length', 'Elevation', 'Slope', 'Faces', 'Height on the mountain']);
     expect(panel.querySelector('.score-chip')?.textContent).toMatch(/^\d+$/);
     expect(panel.querySelectorAll('.why-list li').length).toBeGreaterThanOrEqual(2);
     expect(panel.textContent).toContain('estimated from the run');
@@ -278,7 +278,7 @@ describe('terrain section with a map', () => {
     f.fake.options().onRunClick(flat.properties.id);
     expect(f.fake.selected).toHaveBeenLastCalledWith(flat.properties.id);
     const panel = s.el.querySelector('.run-detail') as HTMLElement;
-    expect(panel.textContent).toContain('Flat or unknown aspect');
+    expect(panel.textContent).toContain('Flat or no clear facing');
     expect(panel.textContent).toContain('No score');
     expect(panel.querySelector('.score-chip')).toBeNull();
     f.fake.options().onRunClick('not-a-run');
@@ -344,7 +344,7 @@ describe('terrain section with a map', () => {
     const s = await mount({ deps: f.deps, date: '2026-12-02' });
     click(s.el.querySelector('button.show-3d'));
     await flush();
-    const input = s.el.querySelector<HTMLInputElement>('input[type=range]') as HTMLInputElement;
+    const input = s.el.querySelector<HTMLInputElement>('input.sun-range') as HTMLInputElement;
     expect(input.min).toBe('420');
     expect(input.max).toBe('1080');
     expect(input.step).toBe('30');
@@ -414,7 +414,7 @@ describe('pure helpers', () => {
   it('legend has the five steps, unknown grey and lifts', () => {
     const items = legendItems();
     expect(items.map((i) => i.kind)).toEqual(['step', 'step', 'step', 'step', 'step', 'unknown', 'lift']);
-    expect(items[5]?.label).toContain('Flat or unknown aspect');
+    expect(items[5]?.label).toContain('Flat or no clear facing');
   });
 });
 
@@ -467,10 +467,13 @@ describe('focus, live regions and standing text', () => {
     expect(s.el.querySelectorAll('[aria-live]')).toHaveLength(0);
   });
 
-  it('prints the standing disclaimer verbatim under the 3D area before the map starts, and the ranking caption above the list', async () => {
+  it('prints the standing disclaimer verbatim under the 3D area before the map starts, points to the avalanche section, and captions the ranking', async () => {
     document.body.innerHTML = '';
     const s = await mount();
     expect(s.el.querySelector('.av-disclaimer-3d')?.textContent).toBe(STANDING_DISCLAIMER);
+    const pointer = s.el.querySelector('.terrain-av-pointer');
+    expect(pointer?.textContent).toBe('This map shows snow quality only. It says nothing about avalanche conditions or which slopes to ski: see Avalanche information below.');
+    expect(pointer?.querySelector('a')?.getAttribute('href')).toBe('#avalanche-heading');
     expect(s.el.querySelector('.rank-caption')?.textContent).toBe(RANK_CAPTION);
     expect(RANK_CAPTION).toBe('Ranked by modelled snow quality only. It does not say whether a run is open, groomed, patrolled or safe. Map data can be wrong.');
   });

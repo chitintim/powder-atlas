@@ -4,3 +4,7 @@
 .ensemble-rows { margin: var(--sp-2) 0; padding-left: var(--sp-5); }
 .ensemble-caveat { margin: var(--sp-2) 0; }
 .ensemble-table td { white-space: nowrap; }
+.ensemble-lead { max-width: var(--prose); }
+.ensemble-plain { margin: var(--sp-2) 0 var(--sp-3); padding-left: var(--sp-5); max-width: var(--prose); }
+.ensemble-plain li { margin: var(--sp-2) 0; }
+.ensemble-more { margin: var(--sp-3) 0; }

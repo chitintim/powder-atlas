@@ -3,3 +3,4 @@
 .about .page-head, .model .page-head { max-width: none; }
 .about .section { margin-bottom: var(--sp-6); }
 .about .section > h2 { margin-top: var(--sp-6); }
+.about .lede { max-width: var(--prose); }

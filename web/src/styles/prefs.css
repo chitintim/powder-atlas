@@ -1,0 +1,9 @@
+/* Settings control. Tokens only. */
+.prefs-control { display: flex; flex-direction: column; gap: var(--sp-2); }
+.prefs-row { min-width: 0; }
+.prefs-note { margin: var(--sp-2) 0 0; max-width: var(--prose); }
+.prefs-favs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); }
+.prefs-count { font-weight: var(--fw-medium); }
+.prefs-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.prefs-ask[hidden], .prefs-clear[hidden] { display: none; }
+.prefs-status { min-height: var(--sp-5); margin: 0; }

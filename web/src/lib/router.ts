@@ -2,14 +2,26 @@
  * Hash router: #/ , #/resort/{id} , #/about , #/trip , #/outlook , #/model , #/resorts , #/more , #/compare , #/best,
  * with an optional query: ?day=+1 (offset from each resort's own local today, -3 to +6), ?date=YYYY-MM-DD (an absolute
  * date for share links), ?region=...
+ * #/trip also takes the planner's settings (lib/trip/params.ts); #/model takes ?s=good or ?s=limits and #/about
+ * takes ?s=avalanche or ?s=data (a section to open at).
  * `date` is optional on home, resort, outlook and compare; when a link carries both `date` and `day`, views use `date`.
  * Old ?day=YYYY-MM-DD links read as none (today). A route object has a `date` key only when the link had a valid one.
  */
 import { formatOffset, parseOffset } from './days';
 import { isIsoDate } from './shareDate';
+import { MY_RESORTS_ID } from './regions';
+import { parseTripParams, tripQuery, type TripUrlState } from './trip/params';
 
 export type OutlookSort = 'best' | 'snow' | 'name';
 export const OUTLOOK_SORTS: readonly OutlookSort[] = ['best', 'snow', 'name'];
+
+/** A section of the geeky page a link can open at: "Is it any good?" or "What this can't tell you". */
+export const MODEL_SECTIONS = ['good', 'limits'] as const;
+export type ModelSection = (typeof MODEL_SECTIONS)[number];
+
+/** A section of About a link can open at: the avalanche rule, or where the data comes from. */
+export const ABOUT_SECTIONS = ['avalanche', 'data'] as const;
+export type AboutSection = (typeof ABOUT_SECTIONS)[number];
 
 /** Most resorts the compare page shows at once. */
 export const MAX_COMPARE = 4;
@@ -22,9 +34,9 @@ export type Route =
   | { name: 'more' }
   | { name: 'compare'; ids: string[]; day: number | null; date?: string | null }
   | { name: 'best'; from: string | null; to: string | null; region: string | null }
-  | { name: 'about' }
-  | { name: 'trip' }
-  | { name: 'model' }
+  | { name: 'about'; section?: AboutSection }
+  | { name: 'trip'; query?: TripUrlState }
+  | { name: 'model'; section?: ModelSection }
   | { name: 'anchor'; id: string }
   | { name: 'notfound'; path: string };
 
@@ -38,6 +50,12 @@ function dateOf(params: URLSearchParams): { date: string } | Record<never, never
   return d !== null && isIsoDate(d) ? { date: d } : {};
 }
 
+/** The region filter in a link. Older links of "Best days" wrote `mine` for My resorts. */
+function regionOf(params: URLSearchParams): string | null {
+  const r = params.get('region') || null;
+  return r === 'mine' ? MY_RESORTS_ID : r;
+}
+
 export function parseHash(hash: string): Route {
   const raw = hash.startsWith('#') ? hash.slice(1) : hash;
   const [pathPart = '', queryPart = ''] = raw.split('?', 2);
@@ -47,10 +65,19 @@ export function parseHash(hash: string): Route {
   // A bare fragment such as #main is an in-page anchor, not a route.
   if (pathPart !== '' && !pathPart.startsWith('/')) return { name: 'anchor', id: pathPart };
   const path = pathPart.replace(/\/+$/, '') || '/';
-  if (path === '/' || path === '') return { name: 'home', region: params.get('region') || null, day, ...dateOf(params) };
-  if (path === '/about') return { name: 'about' };
-  if (path === '/trip') return { name: 'trip' };
-  if (path === '/model') return { name: 'model' };
+  if (path === '/' || path === '') return { name: 'home', region: regionOf(params), day, ...dateOf(params) };
+  if (path === '/about') {
+    const section = ABOUT_SECTIONS.find((x) => x === params.get('s'));
+    return { name: 'about', ...(section ? { section } : {}) };
+  }
+  if (path === '/trip') {
+    const query = parseTripParams(params);
+    return { name: 'trip', ...(Object.keys(query).length > 0 ? { query } : {}) };
+  }
+  if (path === '/model') {
+    const section = MODEL_SECTIONS.find((x) => x === params.get('s'));
+    return { name: 'model', ...(section ? { section } : {}) };
+  }
   if (path === '/more') return { name: 'more' };
   if (path === '/resorts') return { name: 'resorts', q: params.get('q')?.trim() || null };
   if (path === '/compare') {
@@ -60,14 +87,14 @@ export function parseHash(hash: string): Route {
   if (path === '/best') {
     const from = params.get('from');
     const to = params.get('to');
-    return { name: 'best', from: from !== null && isIsoDate(from) ? from : null, to: to !== null && isIsoDate(to) ? to : null, region: params.get('region') || null };
+    return { name: 'best', from: from !== null && isIsoDate(from) ? from : null, to: to !== null && isIsoDate(to) ? to : null, region: regionOf(params) };
   }
   if (path === '/outlook') {
     const sort = params.get('sort');
     const past = params.get('past');
     return {
       name: 'outlook',
-      region: params.get('region') || null,
+      region: regionOf(params),
       sort: OUTLOOK_SORTS.find((x) => x === sort) ?? null,
       past: past === '1' ? true : past === '0' ? false : null,
       ...dateOf(params),
@@ -103,11 +130,13 @@ export function buildHash(route: Route): string {
     case 'best':
       return `#/best${q([['from', route.from], ['to', route.to], ['region', route.region]])}`;
     case 'about':
-      return '#/about';
-    case 'trip':
-      return '#/trip';
+      return `#/about${q([['s', route.section ?? null]])}`;
+    case 'trip': {
+      const s = route.query ? tripQuery(route.query) : '';
+      return s ? `#/trip?${s}` : '#/trip';
+    }
     case 'model':
-      return '#/model';
+      return `#/model${q([['s', route.section ?? null]])}`;
     case 'anchor':
     case 'notfound':
       return '#/';

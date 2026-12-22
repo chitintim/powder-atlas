@@ -9,13 +9,17 @@ import { readScore } from '../classes';
 import { scoreStep } from '../scoreScale';
 import { evaluateAll } from './engine';
 import type { ResortPlan, TransfersFile, TripRules } from './types';
+import { localParts } from './zones';
 
 export interface DayScore {
   date: string;
-  status: 'scored' | 'beyond-horizon' | 'no-data';
+  /** 'past': the day is before today at the resort (by the clock), so it is never scored or recommended. */
+  status: 'scored' | 'beyond-horizon' | 'no-data' | 'past';
   score: number | null;
   snowClass: string | null;
   confidence: string | null;
+  /** New snow in the 24 h before the 09:00 snapshot of this day (mid band), cm; null when there is no entry. */
+  newSnowCm: number | null;
   /** The model's headline for the day; null when there is no score. */
   headline: string | null;
   /** The plain reading of the score, the same words as the rest of the site ("Powder, good"); null when there is no score. */
@@ -43,6 +47,8 @@ export interface RankedResort {
   tiedWithPrevious: boolean;
   /** Highest score on a ski day; null with no score. */
   best: number | null;
+  /** The resort file says its data is old. */
+  stale?: boolean;
 }
 
 export type Coverage = 'all' | 'some' | 'none';
@@ -52,6 +58,8 @@ export interface Excluded {
   name: string;
   region: string;
   reason: string;
+  /** True when this origin has no route to the resort in the data at all. */
+  notCovered?: boolean;
 }
 
 export interface TripModel {
@@ -65,13 +73,14 @@ export function titleFromId(id: string): string {
   return id.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
-export function scoreDays(dates: readonly string[], resort: IndexResort | undefined, probability: ProbabilityIndex | null): DayScore[] {
+export function scoreDays(dates: readonly string[], resort: IndexResort | undefined, probability: ProbabilityIndex | null, today: string | null = null): DayScore[] {
   const outlook = resort?.outlook ?? [];
   const last = outlook.length > 0 ? (outlook[outlook.length - 1]?.date ?? '') : '';
   return dates.map((date): DayScore => {
-    const hit = outlook.find((o) => o.date === date);
+    const past = today !== null && date < today;
+    const hit = past ? undefined : outlook.find((o) => o.date === date);
     if (!hit) {
-      return { date, status: last !== '' && date > last ? 'beyond-horizon' : 'no-data', score: null, snowClass: null, confidence: null, headline: null, reading: null, chance: null };
+      return { date, status: past ? 'past' : last !== '' && date > last ? 'beyond-horizon' : 'no-data', score: null, snowClass: null, confidence: null, newSnowCm: null, headline: null, reading: null, chance: null };
     }
     const p = probability?.resorts[resort?.id ?? '']?.find((d) => d.date === date);
     const shown = p ? (p.display_p_powder_day ?? displayPct(p.p_powder_day)) : null;
@@ -82,6 +91,7 @@ export function scoreDays(dates: readonly string[], resort: IndexResort | undefi
       score: hit.best_score,
       snowClass: hit.class,
       confidence: hit.confidence ?? null,
+      newSnowCm: Number.isFinite(hit.new_snow_24h_cm) ? hit.new_snow_24h_cm : null,
       headline: hit.headline,
       reading: reading.text,
       chance: shown,
@@ -94,6 +104,7 @@ export function computeTrip(
   transfers: TransfersFile,
   index: { resorts: readonly IndexResort[] } | null,
   probability: ProbabilityIndex | null,
+  nowMs?: number,
 ): TripModel {
   const byId = new Map((index?.resorts ?? []).map((r) => [r.id, r]));
   const plans = evaluateAll(rules, transfers, { resortTz: (id) => byId.get(id)?.timezone });
@@ -104,10 +115,11 @@ export function computeTrip(
     const name = r?.name ?? titleFromId(plan.id);
     const region = r?.region ?? 'other';
     if (!plan.fits || !plan.best) {
-      doesNotFit.push({ id: plan.id, name, region, reason: plan.reason ?? 'Does not fit.' });
+      doesNotFit.push({ id: plan.id, name, region, reason: plan.reason ?? 'Does not fit.', ...(plan.notCovered ? { notCovered: true } : {}) });
       continue;
     }
-    const days = scoreDays(plan.best.skiDates, r, probability);
+    const today = nowMs === undefined ? null : localParts(nowMs, r?.timezone ?? plan.best.gatewayTz).date;
+    const days = scoreDays(plan.best.skiDates, r, probability, today);
     const scored = days.filter((d) => d.score !== null);
     const scores = scored.map((d) => d.score as number);
     fits.push({
@@ -115,6 +127,7 @@ export function computeTrip(
       name,
       region,
       days,
+      ...(r?.status === 'stale' ? { stale: true } : {}),
       mean: scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
       min: scores.length > 0 ? Math.min(...scores) : null,
       scoredDays: scores.length,

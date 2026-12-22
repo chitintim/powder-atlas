@@ -1,19 +1,18 @@
 import { COMPONENT_KEYS, type Cell } from '../data/types';
 import { BAND_LABELS, CLASS_HELP, COMPONENT_INFO, FLAG_LABELS, readScore } from '../lib/classes';
 import { depthText, fmtNum } from '../lib/format';
+import { fmtLength, localiseText } from '../lib/units';
+import { facing } from '../lib/verdict';
 import { scoreStep } from '../lib/scoreScale';
 import { h, setChildren } from '../ui/dom';
+import { helpTerm } from '../ui/help';
 import { scoreChip } from '../ui/scoreChip';
 
-const ASPECT_WORD: Record<string, string> = {
-  N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west',
-};
-
-/** The one short line a screen reader gets when a cell is chosen: "Top, north. 78, very good. Cold powder." */
+/** The one short line a screen reader gets when a cell is chosen: "Upper mountain, north-facing. 78, very good. Cold powder." */
 export function announceText(cell: Cell): string {
   const step = scoreStep(cell.score);
   const r = readScore(cell.class, step.label, cell.powder_depth_cm);
-  const where = `${BAND_LABELS[cell.band]}, ${ASPECT_WORD[cell.aspect] ?? cell.aspect}`;
+  const where = `${BAND_LABELS[cell.band]}, ${facing(cell.aspect)}`;
   if (r.kind === 'unknown') return `${where}. ${r.text}.`;
   if (r.kind === 'dry') return `${where}. ${r.className}.`;
   return `${where}. ${cell.score}, ${step.label}. ${r.className}.`;
@@ -23,7 +22,7 @@ export function announceText(cell: Cell): string {
 export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number | null): void {
   const step = scoreStep(cell.score);
   const reading = readScore(cell.class, step.label, cell.powder_depth_cm);
-  const where = `${BAND_LABELS[cell.band]}${elevationM ? ` (${elevationM} m)` : ''}, ${ASPECT_WORD[cell.aspect] ?? cell.aspect}-facing`;
+  const where = `${BAND_LABELS[cell.band]}${elevationM ? ` (${fmtLength(elevationM)})` : ''}, ${facing(cell.aspect)}`;
   setChildren(
     container,
     h('h3', { class: 'why-title' }, where),
@@ -42,11 +41,12 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
       h('div', null, h('dt', null, 'Surface density'), h('dd', null, cell.surface_density_kg_m3 === null ? '–' : `about ${fmtNum(cell.surface_density_kg_m3)} kg/m³`)),
     ),
     h('h4', { class: 'sub' }, 'Why'),
-    h('ul', { class: 'why-list' }, cell.why.map((t) => h('li', null, t))),
+    h('ul', { class: 'why-list' }, cell.why.map((t) => h('li', null, localiseText(t)))),
     cell.flags.length > 0
-      ? h('div', null, h('h4', { class: 'sub' }, 'Flags'), h('ul', { class: 'chips' }, cell.flags.map((f) => h('li', { class: 'chip' }, FLAG_LABELS[f]))))
+      ? h('div', null, h('h4', { class: 'sub' }, 'Good to know'), h('ul', { class: 'chips' }, cell.flags.map((f) => h('li', { class: 'chip' }, FLAG_LABELS[f]))))
       : null,
     h('h4', { class: 'sub' }, 'The six parts of the score'),
+    h('p', { class: 'small' }, helpTerm('score-parts', 'What are the six parts?')),
     h(
       'p',
       { class: 'small' },
@@ -68,6 +68,6 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
         );
       }),
     ),
-    h('p', { class: 'small' }, h('a', { href: '#/model' }, 'How is this score built?')),
+    h('p', { class: 'small' }, h('a', { href: '#/model' }, 'The geeky stuff: how the score is built')),
   );
 }

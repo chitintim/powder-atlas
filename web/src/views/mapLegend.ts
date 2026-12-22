@@ -38,9 +38,9 @@ export function renderMapLegend(st: MapLegendState): HTMLElement {
   const parts: (HTMLElement | null)[] = [];
   const byScore = st.runs && st.runColour === 'score';
   if (st.powder || byScore) {
-    const title = st.powder && byScore ? 'Score of the day (patches and runs)' : st.powder ? 'Powder map: score of each band and facing' : 'Runs: score of their band and facing';
+    const title = st.powder && byScore ? 'Score of the day (patches and runs)' : st.powder ? 'Powder map: score by height and facing' : 'Runs: score of their height and facing';
     const rows = scoreRows();
-    if (st.powder) rows.push({ swatch: swatch('unknown', UNKNOWN_COLOR), text: 'No score for this cell' });
+    if (st.powder) rows.push({ swatch: swatch('unknown', UNKNOWN_COLOR), text: 'No score for this patch' });
     if (byScore) {
       const sw = swatch('dashed', null);
       rows.push({ swatch: sw, text: `${UNKNOWN_LABEL}: grey dashed run` });

@@ -1,4 +1,5 @@
 import type { Day } from '../data/types';
+import { localiseText } from '../lib/units';
 import { h } from '../ui/dom';
 import '../styles/context.css';
 
@@ -14,7 +15,7 @@ export function renderLiftNotes(day: Day): HTMLElement | null {
     'section',
     { class: 'lift-notes-block', 'aria-labelledby': 'lift-notes-heading' },
     h('h2', { id: 'lift-notes-heading', class: 'lift-notes-title' }, LIFT_NOTES_TITLE),
-    h('ul', { class: 'lift-notes-lines' }, notes.map((n) => h('li', null, n))),
+    h('ul', { class: 'lift-notes-lines' }, notes.map((n) => h('li', null, localiseText(n)))),
     h('p', { class: 'small lift-notes-standing' }, LIFT_NOTES_STANDING),
   );
 }

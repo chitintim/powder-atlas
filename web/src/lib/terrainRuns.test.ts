@@ -155,10 +155,10 @@ describe('detail panel model', () => {
       Difficulty: 'Advanced',
       Grooming: 'Groomed (classic)',
       Length: '917 m',
-      Elevation: '858–934 m',
+      Elevation: '858–934\u00a0m',
       Slope: 'mean 5°, steepest 8°',
       Faces: 'north-east (NE)',
-      Band: 'Mid (875 m)',
+      'Height on the mountain': 'Mid mountain (875\u00a0m)',
     });
     expect(m.score).toMatchObject({ value: 64, stepLabel: 'very good', className: 'Powder' });
     expect(m.score?.why).toEqual(['Loose snow on top.', 'Light and dry.']);
@@ -169,7 +169,7 @@ describe('detail panel model', () => {
     const m = runDetailModel(run('f', { aspect: null }), null);
     expect(m.score).toBeNull();
     expect(m.noScoreReason).toContain('flat or its facing direction is unknown');
-    expect(m.facts.find((f) => f.label === 'Faces')?.value).toBe('Flat or unknown aspect');
+    expect(m.facts.find((f) => f.label === 'Faces')?.value).toBe('Flat or no clear facing');
   });
   it('works for every run in a real terrain file and the sample day', () => {
     for (const r of sample.runs.features) {

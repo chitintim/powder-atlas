@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import sample from '../../dev-data/sample-data/model.json';
 import { validateModel, type ModelFile } from '../data/modelFile';
 import type { FetchLike } from '../data/load';
-import { badgeText, componentCard, countLine, createModelView, DENSITY_EVAL_URL, densityChart, HEURISTIC_BADGE, MODEL_SPEC_URL, NOT_COMPARABLE, NOT_PUBLISHED, renderModel, STANDING_LINE } from './model';
+import { GOOD_ID, LIMITS_ID, MODEL_TITLE, sourceList, badgeText, componentCard, countLine, createModelView, DENSITY_EVAL_URL, densityChart, HEURISTIC_BADGE, MODEL_SPEC_URL, NOT_COMPARABLE, NOT_PUBLISHED, renderModel, STANDING_LINE } from './model';
 
 const model = (): ModelFile => validateModel(sample);
 const respond = (status: number, body: string, type = 'application/json') => new Response(body, { status, headers: { 'content-type': type } });
@@ -71,10 +71,35 @@ describe('density chart', () => {
 describe('model page', () => {
   const el = renderModel(model(), false);
   it('has the sections in order', () => {
-    expect(Array.from(el.querySelectorAll('h1, h2')).map((x) => x.textContent)).toEqual(['How the score works', 'The formula', 'The six parts', 'New-snow density', 'Parameters', 'Classes and flags', 'Limits']);
+    expect(Array.from(el.querySelectorAll('h1, h2')).map((x) => x.textContent)).toEqual(['The geeky stuff', 'Is it any good?', 'How the score is built', 'The six parts', 'New-snow density', 'Classes and flags', 'The full numbers', 'Sources']);
     expect(el.querySelectorAll('.mdl-card')).toHaveLength(6);
     expect(el.textContent).toContain(STANDING_LINE);
     expect(el.textContent).toContain('A worked example');
+  });
+  it('opens with "Is it any good?" right after the heading, with a stable id and the limits stated plainly', () => {
+    expect(GOOD_ID).toBe('mdl-good');
+    expect(MODEL_TITLE).toBe('The geeky stuff');
+    const h2s = Array.from(el.querySelectorAll('h2'));
+    expect(h2s[0]?.id).toBe(GOOD_ID);
+    const sec = el.querySelector(`#${GOOD_ID}`)!.closest('section')!;
+    expect(sec.querySelector(`#${LIMITS_ID}`)?.textContent).toContain('can\u2019t tell you');
+    expect(sec.textContent).toContain('not an avalanche forecast');
+    expect(sec.textContent).toContain('2 of 4 numbers inside it are rules of thumb');
+    expect(sec.textContent).toContain('It does not know about grooming');
+    expect(sec.textContent).toContain('did worse than a constant');
+  });
+  it('folds the full parameter table behind a disclosure and keeps every row', () => {
+    const d = el.querySelector('details.mdl-params-details')!;
+    expect(d.hasAttribute('open')).toBe(false);
+    expect(d.querySelector('summary')?.textContent).toBe('Show all 4 numbers');
+    expect(d.querySelectorAll('.mdl-params tbody tr')).toHaveLength(4);
+  });
+  it('lists each distinct source once and links the spec', () => {
+    const items = Array.from(el.querySelectorAll('#mdl-sources')).length;
+    expect(items).toBe(1);
+    const list = sourceList(model());
+    expect(new Set(list).size).toBe(list.length);
+    expect(el.querySelector('section[aria-labelledby="mdl-sources"] a')?.getAttribute('href')).toBe(MODEL_SPEC_URL);
   });
   it('prints the parameter count line', () => {
     expect(el.querySelector('.mdl-count')?.textContent).toBe('2 of 4 parameters are rules of thumb.');

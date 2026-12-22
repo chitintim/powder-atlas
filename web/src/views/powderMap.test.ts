@@ -147,7 +147,7 @@ describe('the map block and its toolbar', () => {
     expect(about.textContent).toContain('30° reference slope');
     expect(about.textContent).toContain('not a statement about avalanche conditions, closures or whether terrain is controlled');
     expect(about.textContent).toContain('Slopes gentler than 8 degrees');
-    expect(about.textContent).toContain('about 14 m resolution');
+    expect(about.textContent).toContain('about 14\u00a0m resolution');
     expect(q(t.s, '.terrain-map')?.getAttribute('aria-describedby')).toBe(about.id);
   });
 
@@ -155,13 +155,13 @@ describe('the map block and its toolbar', () => {
     const t = await setup();
     await t.open();
     const controls = [...toolbar(t.s).querySelectorAll('button, input, select')];
-    expect(controls.length).toBeGreaterThanOrEqual(12);
+    expect(controls.length).toBeGreaterThanOrEqual(11);
     for (const c of controls) {
       expect(['BUTTON', 'INPUT', 'SELECT']).toContain(c.tagName);
       expect(nameOf(c), c.outerHTML).not.toBe('');
     }
     const names = controls.map(nameOf);
-    for (const n of ['Powder map', 'Runs', 'Lifts', 'Sun time', 'Powder opacity', 'Colour runs by', 'View the resort from the north', 'View the resort from the east', 'View the resort from the south', 'View the resort from the west', 'View the resort from straight above', 'Reset the view', 'Hide 3D map']) {
+    for (const n of ['Powder map', 'Runs', 'Lifts', 'Powder opacity', 'Colour runs by', 'View the resort from the north', 'View the resort from the east', 'View the resort from the south', 'View the resort from the west', 'View the resort from straight above', 'Reset the view', 'Hide 3D map', 'More map options']) {
       expect(names, n).toContain(n);
     }
     expect(toolbar(t.s).getAttribute('aria-label')).toBe('Map controls');
@@ -187,16 +187,17 @@ describe('the map block and its toolbar', () => {
     expect(t.fake.handle.resetCamera).toHaveBeenCalledTimes(1);
   });
 
-  it('there is a sun slider in the toolbar that moves the sun and the one in the panel below', async () => {
+  it('has one sun slider, in the Sun and shade panel, and it moves the light on the map', async () => {
     const t = await setup({ date: '2026-12-02' });
     await t.open();
     const sliders = [...t.s.el.querySelectorAll<HTMLInputElement>('input.sun-range')];
-    expect(sliders).toHaveLength(2);
-    const bar = toolbar(t.s).querySelector<HTMLInputElement>('input.sun-range') as HTMLInputElement;
+    expect(sliders).toHaveLength(1);
+    expect(toolbar(t.s).querySelector('input.sun-range')).toBeNull();
+    expect(sliders[0]?.closest('.sun-panel')).not.toBeNull();
+    const bar = sliders[0] as HTMLInputElement;
     bar.value = '720';
     bar.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(sliders.map((x) => x.value)).toEqual(['720', '720']);
-    expect([...t.s.el.querySelectorAll('.sun-out')].map((o) => o.textContent)).toEqual(['12:00', '12:00']);
+    expect([...t.s.el.querySelectorAll('.sun-out')].map((o) => o.textContent)).toEqual(['12:00']);
     expect(((t.fake.handle.setSun as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0] as { elevation: number }).elevation).toBeGreaterThan(0);
   });
 
@@ -286,7 +287,7 @@ describe('powder-map layer', () => {
     t.s.setDay(dayOf('2026-12-04'), '2026-12-04');
     expect(t.fake.handle.setRuns).toHaveBeenCalled();
     expect(t.fake.handle.setZoneImage).not.toHaveBeenCalled();
-    expect(q(t.s, '.map-legend')?.textContent).not.toContain('No score for this cell');
+    expect(q(t.s, '.map-legend')?.textContent).not.toContain('No score for this patch');
   });
 
   it('a zone index that cannot be read, or no zone source at all, is treated the same way', async () => {
@@ -314,7 +315,7 @@ describe('powder-map layer', () => {
     box.dispatchEvent(new Event('change', { bubbles: true }));
     expect(t.fake.handle.setZoneImage).toHaveBeenLastCalledWith(null);
     expect(JSON.parse(localStorage.getItem(PREFS_KEY) as string).powder).toBe(false);
-    expect(q(t.s, '.map-legend')?.textContent).not.toContain('No score for this cell');
+    expect(q(t.s, '.map-legend')?.textContent).not.toContain('No score for this patch');
     t.s.setDay(dayOf('2026-12-04'), '2026-12-04'); // off: no repaint
     expect(t.raster.toUrl).toHaveBeenCalledTimes(1);
     box.checked = true;
@@ -322,7 +323,7 @@ describe('powder-map layer', () => {
     await flush();
     expect(t.loadZones).toHaveBeenCalledTimes(1);
     expect(t.raster.toUrl).toHaveBeenCalledTimes(2);
-    expect(q(t.s, '.map-legend')?.textContent).toContain('No score for this cell');
+    expect(q(t.s, '.map-legend')?.textContent).toContain('No score for this patch');
   });
 
   it('with the layer remembered as off, the PNG is not fetched until it is switched on', async () => {
@@ -361,19 +362,19 @@ describe('reading a patch', () => {
     // left half of the image (top band, north-east), inside the corners
     t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: false });
     const cell = dayOf('2026-11-30').find((c) => c.band === 'top' && c.aspect === 'NE') as Cell;
-    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(new RegExp(`^Top band, north-east facing — score ${cell.score}, `));
+    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(new RegExp(`^Upper mountain, north-east-facing — score ${cell.score}, `));
     const btn = q<HTMLButtonElement>(t.s, '.map-readout button') as HTMLButtonElement;
     expect(btn.hidden).toBe(false);
     btn.click();
     expect(t.onSelectCell).toHaveBeenCalledWith({ band: 'top', aspect: 'NE' });
     // right half
     t.fake.options().onPointer?.({ lon: 141.03, lat: 43.05, pinned: true });
-    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(/^Base band, west facing — score \d+/);
+    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(/^Lower mountain, west-facing — score \d+/);
     // outside, null and unclassified pixels leave the last patch in place
     t.fake.options().onPointer?.({ lon: 100, lat: 10, pinned: false });
     t.fake.options().onPointer?.(null);
     t.fake.options().onPointer?.({ lon: 141.035, lat: 43.075, pinned: false });
-    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(/^Base band, west facing/);
+    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(/^Lower mountain, west-facing/);
   });
 
   it('follows the day: the score in the readout changes with setDay', async () => {
@@ -384,7 +385,7 @@ describe('reading a patch', () => {
     t.s.setDay(dayOf('2026-12-04'), '2026-12-04');
     const c = dayOf('2026-12-04').find((x) => x.band === 'top' && x.aspect === 'NE') as Cell;
     expect(q(t.s, '.map-readout-text')?.textContent).toContain(`score ${c.score}`);
-    expect(before).toContain('Top band, north-east facing');
+    expect(before).toContain('Upper mountain, north-east-facing');
   });
 
   it('has no select button when the page gave no way to select a cell', async () => {

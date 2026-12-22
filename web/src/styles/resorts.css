@@ -1,0 +1,26 @@
+/* Resorts directory (#/resorts). Tokens only. */
+.resorts-directory { min-width: 0; }
+.resorts-tools { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-5); max-width: var(--prose); }
+.resorts-search { width: 100%; min-height: var(--tap); }
+.resorts-count { margin: 0; font-size: var(--fs-sm); color: var(--color-muted); }
+.resorts-body { display: flex; flex-direction: column; gap: var(--sp-5); }
+.resorts-group-title { display: flex; align-items: baseline; gap: var(--sp-1); margin: 0 0 var(--sp-2); font-size: var(--fs-lg); }
+.resorts-group-n { font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--color-muted); }
+.resorts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
+.resorts-item { position: relative; display: flex; align-items: center; background: var(--color-surface); border-radius: var(--r-surface); box-shadow: var(--shadow-card); min-width: 0; }
+.resorts-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0 var(--sp-3) var(--sp-3); min-height: var(--tap); color: var(--color-text); text-decoration: none; border-radius: var(--r-surface); transition: background-color var(--ease); }
+.resorts-link:hover { background: var(--color-tint-strong); }
+.resorts-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.resorts-main { display: flex; flex-direction: column; min-width: 0; }
+.resorts-name { font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resorts-local { font-weight: var(--fw-regular); color: var(--color-muted); font-size: var(--fs-sm); }
+.resorts-meta { font-size: var(--fs-sm); color: var(--color-muted); }
+.resorts-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); color: var(--color-muted); }
+.resorts-empty p { margin: 0; }
+.resorts-hint { margin: 0; }
+@media (min-width: 45rem) {
+  .resorts-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 60rem) {
+  .resorts-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

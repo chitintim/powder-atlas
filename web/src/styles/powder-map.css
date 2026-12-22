@@ -25,18 +25,22 @@
   box-shadow: var(--shadow-card);
   color: var(--color-text);
 }
-.map-toolbar { grid-area: 1 / 1; align-self: start; justify-self: start; margin: var(--sp-3); max-width: calc(100% - var(--sp-8)); max-height: 60%; overflow: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-2) var(--sp-3); }
+.map-toolbar { grid-area: 1 / 1; align-self: start; justify-self: start; margin: var(--sp-3); max-width: calc(100% - var(--sp-8)); max-height: 60%; overflow: auto; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
 .map-bottom { grid-area: 1 / 1; align-self: end; justify-self: start; margin: var(--sp-3) var(--sp-3) var(--sp-6); max-width: calc(100% - var(--sp-8)); max-height: 45%; overflow: auto; padding: var(--sp-2) var(--sp-3); }
 .map-bottom:empty { display: none; }
 
 .map-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
 .map-field label { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-.map-field select { font: inherit; font-size: var(--fs-sm); min-height: var(--sp-6); padding: 0 var(--sp-3); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-control-border); border-radius: var(--r-pill); }
-.map-field input[type='range'] { width: 7rem; min-height: var(--sp-6); }
+.map-field select { font: inherit; font-size: var(--fs-sm); min-height: var(--tap); min-width: var(--tap); padding: 0 var(--sp-3); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-control-border); border-radius: var(--r-pill); }
+.map-field input[type='range'] { width: 7rem; min-height: var(--tap); }
 .map-toolbar .sun-out { min-width: var(--sp-7); font-size: var(--fs-sm); }
-.map-toolbar .check { font-size: var(--fs-sm); min-height: var(--sp-6); }
+.map-toolbar .check { font-size: var(--fs-sm); min-height: var(--tap); min-width: var(--tap); }
+.map-toolbar .check input { width: var(--sp-6); height: var(--sp-6); }
 .map-toggle-host { display: contents; }
-.map-btn { min-height: var(--sp-6); min-width: var(--sp-6); padding: 0 var(--sp-3); font-size: var(--fs-sm); }
+.map-btn { min-height: var(--tap); min-width: var(--tap); padding: 0 var(--sp-3); font-size: var(--fs-sm); }
+/* The toolbar: four controls in view (colour, hide 3D, full screen, more options); the rest sit in .map-more, closed until asked. */
+.map-primary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.map-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); flex-basis: 100%; min-width: 0; padding-top: var(--sp-2); border-top: 1px solid var(--color-hairline); }
 
 .map-readout { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); margin-bottom: var(--sp-1); }
 .map-readout-text { font-weight: var(--fw-medium); }
@@ -61,7 +65,4 @@
   .map-stage.is-fullscreen { grid-template-rows: auto minmax(0, 1fr) auto; }
 }
 
-/* Touch: controls reach the comfortable 44 px. */
-@media (pointer: coarse) {
-  .map-btn, .map-field select, .map-toolbar .check, .map-field input[type='range'] { min-height: var(--tap); min-width: var(--tap); }
-}
+/* Every control in the toolbar is at least 44 px (--tap) in both directions on every screen, set above, not only on touch. */

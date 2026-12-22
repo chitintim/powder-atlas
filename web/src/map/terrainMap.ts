@@ -23,6 +23,15 @@ type Expr = Parameters<MapLibreMap['setFilter']>[1];
 const expr = (e: unknown): Expr => e as Expr;
 
 export const TERRAIN_EXAGGERATION = 1.3;
+/** The shading and colour tint read the 'dem' source; the 3D terrain reads its own copy of the same tiles, so MapLibre does not warn about one source doing both jobs. */
+export const DEM_SOURCE = 'dem';
+export const TERRAIN_SOURCE = 'dem-terrain';
+/** Plain words for the gesture hint MapLibre shows when a finger or the wheel is used on the page instead of the map. */
+export const GESTURE_HINTS: Record<string, string> = {
+  'CooperativeGesturesHandler.WindowsHelp': 'Hold Ctrl and scroll to zoom the map',
+  'CooperativeGesturesHandler.MacHelp': 'Hold ⌘ and scroll to zoom the map',
+  'CooperativeGesturesHandler.MobileHelp': 'Use two fingers to move the map',
+};
 export const MAX_PITCH = 75;
 const FONT = ['Noto Sans Regular'];
 const RUN_LAYERS = ['runs-line', 'runs-unknown'];
@@ -56,6 +65,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     maxPitch: MAX_PITCH,
     // The page scrolls: on a phone one finger scrolls the page and two move the map.
     cooperativeGestures: true,
+    locale: GESTURE_HINTS,
     attributionControl: { compact: true, customAttribution: RUNS_ATTRIBUTION },
     pitch: cam.pitch,
     ...(cam.kind === 'camera' ? { center: cam.center, zoom: cam.zoom, bearing: cam.bearing } : {}),
@@ -97,7 +107,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
         layer({
           id: 'color-relief',
           type: 'color-relief',
-          source: 'dem',
+          source: DEM_SOURCE,
           paint: { 'color-relief-opacity': 0.4, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...stops.flat()] },
         }),
         underlayBefore(),
@@ -108,7 +118,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   }
 
   function addHillshade(): void {
-    map.addLayer(layer({ id: 'hillshade', type: 'hillshade', source: 'dem', paint: hillshadePaint(sun) }), underlayBefore());
+    map.addLayer(layer({ id: 'hillshade', type: 'hillshade', source: DEM_SOURCE, paint: hillshadePaint(sun) }), underlayBefore());
   }
 
   /** Quiet the basemap under the 3D view: no road, shield, POI or airport labels; faded road lines. Place names and water stay. */
@@ -186,10 +196,11 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   function setup(): void {
     beforeId = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
     muteBasemap();
-    map.addSource('dem', demSpec(failover.current));
+    map.addSource(DEM_SOURCE, demSpec(failover.current));
+    map.addSource(TERRAIN_SOURCE, demSpec(failover.current));
     addRelief();
     addHillshade();
-    map.setTerrain({ source: 'dem', exaggeration: TERRAIN_EXAGGERATION });
+    map.setTerrain({ source: TERRAIN_SOURCE, exaggeration: TERRAIN_EXAGGERATION });
     map.setSky({
       'sky-color': dark ? '#0b1626' : '#8fbce6',
       'horizon-color': dark ? '#1c2a40' : '#e7f0f8',
@@ -289,11 +300,13 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       map.setTerrain(null);
       if (map.getLayer('hillshade')) map.removeLayer('hillshade');
       if (map.getLayer('color-relief')) map.removeLayer('color-relief');
-      if (map.getSource('dem')) map.removeSource('dem');
-      map.addSource('dem', demSpec(next));
+      if (map.getSource(DEM_SOURCE)) map.removeSource(DEM_SOURCE);
+      if (map.getSource(TERRAIN_SOURCE)) map.removeSource(TERRAIN_SOURCE);
+      map.addSource(DEM_SOURCE, demSpec(next));
+      map.addSource(TERRAIN_SOURCE, demSpec(next));
       addRelief();
       addHillshade();
-      map.setTerrain({ source: 'dem', exaggeration: TERRAIN_EXAGGERATION });
+      map.setTerrain({ source: TERRAIN_SOURCE, exaggeration: TERRAIN_EXAGGERATION });
       say({ kind: 'dem-fallback', message: 'The main terrain tiles did not load, so the map switched to a coarser backup (AWS Terrain Tiles, 30 m in most of the world). Slopes look smoother than they are.' });
     } catch {
       say({ kind: 'error', message: 'The terrain tiles could not be loaded. Runs are shown flat.' });
@@ -310,6 +323,14 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     if (!destroyed && loaded) say({ kind: 'ready' });
   });
 
+  // The basemap style names a fill pattern ("wood-pattern") that its sprite does not contain. Give any such name an empty
+  // image, which draws exactly what a missing one drew (nothing) and stops MapLibre warning about it.
+  map.on('styleimagemissing', (e) => {
+    const id = (e as { id?: string }).id;
+    if (!id || map.hasImage(id)) return;
+    map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
+  });
+
   map.on('load', () => {
     try {
       setup();
@@ -321,7 +342,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   });
 
   map.on('error', (e) => {
-    const next = failover.onError((e as { sourceId?: string }).sourceId);
+    const sourceId = (e as { sourceId?: string }).sourceId;
+    // Tile errors from either copy of the elevation tiles count towards the same fallback.
+    const next = failover.onError(sourceId === TERRAIN_SOURCE ? DEM_SOURCE : sourceId);
     if (next) {
       if (loaded) switchDem(next);
       return;

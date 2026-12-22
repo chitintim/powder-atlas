@@ -149,16 +149,16 @@ describe('pixel lookup', () => {
 });
 
 describe('readout text', () => {
-  it('reads like "Top band, north-east facing — score 62, settled powder"', () => {
-    expect(zoneReadout({ band: 'top', aspect: 'NE' }, cell('top', 'NE', 62))).toBe('Top band, north-east facing — score 62, settled powder, very good');
+  it('reads like "Upper mountain, north-east-facing — score 62, settled powder"', () => {
+    expect(zoneReadout({ band: 'top', aspect: 'NE' }, cell('top', 'NE', 62))).toBe('Upper mountain, north-east-facing — score 62, settled powder, very good');
   });
   it('a poor score keeps the scale word the rose uses, so a 10 is never just "settled powder"', () => {
     const text = zoneReadout({ band: 'top', aspect: 'NE' }, cell('top', 'NE', 10));
-    expect(text).toBe('Top band, north-east facing — score 10, settled powder, poor');
+    expect(text).toBe('Upper mountain, north-east-facing — score 10, settled powder, poor');
     expect(text).toContain(readScore('settled_powder', scoreStep(10).label, 10).text.toLowerCase());
   });
   it('says so when the day has no cell', () => {
-    expect(zoneReadout({ band: 'base', aspect: 'S' }, null)).toBe('Base band, south facing — no score for this day');
+    expect(zoneReadout({ band: 'base', aspect: 'S' }, null)).toBe('Lower mountain, south-facing — no score for this day');
   });
 });
 

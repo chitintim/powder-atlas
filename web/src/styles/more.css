@@ -1,0 +1,12 @@
+/* The More page: a list of places with one line each, then the settings. Tokens only. */
+.more-list { list-style: none; margin: 0 0 var(--sp-5); padding: 0; display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
+.more-link {
+  display: flex; flex-direction: column; gap: var(--sp-1); min-height: var(--tap); padding: var(--sp-3) var(--sp-4);
+  color: var(--color-text); text-decoration: none; background: var(--color-surface);
+  border: 1px solid var(--color-hairline); border-radius: var(--r-surface);
+  transition: background-color var(--ease);
+}
+.more-link:hover { background: var(--color-tint); }
+.more-title { font-weight: var(--fw-strong); }
+.more-note { font-size: var(--fs-sm); color: var(--color-muted); }
+.more-settings { margin-top: var(--sp-5); }

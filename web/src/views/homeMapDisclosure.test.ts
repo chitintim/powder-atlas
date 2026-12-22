@@ -15,39 +15,37 @@ async function mountHome(): Promise<HTMLElement> {
   return root;
 }
 
-describe('the home map on a phone sits behind a "Show map" button', () => {
-  it('starts collapsed with the standing score caption and the colour legend still visible outside the map body', async () => {
+describe('the home map on a phone sits behind the Map switch, near the top', () => {
+  it('starts closed; the score caption and colour legend are not inside the map pane at all', async () => {
     const root = await mountHome();
     const pane = root.querySelector('.map-pane') as HTMLElement;
-    const toggle = pane.querySelector('button.map-toggle') as HTMLButtonElement;
-    expect(toggle.textContent).toBe('Show map');
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.getAttribute('aria-controls')).toBe('map-body');
-    expect(pane.classList.contains('is-collapsed')).toBe(true);
-    const body = pane.querySelector('#map-body') as HTMLElement;
-    expect(body.querySelector('#map')).not.toBeNull();
-    // These must never be hidden with the map: they are not inside the collapsing body.
+    expect(pane.classList.contains('is-open')).toBe(false);
+    expect(pane.querySelector('#map-body #map')).not.toBeNull();
+    // The score words stay on screen with the list whatever the map is doing.
     for (const sel of ['.score-caption', '.legend']) {
-      expect(pane.querySelector(sel), sel).not.toBeNull();
-      expect(body.contains(pane.querySelector(sel)), sel).toBe(false);
+      expect(pane.querySelector(sel), sel).toBeNull();
+      expect(root.querySelector(`.list-pane ${sel}`), sel).not.toBeNull();
     }
   });
-  it('the button opens and closes the map and keeps its state in aria-expanded', async () => {
+  it('the Map button opens and closes it and keeps its state in aria-pressed', async () => {
     const root = await mountHome();
     const pane = root.querySelector('.map-pane') as HTMLElement;
-    const toggle = pane.querySelector('button.map-toggle') as HTMLButtonElement;
-    toggle.click();
-    expect(pane.classList.contains('is-collapsed')).toBe(false);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(toggle.textContent).toBe('Hide map');
-    toggle.click();
-    expect(pane.classList.contains('is-collapsed')).toBe(true);
-    expect(toggle.textContent).toBe('Show map');
+    const map = root.querySelector('.home-switch [data-view=map]') as HTMLButtonElement;
+    expect(map.getAttribute('aria-pressed')).toBe('false');
+    map.click();
+    expect(pane.classList.contains('is-open')).toBe(true);
+    expect(map.getAttribute('aria-pressed')).toBe('true');
+    expect((root.querySelector('.home-switch [data-view=list]') as HTMLElement).getAttribute('aria-pressed')).toBe('false');
+    (root.querySelector('.home-switch [data-view=list]') as HTMLButtonElement).click();
+    expect(pane.classList.contains('is-open')).toBe(false);
+    expect(map.getAttribute('aria-pressed')).toBe('false');
   });
-  it('the ranked list comes first on phones: the list pane is before the map pane visually (CSS order) and both exist', async () => {
+  it('the map pane comes before the ranked list in the page, so it is above it on a phone', async () => {
     const root = await mountHome();
-    expect(root.querySelector('.home-grid > .list-pane')).not.toBeNull();
-    expect(root.querySelector('.home-grid > .map-pane')).not.toBeNull();
+    const [pane, list] = [root.querySelector('.home-grid > .map-pane'), root.querySelector('.home-grid > .list-pane')];
+    expect(pane).not.toBeNull();
+    expect(list).not.toBeNull();
+    expect((pane as HTMLElement).compareDocumentPosition(list as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it('the region filter is a radio group of chips and moves with the keyboard like the day strip', async () => {
     const root = await mountHome();

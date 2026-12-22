@@ -29,7 +29,76 @@ export interface TransfersResort {
   notes: string[];
 }
 
+/** One group in the origin list ("UK & Ireland", "Already there"). */
+export interface OriginGroup {
+  id: string;
+  label: string;
+}
+
+interface OriginBase {
+  id: string;
+  label: string;
+  group: string;
+  country: string;
+  /** IANA zone of the city (hand-set). */
+  timezone: string;
+}
+
+/** A city you fly from. `airports[0]` is the main one; the engine takes the best of them for each gateway. */
+export interface AirOrigin extends OriginBase {
+  kind: 'air';
+  airports: string[];
+  /** Door to airport, minutes: an assumption the user can change. */
+  homeToAirportMin: number;
+  /** Gateways at this city's own airport: no flight, road rows only. */
+  localGateways: string[];
+}
+
+export interface LocalStart {
+  /** An airport code or a rail-hub key ("rail:nagano") that already has road rows. */
+  code: string;
+  kind: 'airport' | 'rail_hub';
+  /** True for a train from Tokyo: the user types the minutes. */
+  needsRailMinutes: boolean;
+}
+
+/** Somewhere you already are: you start at one of these gateways and only the road rows count. */
+export interface LocalOrigin extends OriginBase {
+  kind: 'local';
+  starts: LocalStart[];
+  homeToStartMin: number;
+}
+
+export type OriginInfo = AirOrigin | LocalOrigin;
+
+/** One flight pair from `logistics/origins.json`: positional [km, min, basis, connection_likely] there. */
+export interface FlightPair {
+  km: number;
+  /** Elapsed minutes, take-off to landing, one way. An estimate or a hand-set anchor; never a schedule. */
+  min: number;
+  basis: 'anchor' | 'estimate';
+  /** We GUESS a change of plane is needed. A rule of thumb, not schedule data. */
+  connectionLikely: boolean;
+}
+
+export interface OriginsFile {
+  notATimetable: string;
+  attribution: string[];
+  timezoneSource: string;
+  groups: OriginGroup[];
+  /** In the file's order (the display order inside each group). */
+  origins: OriginInfo[];
+  /** Origin airports only. Gateways are in transfers.json. */
+  airports: Record<string, TransfersAirport>;
+  /** flights[originAirport][gatewayAirport] */
+  flights: Record<string, Record<string, FlightPair>>;
+  connectionExtraMin: number;
+  defaultHomeToAirportMin: number;
+}
+
 export interface TransfersFile {
+  /** Many departure cities, when `logistics/origins.json` loaded. Absent: London from the built-in table only. */
+  originsData?: OriginsFile | null;
   attribution: string[];
   fix_the_map: string;
   drive_min_is: string;
@@ -57,7 +126,31 @@ export interface TripBuffers {
   leaveSlopeMin: number;
 }
 
+/** What the user typed for ONE origin. Never applied to another origin. */
+export interface OriginOverrides {
+  assumedFlightMin: Record<string, number>;
+  railMin: Record<string, number | null>;
+  homeToAirportMin?: number;
+  /** The drive limit chosen for this city, when it is not the default for its kind. */
+  maxDriveMin?: number;
+}
+
 export interface TripRules {
+  /** Key in `logistics/origins.json`. Absent: London from the built-in table. */
+  originId?: string;
+  /** 'local' = already there: only gateways in `localStarts` count, with no flight. */
+  originKind?: 'air' | 'local';
+  /** Gateways with no flight leg for this origin (a local origin's starts, or an air origin's own airport). */
+  localStarts?: string[];
+  /** Minutes before the road leg starts when you are already at a start (assumption, default 0). */
+  localStartMin?: number;
+  /** Longest door-to-slopes time in minutes; null or absent = any. */
+  maxDoorToSlopesMin?: number | null;
+  /** Add `connectionExtraMin` where we guess a change of plane (estimates only; anchors are final). Default true. */
+  assumeConnections?: boolean;
+  connectionExtraMin?: number;
+  /** Overrides of the other origins, kept apart so nothing leaks between them. The active origin's are in the two fields below. */
+  byOrigin?: Record<string, OriginOverrides>;
   originAirports: string[];
   /** IANA zone of the origin; the two datetimes below are read in it. */
   originTz: string;
@@ -89,6 +182,7 @@ export type VerdictCode =
   | 'return-empty'
   | 'too-few-days'
   | 'bad-rules'
+  | 'too-far'
   | 'no-airport-data';
 
 export interface Window {
@@ -117,7 +211,15 @@ export interface GatewayPlan {
   /** Everything between landing and the resort: planned drive plus rail. */
   groundMin: number;
   flightMin: number | null;
-  flightSource: 'you' | 'assumption' | 'estimate' | null;
+  flightSource: 'you' | 'assumption' | 'anchor' | 'estimate' | 'local' | null;
+  /** 'added': a change of plane is assumed and its minutes are in `flightMin`. 'included': hand-set number that already allows for one. 'off': likely, but you switched it off. */
+  flightConnection: 'added' | 'included' | 'off' | null;
+  /** Minutes added for the assumed change of plane (0 when none). */
+  flightExtraMin: number;
+  /** No flight leg: you start at this gateway already. */
+  local: boolean;
+  /** From leaving the door to reaching the resort, minutes (earliest). Null when not worked out. */
+  doorToSlopesMin: number | null;
   check: string | null;
   winterFlagged: boolean;
   feasible: boolean;
@@ -162,5 +264,7 @@ export interface ResortPlan {
   all: GatewayPlan[];
   /** Why it does not fit (the most informative gateway reason); null when it fits. */
   reason: string | null;
+  /** True when this origin has no route to the resort in the data at all (an "already there" origin far away). */
+  notCovered?: boolean;
   notes: string[];
 }

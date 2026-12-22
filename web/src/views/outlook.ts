@@ -1,22 +1,31 @@
-/** #/outlook: every resort by every day, offset from each resort's own local today. */
+/** #/outlook "Week ahead": every resort by every day, offset from each resort's own local today. A grid from 600 px, a card list below. */
 import '../styles/outlook.css';
-import type { ProbabilityIndex } from '../data/types';
-import { NOTICE_TEXT } from './avalancheSection';
+import type { OutlookDay, ProbabilityIndex } from '../data/types';
+import { noticeLink } from './avalancheSection';
 import { SCORE_CAPTION, readScore, regionLabel } from '../lib/classes';
 import { dataInstant } from '../lib/dataAge';
-import { OFFSETS } from '../lib/days';
+import { dataOffsets, todayOf, todaysOf } from '../lib/days';
 import { dayParts } from '../lib/format';
-import { buildGrid, cellName, columnLabel, ensembleBit, SORT_HELP, SORT_LABELS, summarise, type GridRow } from '../lib/outlookGrid';
-import { presentRegions } from '../lib/regions';
+import { buildGrid, cellName, columnLabel, ensembleBit, SORT_HELP, SORT_LABELS, sortRows, summarise, type GridRow } from '../lib/outlookGrid';
+import { getPrefs, setPrefs, subscribe } from '../lib/prefs';
+import { inRegion, presentRegions, regionChipOptions, validRegion, MY_RESORTS_ID } from '../lib/regions';
 import { buildHash, OUTLOOK_SORTS, type OutlookSort } from '../lib/router';
 import { scoreStep } from '../lib/scoreScale';
+import { addDays, commonToday } from '../lib/shareDate';
+import { fmtSnow } from '../lib/units';
 import { h, setChildren } from '../ui/dom';
+import { createFavButton } from '../ui/favButton';
+import { createRadioGroup } from '../ui/radioGroup';
 import { scoreChip } from '../ui/scoreChip';
+import { keepFocus } from '../ui/keepFocus';
 import { renderDataAge } from './dataAge';
+import { createViewSwitch } from './homeSwitch';
+import { OUTLOOK_TITLE } from './titles';
 import type { View, ViewContext } from './types';
 
-export const CELL_EXPLAINER = 'Each cell is the best-scoring elevation band and aspect at 09:00 local time that day.';
+export const CELL_EXPLAINER = 'Each day shows the best-scoring height and facing at 09:00 local time.';
 export const NO_DATA_CELL = 'no data';
+export { OUTLOOK_TITLE };
 /** Wide screens start with the past days shown; narrow ones save the width. */
 export const PAST_MIN_WIDTH = 900;
 
@@ -24,24 +33,26 @@ export interface OutlookInitial {
   region: string | null;
   sort: OutlookSort | null;
   past: boolean | null;
+  /** A day to mark (a shared link's `date=`). */
+  date?: string | null;
 }
 
 export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): View {
   const { store, session } = ctx;
   const regions = presentRegions(store.index.resorts.map((r) => r.region));
-  let region = initial.region ?? session.region;
-  if (region && !regions.includes(region)) region = null;
+  const favs = (): readonly string[] => getPrefs().favourites;
+  let region = validRegion(initial.region ?? session.region, regions, favs().length > 0);
   session.region = region;
   let sort: OutlookSort = initial.sort ?? 'best';
   // null until the visitor (or the address) decides: then the width picks.
   let pastChoice: boolean | null = initial.past;
+  const pickedDate = initial.date ?? null;
   const wide = (): boolean => (typeof window === 'undefined' ? true : window.innerWidth >= PAST_MIN_WIDTH);
   const showPast = (): boolean => pastChoice ?? wide();
+  const todayDate = commonToday(store.index.resorts);
   let probIndex: ProbabilityIndex | null = null;
   let destroyed = false;
 
-  const regionSel = h('select', { id: 'og-region', class: 'select' }, h('option', { value: '' }, 'All regions'), regions.map((r) => h('option', { value: r }, regionLabel(r))));
-  regionSel.value = region ?? '';
   const sortSel = h('select', { id: 'og-sort', class: 'select', 'aria-describedby': 'og-sort-help' }, OUTLOOK_SORTS.map((s) => h('option', { value: s }, SORT_LABELS[s])));
   sortSel.value = sort;
   const pastBox = h('input', { type: 'checkbox', id: 'og-past' });
@@ -49,23 +60,57 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
   const sortHelp = h('p', { id: 'og-sort-help', class: 'small og-sort-help' });
   const summary = h('p', { class: 'og-summary', id: 'og-summary' });
   const status = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
-  const scroller = h('div', { class: 'og-scroll', role: 'region', tabindex: '0', 'aria-label': 'Outlook table. Scroll sideways to see more days.' });
+  const scroller = h('div', { class: 'og-scroll', role: 'region', tabindex: '0', 'aria-label': 'Week ahead table. Scroll sideways to see more days.' });
+  const cards = h('ol', { class: 'og-cards', 'aria-label': 'Resorts, best day first' });
+  const chipsHost = h('div', { class: 'home-chips' });
+
+  const hash = (): string => buildHash({ name: 'outlook', region, sort, past: pastChoice, date: pickedDate });
+  const homeHref = (): string => buildHash({ name: 'home', region, day: null, date: pickedDate });
+  const switcher = createViewSwitch({ current: 'week', weekHref: hash(), listHref: homeHref(), noMap: true });
 
   function pushHash(): void {
-    ctx.replaceHash(buildHash({ name: 'outlook', region, sort, past: pastChoice }));
+    switcher.el.querySelector('[data-view="week"]')?.setAttribute('href', hash());
+    switcher.el.querySelector('[data-view="list"]')?.setAttribute('href', homeHref());
+    ctx.replaceHash(hash());
   }
 
+  function renderChips(): void {
+    const group = createRadioGroup({
+      label: 'Region',
+      variant: 'chips',
+      options: regionChipOptions(regions, favs().length > 0, regionLabel),
+      selected: region ?? '',
+      onChange(value) {
+        region = value || null;
+        session.region = region;
+        setPrefs({ lastRegion: region });
+        render(true);
+        pushHash();
+      },
+    });
+    setChildren(chipsHost, group.el);
+  }
+
+  /** The resort page for one cell, always by date; a resort with no data for the offset takes the common date. */
+  function dayHref(row: GridRow, offset: number, day: OutlookDay | null): string {
+    const own = todayOf(row.resort.outlook) ?? todayDate;
+    const date = day?.date ?? (own ? addDays(own, offset) : null);
+    return buildHash({ name: 'resort', id: row.resort.id, day: date ? null : offset, date });
+  }
+
+  /** The visible parts of a day: weekday, score, new snow, how sure, runs share. Hidden from screen readers; the link's hidden sentence is its name. */
   function cell(row: GridRow, offset: number): HTMLElement {
     const c = row.cells.find((x) => x.offset === offset);
     const day = c?.day ?? null;
-    const cls = `og-day${offset < 0 ? ' og-past' : ''}${offset === 0 ? ' og-today' : ''}`;
-    const href = buildHash({ name: 'resort', id: row.resort.id, day: offset });
+    const picked = day !== null && day.date === pickedDate;
+    const cls = `og-day${offset < 0 ? ' og-past' : ''}${offset === 0 ? ' og-today' : ''}${picked ? ' og-picked' : ''}`;
+    const href = dayHref(row, offset, day);
     if (!day) {
       return h('td', { class: `${cls} og-empty` }, h('a', { href, class: 'og-link' }, h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, null, null)), h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'og-small', 'aria-hidden': 'true' }, NO_DATA_CELL)));
     }
     const ens = ensembleBit(probIndex, row.resort.id, day.date);
     const unknown = readScore(day.class, scoreStep(day.best_score).label, day.new_snow_24h_cm).kind === 'unknown';
-    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1 ? `${Math.round(day.new_snow_24h_cm)} cm` : null;
+    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
     const parts = dayParts(day.date);
     return h(
       'td',
@@ -82,24 +127,66 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
           scoreChip(unknown ? null : day.best_score, 'score-chip og-chip'),
           h('span', { class: 'og-small og-date' }, `${parts.weekday} ${parts.day}`),
           snow ? h('span', { class: 'og-snow' }, snow) : null,
-          day.confidence === 'low' ? h('span', { class: 'og-small og-lowconf' }, 'low conf.') : null,
-          ens ? h('span', { class: 'og-small og-ens', title: ens.full }, ens.short) : null,
+          day.confidence === 'low' ? h('span', { class: 'og-small og-lowconf' }, 'not very sure') : null,
+          ens ? h('span', { class: 'og-small og-ens', title: ens.full }, ens.cell) : null,
         ),
       ),
     );
   }
 
+  /** The phone version of a day: one chip with the weekday letter, the score and the snow. */
+  function chip(row: GridRow, offset: number): HTMLElement {
+    const day: OutlookDay | null = row.cells.find((x) => x.offset === offset)?.day ?? null;
+    const href = dayHref(row, offset, day);
+    const cls = `og-chip-day${offset < 0 ? ' og-past' : ''}${offset === 0 ? ' og-today' : ''}${day && day.date === pickedDate ? ' og-picked' : ''}`;
+    if (!day) {
+      return h('li', { class: `${cls} og-empty` }, h('a', { href, class: 'og-chip-link' }, h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, null, null)), h('span', { 'aria-hidden': 'true' }, '–')));
+    }
+    const ens = ensembleBit(probIndex, row.resort.id, day.date);
+    const unknown = readScore(day.class, scoreStep(day.best_score).label, day.new_snow_24h_cm).kind === 'unknown';
+    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
+    return h(
+      'li',
+      { class: cls },
+      h(
+        'a',
+        { href, class: 'og-chip-link' },
+        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens)),
+        h(
+          'span',
+          { class: 'og-visible', 'aria-hidden': 'true' },
+          h('span', { class: 'og-chip-wd' }, offset === 0 ? 'Today' : `${dayParts(day.date).weekday} ${dayParts(day.date).day}`),
+          scoreChip(unknown ? null : day.best_score, 'score-chip og-chip'),
+          h('span', { class: 'og-chip-snow' }, snow ?? ' '),
+        ),
+      ),
+    );
+  }
+
+  function bestLine(row: GridRow): string {
+    if (!row.best) return 'No forecast days';
+    const p = dayParts(row.best.date);
+    return `Best ${row.best.offset === 0 ? 'today' : `${p.weekday} ${p.day}`}`;
+  }
+
   function render(announce: boolean): void {
-    const groups = buildGrid(store.index.resorts, regions, region, sort);
+    const favList = favs();
+    const shown = store.index.resorts.filter((r) => inRegion(r, region, favList));
+    const all = dataOffsets(store.index.resorts.map((r) => r.outlook), todayDate);
+    const groups = buildGrid(shown, regions, null, sort, all);
     const rows = groups.flatMap((g) => g.rows);
-    const offsets = OFFSETS.filter((o) => o >= 0 || showPast());
+    // With nothing from today on, the past days are all there is to show.
+    const offsets = all.filter((o) => o >= 0 || showPast() || !all.some((x) => x >= 0));
     setChildren(summary, summarise(rows));
     setChildren(sortHelp, SORT_HELP[sort]);
+    // Dates head the columns only while every listed resort has the same today; otherwise "Tomorrow", "+2 days".
+    const todays = todaysOf(shown.map((r) => r.outlook));
+    const headToday = todays.length > 1 ? null : (todays[0] ?? todayDate);
     const head = h(
       'tr',
       null,
       h('th', { scope: 'col', class: 'og-first' }, 'Resort'),
-      offsets.map((o) => h('th', { scope: 'col', class: `og-day${o < 0 ? ' og-past' : ''}${o === 0 ? ' og-today' : ''}`, ...(o === 0 ? { 'aria-current': 'date' } : {}) }, columnLabel(o))),
+      offsets.map((o) => h('th', { scope: 'col', class: `og-day${o < 0 ? ' og-past' : ''}${o === 0 ? ' og-today' : ''}`, ...(o === 0 ? { 'aria-current': 'date' } : {}) }, columnLabel(o, headToday))),
     );
     const bodies = groups.map((g) =>
       h(
@@ -115,27 +202,50 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
               'th',
               { scope: 'row', class: 'og-first' },
               h('a', { href: buildHash({ name: 'resort', id: r.id, day: null }), class: 'og-name', title: r.name }, r.name),
-              r.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'stale') : null,
+              r.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'Old data') : null,
             ),
             offsets.map((o) => cell(row, o)),
           );
         }),
       ),
     );
+    const empty = region === MY_RESORTS_ID ? 'Star a resort and it will show up here.' : 'No resorts here. Choose All.';
     setChildren(
       scroller,
-      h('table', { class: 'og-table' }, h('caption', { class: 'visually-hidden' }, 'Best powder score for each resort and day. Columns count from each resort’s own local today.'), h('thead', null, head), bodies),
+      groups.length === 0
+        ? h('p', { class: 'empty' }, empty)
+        : h('table', { class: 'og-table' }, h('caption', { class: 'visually-hidden' }, 'Best powder score for each resort and day. Columns count from each resort’s own local today.'), h('thead', null, head), bodies),
     );
-    if (groups.length === 0) setChildren(scroller, h('p', { class: 'empty' }, 'No resorts in this region.'));
+    // Phones: the same rows as cards, best first (or by the chosen sort), with the day chips in a row.
+    const ordered = sortRows(rows, sort);
+    setChildren(
+      cards,
+      ordered.length === 0
+        ? h('li', { class: 'empty' }, empty)
+        : ordered.map((row) => {
+            const r = row.resort;
+            return h(
+              'li',
+              { class: 'og-card', 'data-resort-id': r.id },
+              h(
+                'div',
+                { class: 'og-card-head' },
+                h(
+                  'a',
+                  { class: 'og-card-link', href: buildHash({ name: 'resort', id: r.id, day: null }) },
+                  h('span', { class: 'og-card-name' }, r.name),
+                  h('span', { class: 'og-card-meta' }, `${regionLabel(r.region)} · ${bestLine(row)}`),
+                ),
+                r.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'Old data') : null,
+                createFavButton(r.id, r.name),
+              ),
+              h('ul', { class: 'og-chips' }, offsets.map((o) => chip(row, o))),
+            );
+          }),
+    );
     setChildren(status, announce ? `${SORT_LABELS[sort]}${region ? `, ${regionLabel(region)}` : ''}. ${summary.textContent ?? ''}` : null);
   }
 
-  regionSel.addEventListener('change', () => {
-    region = regionSel.value || null;
-    session.region = region;
-    render(true);
-    pushHash();
-  });
   sortSel.addEventListener('change', () => {
     sort = OUTLOOK_SORTS.find((s) => s === sortSel.value) ?? 'best';
     render(true);
@@ -155,31 +265,50 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     h(
       'div',
       { class: 'page-head' },
-      h('p', { class: 'eyebrow' }, 'Outlook'),
-      h('h1', { id: 'page-heading', tabindex: '-1' }, 'Outlook: every resort, every day'),
-      h('p', { class: 'lede' }, 'The best powder score for each resort over the past three days and the next six, so you can see which days stand out.'),
+      h('h1', { id: 'page-heading', tabindex: '-1' }, OUTLOOK_TITLE),
+      h('p', { class: 'lede' }, 'Which days stand out at each resort, at a glance.'),
       age.line,
-      h('details', { class: 'hero-details' }, h('summary', null, 'How to read the table'), h('p', { class: 'small' }, CELL_EXPLAINER, ' Days count from each resort’s own local today, so the date in each cell can differ between Japan and France.')),
+      h('details', { class: 'hero-details' }, h('summary', null, 'How to read this'), h('p', { class: 'small' }, CELL_EXPLAINER, ' Days count from each resort’s own local today, so the date can differ between Japan and France.')),
       store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
     ),
+    h('div', { class: 'home-controls' }, chipsHost, switcher.el),
     h(
       'div',
       { class: 'controls og-controls' },
-      h('label', { class: 'field', for: 'og-region' }, h('span', { class: 'field-label' }, 'Region'), regionSel),
       h('label', { class: 'field', for: 'og-sort' }, h('span', { class: 'field-label' }, 'Sort by'), sortSel),
       h('label', { class: 'og-check', for: 'og-past' }, pastBox, h('span', null, 'Show past days')),
     ),
-    sortHelp,
     summary,
     status,
     scroller,
+    cards,
+    sortHelp,
     h('p', { class: 'score-caption' }, SCORE_CAPTION),
-    h('p', { class: 'home-notice av-notice' }, NOTICE_TEXT, ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
+    h('p', { class: 'home-notice av-notice' }, noticeLink(), ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
   );
 
+  renderChips();
   render(false);
 
-  // The ensemble tags arrive later and are optional: with no file, nothing changes.
+  // Starring changes the "My resorts" chip, and the list while that filter is on; the stars repaint themselves.
+  let favKey = favs().join(',');
+  const offPrefs = subscribe((p) => {
+    const key = p.favourites.join(',');
+    if (key === favKey) return;
+    const hadAny = favKey !== '';
+    favKey = key;
+    if (region === MY_RESORTS_ID) {
+      if (p.favourites.length === 0) region = null;
+      session.region = region;
+      keepFocus(el, () => {
+        renderChips();
+        render(false);
+      }, () => el.querySelector<HTMLElement>('#page-heading'));
+      pushHash();
+    } else if (hadAny !== (p.favourites.length > 0)) renderChips();
+  });
+
+  // The runs share arrives later and is optional: with no file, nothing changes.
   void store.getProbabilityIndex().then((p) => {
     if (destroyed || !p) return;
     probIndex = p;
@@ -188,9 +317,10 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
 
   return {
     el,
-    title: 'Outlook: every resort, every day',
+    title: OUTLOOK_TITLE,
     destroy() {
       destroyed = true;
+      offPrefs();
     },
   };
 }

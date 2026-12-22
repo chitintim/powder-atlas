@@ -1,9 +1,10 @@
 /** Pure helpers for the ensemble block and the home tag. No DOM. */
+import { fmtSnow } from './units';
 import type { BandSummary, ProbabilityBandDay, ProbabilityDay, ProbabilityFile, ProbabilityIndex, ProbabilityIndexDay } from '../data/types';
 
-export const NO_ENSEMBLE_TEXT = 'No ensemble outlook for this resort';
-export const NO_ENSEMBLE_DAY_TEXT = 'No ensemble outlook for this day.';
-export const PAST_DAY_TEXT = 'Ensembles are forecasts; nothing to show for past days';
+export const NO_ENSEMBLE_TEXT = 'No forecast runs for this resort';
+export const NO_ENSEMBLE_DAY_TEXT = 'No forecast runs for this day.';
+export const PAST_DAY_TEXT = 'Forecast runs only look ahead; nothing to show for past days';
 export const HOW_DIFFERENT_TEXT =
   'The score describes the snow surface from one detailed model run. This block shows how much the weather itself could differ.';
 /** Used only when a file carries no note that defines a powder day. */
@@ -25,11 +26,30 @@ export function indexDay(index: ProbabilityIndex, resortId: string, date: string
   return index.resorts[resortId]?.find((d) => d.date === date) ?? null;
 }
 
-/** The text of the home-list tag, or null when the share is "< 5 %" (or there is no value). Uses the index's own display string when it has one. */
-export function homeTagText(day: ProbabilityIndexDay | null): string | null {
-  if (!day) return null;
-  const shown = day.display_p_powder_day ?? displayPct(day.p_powder_day);
-  return shown === '< 5 %' ? null : `Powder day in ${shown} of ensemble members (mid band)`;
+/** The plain share behind a powder-day chance: "4 of 10 forecast runs", or null below 5 % (the pipeline's own "< 5 %"). */
+export interface RunShare {
+  /** Whole tenths, 1 to 10: how many of 10 forecast runs give a powder day. */
+  tenths: number;
+  /** "powder day in 4 of 10 runs" */
+  short: string;
+  /** "4 of 10 runs": for a narrow table cell */
+  cell: string;
+  /** "In 4 of 10 forecast runs, a powder day (mid mountain)" */
+  full: string;
+}
+
+/** The pipeline's rounded figure ("30 %") when it gives one, else the fraction. */
+export function shareOf(p: number, display?: string): number {
+  const m = /^(\d+) %$/.exec(display ?? '');
+  return m ? Number(m[1]) / 100 : p;
+}
+
+export function runShare(p: number, display?: string): RunShare | null {
+  const shown = display ?? displayPct(p);
+  if (shown === '< 5 %' || !Number.isFinite(p)) return null;
+  if (shown === '> 95 %' || p >= 0.95) return { tenths: 10, short: 'powder day in nearly all runs', cell: 'nearly all runs', full: 'Nearly all forecast runs give a powder day (mid mountain)' };
+  const n = Math.min(9, Math.max(1, Math.round(shareOf(p, display) * 10)));
+  return { tenths: n, short: `powder day in ${n} of 10 runs`, cell: `${n} of 10 runs`, full: `In ${n} of 10 forecast runs, a powder day (mid mountain)` };
 }
 
 export const STALE_ENSEMBLE_HOURS = 18;
@@ -48,8 +68,8 @@ export function ensembleFreshness(file: ProbabilityFile, nowMs: number): { line:
   const t = Date.parse(file.fetched_at ?? file.generated_at);
   if (!Number.isFinite(t)) return null;
   const hours = Math.max(0, (nowMs - t) / 3_600_000);
-  const warning = hours > STALE_ENSEMBLE_HOURS ? `This ensemble run is ${relativeAge(hours).replace(/ ago$/, '')} old. A newer run may differ; treat these numbers as out of date.` : null;
-  return { line: `Ensemble run fetched ${relativeAge(hours)}`, warning };
+  const warning = hours > STALE_ENSEMBLE_HOURS ? `These forecast runs are ${relativeAge(hours).replace(/ ago$/, '')} old. A newer run may differ; treat these numbers as out of date.` : null;
+  return { line: `Forecast runs fetched ${relativeAge(hours)}`, warning };
 }
 
 export function bandDay(day: ProbabilityDay, band: ProbabilityBandDay['band']): ProbabilityBandDay | null {
@@ -69,7 +89,7 @@ export function outsideRangeCue(deterministicCm: number | null | undefined, mid:
   if (det >= lo && det <= hi) return null;
   const gap = det < lo ? lo - det : det - hi;
   if (gap < 3 && Math.max(det, hi) < 5) return null;
-  return `The detailed model’s ${det} cm is outside the middle 80 % of ensemble members (${lo}–${hi} cm). Treat this day as uncertain.`;
+  return `The detailed model’s ${fmtSnow(det)} is outside the middle 80 % of the forecast runs (${fmtSnow(lo)} to ${fmtSnow(hi)}). Treat this day as uncertain.`;
 }
 
 export function midNewSnow(bands: readonly BandSummary[]): number | null {
@@ -83,12 +103,13 @@ export function caveatNote(file: ProbabilityFile): string {
 
 /** The file's own definition of a powder day (the note that says "A powder day here means ..."). */
 export function powderDayNote(file: ProbabilityFile): string {
-  return file.notes.find((n) => /powder day here means/i.test(n))?.split(/(?<=\.)\s+(?=It is )/)[0] ?? POWDER_DAY_FALLBACK;
+  // Older and newer files word this slightly differently; if the closing sentence is not found, the whole note is shown.
+  return file.notes.find((n) => /powder day[^.]*\bmeans\b/i.test(n))?.split(/(?<=\.)\s+(?=It is )/)[0] ?? POWDER_DAY_FALLBACK;
 }
 
 export function modelLine(file: ProbabilityFile): string {
   const name = /^ecmwf/i.test(file.model.id) ? 'ECMWF' : file.model.provider || file.model.id;
-  return `${file.model.members} members of the ${name} ensemble, about ${Math.round(file.model.resolution_km)} km grid`;
+  return `${file.model.members} forecast runs from ${name}, about ${Math.round(file.model.resolution_km)} km grid`;
 }
 
 /** 1181 -> "1,181". */
@@ -96,7 +117,7 @@ export function thousands(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** "typical 12 cm, middle 80 % of members 4-25 cm" with a proper dash between the numbers. Older files say "plausible range". */
+/** "typical 12 cm, middle 80 % of runs 4-25 cm" with a proper dash between the numbers. Older files say "plausible range". */
 export function rangeText(display: string): string {
-  return display.replace(/plausible range/i, 'middle 80 % of members').replace(/(\d)-(\d)/, '$1–$2');
+  return display.replace(/plausible range|middle 80 % of members/i, 'middle 80 % of runs').replace(/(\d)-(\d)/, '$1–$2');
 }

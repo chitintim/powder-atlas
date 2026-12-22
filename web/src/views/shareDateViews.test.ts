@@ -6,7 +6,8 @@ vi.mock('../map/homeMap', () => {
   throw new Error('no WebGL in tests');
 });
 const flush = async () => {
-  for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
+  // The resort page is its own chunk: give it time to load and draw.
+  for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 5));
 };
 const NOW = Date.parse('2026-11-30T17:00:00Z');
 

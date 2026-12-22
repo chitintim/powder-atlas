@@ -1,12 +1,16 @@
 import type { Aspect, AvalancheFile, DangerLevel, Day, OfficialBulletin } from '../data/types';
 import { ASPECTS } from '../data/types';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
-import { compass16, dayParts, fmtInstant, fmtNum } from '../lib/format';
+import { BAND_LABELS } from '../lib/classes';
+import { BAND_WORDS } from '../lib/verdict';
+import { compass16, dayParts, fmtInstant } from '../lib/format';
+import { getPrefs } from '../lib/prefs';
+import { fmtSnow, fmtWind } from '../lib/units';
 import { h, s, setChildren } from '../ui/dom';
 import { noData } from '../ui/noData';
 import '../styles/avalanche.css';
 
-/** Design 06 section 1, word for word. Shown in every state of the avalanche panel, under the 3D view and on the about page. */
+/** Design 06 section 1, word for word. Shown in every state of the avalanche panel and on the about page. */
 export const AVALANCHE_RULE = STANDING_DISCLAIMER;
 export const STANDING_LINE = STANDING_DISCLAIMER;
 export const LOAD_FAILED = 'We could not load the avalanche information';
@@ -16,6 +20,8 @@ export const RECENT_TITLE = 'Recent snow and wind (our weather-model numbers)';
 export const RECENT_CAVEAT =
   'Might be wrong by tens of cm in complex terrain. How much new snow matters depends on weak layers and wind, which no model here knows. Read the official bulletin.';
 export const NOTICE_TEXT = 'Read the avalanche bulletin first.';
+/** The short notice as it stands at the head of a ranked list: a link to the avalanche section of About. */
+export const noticeLink = (): HTMLElement => h('a', { href: '#/about?s=avalanche' }, NOTICE_TEXT);
 export const EXPIRED_HEADING = 'No current official bulletin is loaded here.';
 export const EXPIRED_FOLD_LINE = 'Expired. This is not today\u2019s bulletin. Do not use it to plan.';
 /** Generic official page when a file could not be loaded: only where the design names one. */
@@ -99,7 +105,7 @@ function aspectsBlock(b: OfficialBulletin): HTMLElement | null {
     'div',
     { class: 'av-aspects-row' },
     aspectDiagram(b.aspects_flagged),
-    h('p', null, `Aspects flagged in the bulletin: ${b.aspects_flagged.length ? b.aspects_flagged.join(', ') : 'none listed'}.`),
+    h('p', null, `Slope directions flagged in the bulletin: ${b.aspects_flagged.length ? b.aspects_flagged.join(', ') : 'none listed'}.`),
   );
 }
 
@@ -208,36 +214,33 @@ export function renderLoadFailed(region: string | null, retry?: () => void, offi
   return out.filter((x): x is HTMLElement => x !== null);
 }
 
-const BAND_ROWS = [
-  ['top', 'Top'],
-  ['mid', 'Mid'],
-  ['base', 'Base'],
-] as const;
+const BAND_ROWS = ['top', 'mid', 'base'] as const;
 
 /** Our own weather-model numbers for the selected day: new snow and the strongest wind. Never coloured, never a rating, never an aspect flag. */
 export function renderRecentLoading(day: Day, modelRun?: string): HTMLElement {
-  const rows = BAND_ROWS.map(([key, label]) => {
+  const rows = BAND_ROWS.map((key) => {
     const b = day.bands_summary.find((x) => x.band === key);
     if (!b) return null;
-    return h('tr', null, h('th', { scope: 'row' }, label), h('td', null, b.new_snow_24h_cm === null ? noData() : `${fmtNum(b.new_snow_24h_cm)} cm`), h('td', null, b.new_snow_72h_cm === null ? noData() : `${fmtNum(b.new_snow_72h_cm)} cm`));
+    return h('tr', null, h('th', { scope: 'row' }, BAND_LABELS[key]), h('td', null, b.new_snow_24h_cm === null ? noData() : fmtSnow(b.new_snow_24h_cm)), h('td', null, b.new_snow_72h_cm === null ? noData() : fmtSnow(b.new_snow_72h_cm)));
   });
   const winds = day.bands_summary.filter((b) => b.wind_max_kmh !== null);
   const top = winds.reduce<(typeof winds)[number] | null>((m, b) => (m === null || (b.wind_max_kmh as number) > (m.wind_max_kmh as number) ? b : m), null);
   const wind = top
-    ? `Maximum wind in the day: about ${fmtNum(top.wind_max_kmh)} km/h${top.wind_dir_deg === null ? '' : ` from the ${compass16(top.wind_dir_deg)}`} (${BAND_ROWS.find(([k]) => k === top.band)?.[1].toLowerCase()} band, model).`
+    ? `Maximum wind in the day: about ${fmtWind(top.wind_max_kmh)}${top.wind_dir_deg === null ? '' : ` from the ${compass16(top.wind_dir_deg)}`} (${BAND_WORDS[top.band]}, model).`
     : 'Maximum wind: no value.';
   return h(
     'div',
     { class: 'av-recent' },
     h('h3', null, RECENT_TITLE),
-    h('p', { class: 'small' }, `Weather-model numbers for ${day.date}${modelRun ? `, model run ${fmtInstant(modelRun)}` : ''}. Units are cm and km/h. They are not part of any official bulletin and not an avalanche forecast.`),
+    h('p', { class: 'small' }, `Weather-model numbers for ${dayParts(day.date).long}${modelRun ? `, forecast made ${fmtInstant(modelRun)}` : ''}. They are not part of any official bulletin and not an avalanche forecast.`),
     h(
       'div',
       { class: 'table-wrap' },
-      h('table', { class: 'data-table' }, h('caption', null, 'New snow by band (model)'), h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Band'), h('th', { scope: 'col' }, 'New snow 24 h'), h('th', { scope: 'col' }, 'New snow 72 h'))), h('tbody', null, rows)),
+      h('table', { class: 'data-table' }, h('caption', null, 'New snow by height (model)'), h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Height'), h('th', { scope: 'col' }, 'New snow 24 h'), h('th', { scope: 'col' }, 'New snow 72 h'))), h('tbody', null, rows)),
     ),
     h('p', { class: 'av-wind' }, wind),
-    h('p', { class: 'small av-recent-caveat' }, RECENT_CAVEAT),
+    // The design's words are metric; in inches the one rough quantity is said without a unit.
+    h('p', { class: 'small av-recent-caveat' }, getPrefs().units.snow === 'in' ? RECENT_CAVEAT.replace('tens of cm', 'many inches') : RECENT_CAVEAT),
   );
 }
 
@@ -267,7 +270,7 @@ export function createAvalancheSection(opts: AvalancheSectionOptions): Avalanche
   const body = h('div', { class: 'av-body' }, h('p', { class: 'note', role: 'status' }, 'Loading avalanche information…'));
   const recent = h('div', {});
   const standing = h('p', { class: 'rule av-standing' }, STANDING_LINE);
-  const el = h('section', { class: 'avalanche', id: 'avalanche', 'aria-labelledby': 'avalanche-heading' }, h('h2', { id: 'avalanche-heading', tabindex: '-1' }, 'Avalanche context'), body, recent, standing);
+  const el = h('section', { class: 'avalanche', id: 'avalanche', 'aria-labelledby': 'avalanche-heading' }, h('h2', { id: 'avalanche-heading', tabindex: '-1' }, 'Avalanche information'), body, recent, standing);
   let day: Day | null = null;
   let shown = false;
   let file: AvalancheFile | null = null;
@@ -275,9 +278,14 @@ export function createAvalancheSection(opts: AvalancheSectionOptions): Avalanche
   let destroyed = false;
   const paintRecent = () => setChildren(recent, shown && day ? renderRecentLoading(day, opts.modelRun) : null);
 
+  let paintedExpired = false;
+  const runOut = (f: AvalancheFile): boolean => !!f.bulletin && clock() >= Date.parse(f.bulletin.valid_until);
+
   function failed(): void {
     const retry = opts.retry;
     setChildren(body, ...renderLoadFailed(opts.region ?? null, retry ? () => {
+      // The button is about to go: keep the keyboard in this section.
+      el.querySelector<HTMLElement>('#avalanche-heading')?.focus();
       setChildren(body, h('p', { class: 'note', role: 'status' }, 'Loading avalanche information…'));
       retry().then(show, failed);
     } : undefined, opts.officialUrl));
@@ -289,6 +297,7 @@ export function createAvalancheSection(opts: AvalancheSectionOptions): Avalanche
   function show(f: AvalancheFile): void {
     if (destroyed) return;
     file = f;
+    paintedExpired = runOut(f);
     setChildren(body, ...renderAvalanche(f, clock()));
     shown = true;
     paintRecent();
@@ -297,8 +306,9 @@ export function createAvalancheSection(opts: AvalancheSectionOptions): Avalanche
     if (until > 0) timer = setTimeout(() => file && show(file), Math.min(until + 1000, 2 ** 31 - 1));
   }
 
+  // Coming back to the tab rebuilds only if the bulletin has run out since: otherwise open text and focus stay.
   const onVisible = () => {
-    if (document.visibilityState === 'visible' && file) show(file);
+    if (document.visibilityState === 'visible' && file && runOut(file) !== paintedExpired) show(file);
   };
   document.addEventListener('visibilitychange', onVisible);
 

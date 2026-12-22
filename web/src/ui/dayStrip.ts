@@ -1,5 +1,6 @@
 import type { DayKind } from '../data/types';
 import { nextDayIndex } from '../lib/dayStripKeys';
+import { isIsoDate } from '../lib/shareDate';
 import { h, nextId } from './dom';
 
 export interface DayItem {
@@ -30,6 +31,19 @@ export interface DayStrip {
   select(key: string): void;
 }
 
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
+const LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/**
+ * A day button for a calendar date (YYYY-MM-DD): "Sat" over "26", spoken as "Sat 26 Dec". Only today carries a
+ * visible "Today" line; past days stay quiet (the strip dims them). Returns null for text that is not a date.
+ */
+export function dateDayItem(date: string, kind: DayKind, badge?: string | null): DayItem | null {
+  if (!isIsoDate(date)) return null;
+  const d = new Date(`${date}T00:00:00Z`);
+  return { key: date, kind, primary: WEEKDAY.format(d), secondary: String(d.getUTCDate()), name: LONG.format(d).replace(',', ''), showKind: kind === 'today', ...(badge ? { badge } : {}) };
+}
+
 const KIND_TEXT: Record<DayKind, string> = { past: 'Past', today: 'Today', forecast: 'Forecast' };
 
 /** A radio group of days: arrows move and select, Home/End jump, one tab stop. */
@@ -42,7 +56,8 @@ export function createDayStrip(opts: DayStripOptions): DayStrip {
   const heading = h('span', { id: labelId, class: 'visually-hidden' }, opts.label);
 
   opts.items.forEach((item, i) => {
-    const name = [item.name, KIND_TEXT[item.kind].toLowerCase(), item.badge ? `best ${item.badge}` : null].filter(Boolean).join(', ');
+    const kind = item.name.startsWith(KIND_TEXT[item.kind]) ? null : KIND_TEXT[item.kind].toLowerCase();
+    const name = [item.name, kind, item.badge ? `best ${item.badge}` : null].filter(Boolean).join(', ');
     const btn = h(
       'button',
       {
@@ -92,13 +107,23 @@ export function createDayStrip(opts: DayStripOptions): DayStrip {
     opts.onSelect(item.key);
   }
 
+  /** Brings the selected day into view by moving the strip sideways only (the page does not jump). */
+  function reveal(): void {
+    const on = buttons.find((b) => b.dataset.day === selected);
+    if (!on || group.scrollWidth <= group.clientWidth) return;
+    group.scrollLeft = Math.max(0, on.offsetLeft - (group.clientWidth - on.offsetWidth) / 2);
+  }
+
   paint();
   const el = h('div', { class: 'day-strip-wrap' }, heading, group);
+  // The strip is not in the page yet: wait for layout, then open on the selected day (Today on first view).
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reveal);
   return {
     el,
     select(key) {
       selected = key;
       paint();
+      reveal();
     },
   };
 }

@@ -15,6 +15,8 @@ import { BAND_LABELS, CLASS_LABELS } from '../lib/classes';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
 import { mapExplainer, pisteScheme, VIEWPOINTS } from '../lib/cartography';
 import { fmtNum } from '../lib/format';
+import { localiseText } from '../lib/units';
+import { subscribe as subscribePrefs } from '../lib/prefs';
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type MapPrefs, type RunColourMode } from '../lib/mapPrefs';
 import { prefersReducedMotion } from '../lib/motion';
 import { rankRuns, type RankedRun } from '../lib/rankRuns';
@@ -57,6 +59,7 @@ import { buildZoneLut, recolourZones, zoneAt, zoneReadout, type ZoneHit } from '
 import type { CreateTerrainMap, LoadZoneRaster, MapStatus, TerrainMapHandle, ZoneRasterHandle } from '../map/terrainMapTypes';
 import { h, nextId, setChildren } from '../ui/dom';
 import { scoreChip } from '../ui/scoreChip';
+import { jumpLink } from '../ui/jump';
 import { renderMapLegend } from './mapLegend';
 import { renderRunDetail } from './runDetail';
 import '../styles/terrain.css';
@@ -65,6 +68,8 @@ export const SHOW_3D_LABEL = 'Show 3D map';
 export const HIDE_3D_LABEL = 'Hide 3D map';
 export const FULLSCREEN_LABEL = 'Full screen';
 export const EXIT_FULLSCREEN_LABEL = 'Exit full screen';
+export const MORE_OPTIONS_LABEL = 'More map options';
+export const FEWER_OPTIONS_LABEL = 'Fewer map options';
 export const ZONE_UNAVAILABLE = 'The powder-map layer is not available for this resort yet. Runs are still coloured by score.';
 export const ZONE_FAILED = 'The powder-map layer could not be loaded. Runs are still coloured by score.';
 export const READOUT_HINT = 'Hover or tap the terrain to read one patch of the powder map.';
@@ -155,7 +160,7 @@ export interface TerrainSection {
 const cap = (t: string | null) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '–');
 
 /** The ranked list. The run name is a button: pressing it selects the run (and moves the 3D camera). */
-export function renderRunsTable(runs: readonly RankedRun[], selectedId: string | null = null, caption = 'Runs ranked by the score of their band and aspect for this day'): HTMLElement {
+export function renderRunsTable(runs: readonly RankedRun[], selectedId: string | null = null, caption = 'Runs ranked by the score of their height and facing for this day'): HTMLElement {
   return h(
     'div',
     { class: 'table-wrap' },
@@ -163,7 +168,7 @@ export function renderRunsTable(runs: readonly RankedRun[], selectedId: string |
       'table',
       { class: 'data-table runs-table' },
       h('caption', null, caption),
-      h('thead', null, h('tr', null, ['Run', 'Difficulty', 'Faces', 'Band', 'Slope (mean / max)', 'Score'].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', null, h('tr', null, ['Run', 'Difficulty', 'Faces', 'Height', 'Slope (mean / max)', 'Score'].map((t) => h('th', { scope: 'col' }, t)))),
       h(
         'tbody',
         null,
@@ -174,7 +179,19 @@ export function renderRunsTable(runs: readonly RankedRun[], selectedId: string |
             h(
               'th',
               { scope: 'row' },
-              h('button', { type: 'button', class: 'run-pick', 'data-run-id': r.id, 'aria-pressed': r.id === selectedId ? 'true' : 'false', lang: r.lang }, r.name),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'run-pick',
+                  'data-run-id': r.id,
+                  'aria-pressed': r.id === selectedId ? 'true' : 'false',
+                  // Many runs have no name: their buttons are told apart by facing and height.
+                  'aria-label': r.name === 'Unnamed run' ? `${r.name}, facing ${r.aspect}, ${BAND_LABELS[r.band]}` : null,
+                  lang: r.lang,
+                },
+                r.name,
+              ),
               r.backcountry ? h('span', { class: 'run-tag' }, BACKCOUNTRY_TAG) : null,
             ),
             h('td', null, cap(r.difficulty)),
@@ -189,7 +206,7 @@ export function renderRunsTable(runs: readonly RankedRun[], selectedId: string |
   );
 }
 
-/** Text about which aspects get direct sun. Pure, so it is tested without a DOM. */
+/** Text about which facings get direct sun. Pure, so it is tested without a DOM. */
 export function sunSummary(sun: SunPosition): { position: string; lit: string; shaded: string } {
   const lit = litAspects(sun, 30);
   const position = sunDescription(sun);
@@ -265,8 +282,6 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   const sunInput = h('input', { type: 'range', id: sunId, class: 'sun-range', min: SUN_FIRST_MIN, max: SUN_LAST_MIN, step: SUN_STEP_MIN, value: sunMin });
   const sunOut = h('output', { class: 'sun-out', for: sunId });
   const sunText = h('div', { class: 'sun-text' });
-  /** Every sun slider on the page (the panel's, and the map toolbar's while a map is open). */
-  let sunPairs: { input: HTMLInputElement; out: HTMLElement }[] = [{ input: sunInput, out: sunOut }];
 
   /** Pieces that exist only while a map is open. */
   interface MapUi {
@@ -291,24 +306,20 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     return solarPosition(localToInstant(date, sunMin, resort.timezone), resort.lat, resort.lon);
   }
 
-  function bindSun(input: HTMLInputElement): void {
-    input.addEventListener('input', () => {
-      sunTouched = true;
-      sunMin = Number(input.value);
-      paintSun();
-    });
-  }
-  bindSun(sunInput);
+  // The one sun slider on the page: it lives in the "Sun and shade" panel and also drives the shading on the 3D map.
+  sunInput.addEventListener('input', () => {
+    sunTouched = true;
+    sunMin = Number(sunInput.value);
+    paintSun();
+  });
 
   function paintSun(): void {
     const sun = sunNow();
     const s = sunSummary(sun);
     const valueText = `${clockText(sunMin)}, ${sun.elevation <= 0 ? 'sun below the horizon' : `sun ${Math.round(sun.elevation)} degrees above the horizon`}`;
-    for (const p of sunPairs) {
-      p.input.value = String(sunMin);
-      setChildren(p.out, clockText(sunMin));
-      p.input.setAttribute('aria-valuetext', valueText);
-    }
+    sunInput.value = String(sunMin);
+    setChildren(sunOut, clockText(sunMin));
+    sunInput.setAttribute('aria-valuetext', valueText);
     setChildren(
       sunText,
       h('p', { class: 'sun-position' }, s.position),
@@ -351,7 +362,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     }
     const all = rankRuns(visibleRuns(), cells, Number.MAX_SAFE_INTEGER);
     if (all.length === 0) {
-      setChildren(listHost, h('p', { class: 'note' }, file.runs.features.length > 0 && visibleRuns().length === 0 ? 'No runs match the filters.' : 'No runs have a band and aspect to rank.'));
+      setChildren(listHost, h('p', { class: 'note' }, file.runs.features.length > 0 && visibleRuns().length === 0 ? 'No runs match the filters.' : 'No runs have a clear height and facing to rank.'));
       return;
     }
     const pistes = all.filter((r) => !r.backcountry);
@@ -371,7 +382,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       pistes.length > 0 ? renderRunsTable(shown, selectedId) : h('p', { class: 'note' }, 'No marked downhill pistes to rank.'),
       more,
       backcountry.length > 0
-        ? h('div', { class: 'backcountry-list' }, h('h4', { class: 'sub' }, 'Backcountry routes'), h('p', { class: 'small' }, BACKCOUNTRY_NOTE), renderRunsTable(backcountry, selectedId, 'Backcountry routes ranked by the score of their band and aspect for this day'))
+        ? h('div', { class: 'backcountry-list' }, h('h4', { class: 'sub' }, 'Backcountry routes'), h('p', { class: 'small' }, BACKCOUNTRY_NOTE), renderRunsTable(backcountry, selectedId, 'Backcountry routes ranked by the score of their height and facing for this day'))
         : null,
     );
   }
@@ -635,8 +646,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     if (!lastHit || !opts.onSelectCell) return;
     if (document.fullscreenElement && ui?.stage === document.fullscreenElement) void document.exitFullscreen?.();
     opts.onSelectCell({ band: lastHit.band, aspect: lastHit.aspect });
-    setChildren(runStatus, `Selected in the rose: ${ui?.readoutText.textContent ?? ''}`);
-    document.getElementById('rose-heading')?.scrollIntoView?.({ block: 'start', behavior: deps.reducedMotion() ? 'auto' : 'smooth' });
+    setChildren(runStatus, `Selected in the circle chart: ${ui?.readoutText.textContent ?? ''}`);
+    document.getElementById('where-heading')?.scrollIntoView?.({ block: 'start', behavior: deps.reducedMotion() ? 'auto' : 'smooth' });
   }
 
   // ---- text under the map -------------------------------------------------------------
@@ -646,13 +657,13 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     setChildren(
       ui.about,
       h('h3', { class: 'sub' }, 'What this map shows'),
-      mapExplainer(resolution).map((t) => h('p', { class: 'small' }, t)),
+      mapExplainer(resolution).map((t) => h('p', { class: 'small' }, localiseText(t))),
       zoneEntry === null ? h('p', { class: 'small', 'data-zone-note': '' }, ZONE_UNAVAILABLE) : null,
       zoneFailed ? h('p', { class: 'small', 'data-zone-note': '' }, ZONE_FAILED) : null,
       h(
         'p',
         { class: 'small map-controls-text' },
-        'Controls over the map: switches for the powder map, slope angle, runs and lifts; a choice of colouring runs by score or by difficulty; a sun-time slider; powder-map opacity; buttons to view the resort from the north, east, south or west, from straight above, or to reset the view; and a full-screen button. All of them work with the keyboard. The ranked run list below is the way to every run, and the rose and table above give every score in words and numbers.',
+        'Use the buttons above the map to change colours and view. Every run is also in the list below.',
       ),
     );
   }
@@ -672,7 +683,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
         'div',
         { class: 'terrain-3d-prompt' },
         btn,
-        h('p', { class: 'small' }, 'The 3D map loads a map library and elevation tiles, a few megabytes in all. It shows where on the mountain the snow is best for the selected day, with the runs and lifts on top.'),
+        h('p', { class: 'small' }, 'Opens a 3D map of the best snow, with the runs and lifts on top. It downloads a few megabytes.'),
       ),
       mapNote,
     );
@@ -687,7 +698,6 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     handle?.destroy();
     handle = null;
     ui = null;
-    sunPairs = [{ input: sunInput, out: sunOut }];
     legendHost.hidden = false;
   }
 
@@ -739,12 +749,6 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       paintMapLegend();
     });
 
-    const sunId2 = nextId('sun-time');
-    const sun2 = h('input', { type: 'range', id: sunId2, class: 'sun-range', min: SUN_FIRST_MIN, max: SUN_LAST_MIN, step: SUN_STEP_MIN, value: sunMin });
-    const sunOut2 = h('output', { class: 'sun-out', for: sunId2 });
-    bindSun(sun2);
-    sunPairs = [{ input: sunInput, out: sunOut }, { input: sun2, out: sunOut2 }];
-
     const opId = nextId('zone-opacity');
     const opacity = h('input', { type: 'range', id: opId, class: 'zone-opacity', min: 0.2, max: 1, step: 0.05, value: zoneOpacity });
     opacity.addEventListener('input', () => {
@@ -787,19 +791,26 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       showButton().focus();
     } }, HIDE_3D_LABEL);
 
+    // Four controls always in view (colour, hide 3D, full screen where the browser has it, more options);
+    // everything else sits in one disclosure that starts closed. The sun slider is not here: it is in the Sun and shade panel.
+    const moreId = nextId('map-more');
+    const more = h('div', { class: 'map-more', id: moreId, hidden: true }, group('Map layers', powder.label, slopeToggleHost, runsBox.label, liftsBox.label), opacityGroup, group('Viewpoint', ...views));
+    const moreBtn = h('button', { type: 'button', class: 'btn btn-quiet map-btn map-more-toggle', 'aria-expanded': 'false', 'aria-controls': moreId }, MORE_OPTIONS_LABEL);
+    moreBtn.addEventListener('click', () => {
+      const open = more.hidden;
+      more.hidden = !open;
+      moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      moreBtn.textContent = open ? FEWER_OPTIONS_LABEL : MORE_OPTIONS_LABEL;
+    });
     const toolbar = h(
       'div',
       { class: 'terrain-toolbar map-toolbar', role: 'group', 'aria-label': 'Map controls' },
-      group('Map layers', powder.label, slopeToggleHost, runsBox.label, liftsBox.label),
-      h('div', { class: 'map-group map-field' }, h('label', { for: colourId }, 'Colour runs by'), colourSelect),
-      h('div', { class: 'map-group map-field' }, h('label', { for: sunId2 }, 'Sun time'), sun2, sunOut2),
-      opacityGroup,
-      group('Viewpoint', ...views),
-      group('Window', fsBtn, hide),
+      h('div', { class: 'map-primary' }, h('div', { class: 'map-group map-field' }, h('label', { for: colourId }, 'Colour runs by'), colourSelect), fsBtn, hide, moreBtn),
+      more,
     );
 
     const readoutText = h('span', { class: 'map-readout-text' }, READOUT_HINT);
-    const readoutBtn = h('button', { type: 'button', class: 'btn btn-quiet map-btn', hidden: true, onClick: selectLastHitInRose }, 'Show this patch in the rose above');
+    const readoutBtn = h('button', { type: 'button', class: 'btn btn-quiet map-btn', hidden: true, onClick: selectLastHitInRose }, 'Show this spot in the circle chart above');
     const readout = h('div', { class: 'map-readout', hidden: true }, readoutText, readoutBtn);
     const legend = h('div', { class: 'map-legend', role: 'group', 'aria-label': 'Map legend' });
     const about = h('div', { class: 'map-about', id: nextId('map-about') });
@@ -913,17 +924,28 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       setChildren(body, h('p', { class: 'note' }, `Run data could not be read: ${e instanceof Error ? e.message : 'unknown error'}`));
     });
 
+  // Units: repaint what shows a length when the visitor changes the setting.
+  const stopPrefs = subscribePrefs(() => {
+    if (destroyed) return;
+    paintList();
+    paintDetail();
+    paintAbout();
+  });
+
   // ---- assemble -----------------------------------------------------------------------
   paintSun();
   paintDetail();
   const el = h(
     'section',
     { class: 'terrain-section', 'aria-labelledby': 'terrain-heading' },
-    h('h2', { id: 'terrain-heading' }, 'Powder map and runs'),
-    h('p', { class: 'small' }, 'Each patch of snow and each run takes the score of the band and facing direction it sits in, for the day you picked. It shows which side of the mountain is best, not a rating of any one run.'),
+    h('h2', { id: 'terrain-heading' }, 'Resort map'),
+    h('p', { class: 'small' }, 'Each patch of snow and each run gets the score of its height and the way it faces, for the day you picked. It shows which side of the mountain is best, not a rating of any one run.'),
     body,
     mount3d,
+    // This map colours terrain by score and can be viewed full screen, so it carries the full notice itself.
     h('p', { class: 'small av-disclaimer-3d' }, STANDING_DISCLAIMER),
+    // The short line points to the avalanche section, with its bulletin link.
+    h('p', { class: 'small terrain-av-pointer' }, 'This map shows snow quality only. It says nothing about avalanche conditions or which slopes to ski: see ', jumpLink('avalanche-heading', 'Avalanche information'), ' below.'),
     runStatus,
     legendHost,
     h('h3', { class: 'sub' }, 'Selected run'),
@@ -935,7 +957,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       h('h3', { class: 'sub' }, 'Sun and shade'),
       h('label', { class: 'field', for: sunId }, h('span', { class: 'field-label' }, `Time of day (${resort.timezone} local time)`), sunInput, sunOut),
       sunText,
-      h('p', { class: 'small' }, 'On the 3D map the terrain shading follows this sun. The shading is a visual guide, not a shadow model.'),
+      h('p', { class: 'small' }, 'The shading on the 3D map follows this sun. It is a visual guide, not a shadow model.'),
     ),
     h('h3', { class: 'sub' }, 'Ranked runs'),
     listHost,
@@ -959,6 +981,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     },
     destroy() {
       destroyed = true;
+      stopPrefs();
       stopObserve?.();
       stopObserve = null;
       teardownMap();

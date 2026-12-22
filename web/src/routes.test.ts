@@ -11,19 +11,26 @@ describe('route table', () => {
     expect(findRoute('anchor')).toBeUndefined();
     expect(findRoute('notfound')).toBeUndefined();
   });
-  it('puts the five header links in the nav, in order; the new pages are not in the nav yet', () => {
+  it('puts the four destinations in the nav, in order, with the other pages reached through them', () => {
     expect(navRoutes().map((d) => [d.nav?.label, navHref(d)])).toEqual([
-      ['Resorts', '#/'],
-      ['Outlook', '#/outlook'],
-      ['Trip planner (beta)', '#/trip'],
-      ['How it works', '#/model'],
-      ['About', '#/about'],
+      ['Best snow', '#/'],
+      ['Resorts', '#/resorts'],
+      ['Trips', '#/trip'],
+      ['More', '#/more'],
     ]);
   });
   it('marks Resorts as current on a resort page', () => {
-    const home = findRoute('home');
-    expect(home && isCurrentNav(home, parseHash('#/resort/kiroro'))).toBe(true);
-    expect(home && isCurrentNav(home, parseHash('#/about'))).toBe(false);
+    const resorts = findRoute('resorts');
+    expect(resorts && isCurrentNav(resorts, parseHash('#/resort/kiroro'))).toBe(true);
+    expect(resorts && isCurrentNav(resorts, parseHash('#/about'))).toBe(false);
+  });
+  it('keeps the current tab for the sub-pages', () => {
+    const current = (hash: string) => navRoutes().filter((d) => isCurrentNav(d, parseHash(hash))).map((d) => d.nav?.label);
+    expect(current('#/outlook')).toEqual(['Best snow']);
+    expect(current('#/compare?r=kiroro')).toEqual(['Trips']);
+    expect(current('#/best')).toEqual(['Trips']);
+    expect(current('#/model?s=good')).toEqual(['More']);
+    expect(current('#/about')).toEqual(['More']);
   });
   it('lets the pages that need no forecast open without one', () => {
     expect(ROUTES.filter((d) => !d.needsStore).map((d) => d.name).sort()).toEqual(['model', 'more', 'trip']);

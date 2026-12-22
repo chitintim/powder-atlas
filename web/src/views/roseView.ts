@@ -1,8 +1,10 @@
-import { ASPECTS, BAND_KEYS, type Aspect, type BandKey, type Cell } from '../data/types';
-import { BAND_LABELS, readScore } from '../lib/classes';
+import { ASPECTS, BAND_KEYS, type BandKey, type Cell } from '../data/types';
+import { readScore } from '../lib/classes';
 import { ROSE_CENTRE, ROSE_HOLE, ROSE_RING_WIDTH, ROSE_SIZE, cellCentre, cellPath, polar, roseNeighbour, type RoseCoord } from '../lib/rose';
 import { scoreStep } from '../lib/scoreScale';
-import { h, s } from '../ui/dom';
+import { fmtLength } from '../lib/units';
+import { BAND_WORDS, facing } from '../lib/verdict';
+import { h, s, setChildren } from '../ui/dom';
 
 export interface RoseOptions {
   cells: readonly Cell[];
@@ -14,15 +16,18 @@ export interface RoseOptions {
 export interface Rose {
   el: HTMLElement;
   setCells(cells: readonly Cell[]): void;
+  /** Rewrite the labels, after a change of units. */
+  refresh(): void;
   select(coord: RoseCoord): void;
 }
 
 export function cellName(c: Cell, elevation?: number): string {
-  const band = `${BAND_LABELS[c.band]}${elevation ? ` ${elevation} m` : ''}`;
+  const word = BAND_WORDS[c.band];
+  const where = `${word.charAt(0).toUpperCase()}${word.slice(1)}${elevation ? ` ${fmtLength(elevation)}` : ''}, ${facing(c.aspect)}`;
   const r = readScore(c.class, scoreStep(c.score).label, c.powder_depth_cm);
-  if (r.kind === 'unknown') return `${band}, ${c.aspect} facing: ${r.text.toLowerCase()}`;
-  if (r.kind === 'dry') return `${band}, ${c.aspect} facing: score ${c.score}, no fresh snow`;
-  return `${band}, ${c.aspect} facing: score ${c.score}, ${r.className.toLowerCase()}`;
+  if (r.kind === 'unknown') return `${where}: ${r.text.toLowerCase()}`;
+  if (r.kind === 'dry') return `${where}: score ${c.score}, no fresh snow`;
+  return `${where}: score ${c.score}, ${r.className.toLowerCase()}`;
 }
 
 const key = (c: RoseCoord) => `${c.band}/${c.aspect}`;
@@ -38,7 +43,7 @@ export function createRose(opts: RoseOptions): Rose {
     class: 'rose',
     viewBox: `0 0 ${ROSE_SIZE} ${ROSE_SIZE}`,
     role: 'group',
-    'aria-label': 'Aspect and elevation rose. 24 cells. Inner ring base, middle ring mid, outer ring top. North is at the top. Use the arrow keys to move between cells.',
+    'aria-label': 'Circle chart of 24 spots, each a height and a facing. Inner ring lower mountain, middle ring mid mountain, outer ring upper mountain. North is at the top. Use the arrow keys to move between spots. The height and facing buttons above the chart pick the same spots with larger targets.',
   });
 
   for (const band of BAND_KEYS) {
@@ -67,22 +72,25 @@ export function createRose(opts: RoseOptions): Rose {
     }
   }
 
-  // Selection outline: one overlay path on top, so no cell node ever moves (moving a node drops keyboard focus).
+  // Selection outline: overlay paths on top, so no cell node ever moves (moving a node drops keyboard focus). Two tones
+  // (a wide dark line with a light one inside it) show on every wedge colour; with keyboard focus the light one is dashed.
+  const inner = s('path', { class: 'rose-selection-inner', d: cellPath(selected.band, selected.aspect), 'aria-hidden': 'true' });
   const overlay = s('path', { class: 'rose-selection', d: cellPath(selected.band, selected.aspect), 'aria-hidden': 'true' });
 
-  // Aspect letters around the outside, and a key in the hole.
+  // Facing letters around the outside, and a key in the hole.
   const outer = ROSE_HOLE + BAND_KEYS.length * ROSE_RING_WIDTH;
   ASPECTS.forEach((a, i) => {
     const p = polar(ROSE_CENTRE, ROSE_CENTRE, outer + 16, i * 45);
     svg.append(s('text', { x: p.x, y: p.y, class: 'rose-aspect', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'aria-hidden': 'true' }, a));
   });
-  ['outer: top', 'middle: mid', 'inner: base'].forEach((t, i) => {
+  ['outer: upper', 'middle: mid', 'inner: lower'].forEach((t, i) => {
     svg.append(s('text', { x: ROSE_CENTRE, y: ROSE_CENTRE + (i - 1) * 20, class: 'rose-key', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'aria-hidden': 'true' }, t));
   });
 
-  svg.append(overlay);
-  svg.addEventListener('focusin', () => overlay.classList.add('is-focus'));
-  svg.addEventListener('focusout', () => overlay.classList.remove('is-focus'));
+  svg.append(overlay, inner);
+  const focusRing = (on: boolean): void => [overlay, inner].forEach((p) => p.classList.toggle('is-focus', on));
+  svg.addEventListener('focusin', () => focusRing(true));
+  svg.addEventListener('focusout', () => focusRing(false));
 
   function paint(): void {
     for (const c of cells) {
@@ -103,7 +111,7 @@ export function createRose(opts: RoseOptions): Rose {
       g.setAttribute('aria-pressed', String(on));
       g.setAttribute('tabindex', on ? '0' : '-1');
     }
-    overlay.setAttribute('d', cellPath(selected.band, selected.aspect));
+    for (const p of [overlay, inner]) p.setAttribute('d', cellPath(selected.band, selected.aspect));
   }
 
   function choose(coord: RoseCoord): void {
@@ -114,7 +122,15 @@ export function createRose(opts: RoseOptions): Rose {
     opts.onSelect(coord);
   }
 
+  const rings = h('ul', { class: 'rose-rings' });
+  const paintRings = (): void =>
+    setChildren(
+      rings,
+      [...BAND_KEYS].reverse().map((b) => h('li', null, `${BAND_WORDS[b].charAt(0).toUpperCase()}${BAND_WORDS[b].slice(1)} (${b === 'top' ? 'outer ring' : b === 'mid' ? 'middle ring' : 'inner ring'}): ${fmtLength(opts.elevations[b])}`)),
+    );
+
   paint();
+  paintRings();
 
   const el = h(
     'figure',
@@ -123,12 +139,8 @@ export function createRose(opts: RoseOptions): Rose {
     h(
       'figcaption',
       { class: 'rose-caption' },
-      'Each wedge is one aspect (the way the slope faces) at one elevation band. The number is the score from 0 to 100. Darker blue is better.',
-      h(
-        'ul',
-        { class: 'rose-rings' },
-        [...BAND_KEYS].reverse().map((b) => h('li', null, `${BAND_LABELS[b]} (${b === 'top' ? 'outer ring' : b === 'mid' ? 'middle ring' : 'inner ring'}): ${opts.elevations[b]} m`)),
-      ),
+      'Each wedge is one spot: a height and a facing (the way the slope points). The number is the score from 0 to 100. Darker blue is better.',
+      rings,
     ),
   );
 
@@ -138,11 +150,13 @@ export function createRose(opts: RoseOptions): Rose {
       cells = next;
       paint();
     },
+    refresh() {
+      paint();
+      paintRings();
+    },
     select(coord) {
       selected = coord;
       paint();
     },
   };
 }
-
-export type { Aspect };

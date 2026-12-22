@@ -112,7 +112,7 @@ describe('drive limit, winter flags, checks', () => {
   it('a drive over the limit does not fit and says so', () => {
     const r = evaluateResort(rules, FIXTURE, 'far');
     expect(r.fits).toBe(false);
-    expect(r.reason).toMatch(/Drive is longer than your limit: 375 min with the winter allowance \(300 min free-flow\)/);
+    expect(r.reason).toMatch(/Drive is longer than your limit: 375 min with the winter allowance \(300 min with clear roads\)/);
   });
   it('a route through a pass closed in winter is excluded unless the user opts in', () => {
     const r = evaluateResort(rules, FIXTURE, 'pass-only');

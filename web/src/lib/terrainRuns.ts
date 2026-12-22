@@ -3,10 +3,13 @@
  * scores, the data handed to the map, and the text of the run detail panel.
  * No DOM and no MapLibre in here, so all of it is unit-tested.
  */
-import type { Aspect, BandKey, Cell, Feature, FeatureCollection, LineStringGeometry, LiftFeature, RunFeature, RunProperties, TerrainIndexEntry } from '../data/types';
+import type { BandKey, Cell, Feature, FeatureCollection, LineStringGeometry, LiftFeature, RunFeature, RunProperties, TerrainIndexEntry } from '../data/types';
 import { BAND_LABELS, CLASS_LABELS } from './classes';
 import { difficultyColour, type PisteScheme } from './cartography';
+import { getPrefs } from './prefs';
 import { SCORE_STEPS, scoreStep } from './scoreScale';
+import { fmtLength, mToFt } from './units';
+import { ASPECT_WORDS } from './verdict';
 
 // ---- difficulty and grooming ------------------------------------------------------
 
@@ -127,7 +130,7 @@ export function styleRuns(runs: readonly RunFeature[], cells: readonly Cell[], s
 }
 
 export const UNKNOWN_COLOR = '#8a919b';
-export const UNKNOWN_LABEL = 'Flat or unknown aspect (no score)';
+export const UNKNOWN_LABEL = 'Flat or no clear facing (no score)';
 export const STEP_COLORS: readonly string[] = SCORE_STEPS.map((s) => s.fill);
 
 /** MapLibre expression: colour by the `step` property, grey for -1. */
@@ -201,12 +204,10 @@ export function lineBearing(geometry: LineStringGeometry): number | null {
 
 // ---- detail panel text ----------------------------------------------------------------
 
-export const ASPECT_WORD: Record<Aspect, string> = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' };
-
 export const ASPECT_CAVEAT =
-  "The facing direction is estimated from the run's line: it is the average downhill direction along the line, not a measure of the slope itself. Traverses and long flat tracks can point away from the true slope aspect.";
-export const SCORE_SCOPE = 'The score belongs to the whole band and aspect, not to this exact run.';
-export const UNKNOWN_ASPECT_TEXT = 'Flat or unknown aspect';
+  "The facing direction is estimated from the run's line: it is the average downhill direction along the line, not a measure of the slope itself. Traverses and long flat tracks can point a different way from the slope under them.";
+export const SCORE_SCOPE = 'The score is for every slope at this height that faces this way, not for this exact run.';
+export const UNKNOWN_ASPECT_TEXT = 'Flat or no clear facing';
 
 export interface RunDetailModel {
   name: string;
@@ -225,16 +226,19 @@ const fmt = (n: number | null, unit: string): string => (n === null ? '–' : `$
 
 export function formatLength(m: number | null): string {
   if (m === null) return '–';
+  if (getPrefs().units.length === 'ft') return fmtLength(m);
   return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
 }
 
 export function runDetailModel(run: RunFeature, cell: Cell | null, bandElevation?: Partial<Record<BandKey, number>>): RunDetailModel {
   const p = run.properties;
   const bandElev = p.band ? bandElevation?.[p.band] : undefined;
-  const band = p.band ? `${BAND_LABELS[p.band]}${bandElev !== undefined ? ` (${bandElev} m)` : ''}` : 'Not assigned';
-  const elev = p.elev_min_m === null && p.elev_max_m === null ? '–' : `${fmt(p.elev_min_m, '')}–${fmt(p.elev_max_m, '')} m`;
+  const band = p.band ? `${BAND_LABELS[p.band]}${bandElev !== undefined ? ` (${fmtLength(bandElev)})` : ''}` : 'Not assigned';
+  const ft = getPrefs().units.length === 'ft';
+  const inUnit = (m: number | null) => (m === null ? null : ft ? mToFt(m) : m);
+  const elev = p.elev_min_m === null && p.elev_max_m === null ? '–' : `${fmt(inUnit(p.elev_min_m), '')}–${fmt(inUnit(p.elev_max_m), '')}\u00a0${ft ? 'ft' : 'm'}`;
   const slope = p.slope_mean_deg === null && p.slope_max_deg === null ? '–' : `mean ${fmt(p.slope_mean_deg, '°')}, steepest ${fmt(p.slope_max_deg, '°')}`;
-  const faces = p.aspect ? `${ASPECT_WORD[p.aspect]} (${p.aspect})` : UNKNOWN_ASPECT_TEXT;
+  const faces = p.aspect ? `${ASPECT_WORDS[p.aspect]} (${p.aspect})` : UNKNOWN_ASPECT_TEXT;
   const score = cell ? { value: cell.score, stepLabel: scoreStep(cell.score).label, className: CLASS_LABELS[cell.class], why: cell.why } : null;
   return {
     name: p.name?.trim() || 'Unnamed run',
@@ -245,10 +249,10 @@ export function runDetailModel(run: RunFeature, cell: Cell | null, bandElevation
       { label: 'Elevation', value: elev },
       { label: 'Slope', value: slope },
       { label: 'Faces', value: faces },
-      { label: 'Band', value: band },
+      { label: 'Height on the mountain', value: band },
     ],
     score,
-    noScoreReason: score ? null : p.aspect ? 'No score: the day has no cell for this band and aspect.' : 'No score: the run is flat or its facing direction is unknown.',
+    noScoreReason: score ? null : p.aspect ? 'No score: the day has none for this height and facing.' : 'No score: the run is flat or its facing direction is unknown.',
     caveats: [ASPECT_CAVEAT, ...(score ? [SCORE_SCOPE] : [])],
     tag: runKind(p) === 'backcountry' ? BACKCOUNTRY_TAG : null,
     lang: nameLang(p.name),

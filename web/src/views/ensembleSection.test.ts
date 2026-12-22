@@ -4,14 +4,15 @@ import { rawProbability, sampleProbability, sampleProbabilityIndex, sampleResort
 import { validateProbabilityFile } from '../data/validate';
 import { buildHash } from '../lib/router';
 import { NO_ENSEMBLE_TEXT, PAST_DAY_TEXT } from '../lib/ensemble';
-import { createEnsembleSection, renderEnsembleBody } from './ensembleSection';
+import { createEnsembleSection, powderSentence, renderEnsembleBody, tenths } from './ensembleSection';
 
 vi.mock('../map/homeMap', () => {
   throw new Error('no WebGL in tests');
 });
 
 const flush = async () => {
-  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+  // The resort page is its own chunk: give it time to load and draw.
+  for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 5));
 };
 const NOW = Date.parse('2026-11-30T17:00:00Z');
 
@@ -29,35 +30,44 @@ describe('ensemble block on the resort page', () => {
   it('forecast day: heading, three band rows, table in the file’s own strings, definition, model, verbatim caveat', async () => {
     const root = await mount(buildHash({ name: 'resort', id: 'kiroro', day: 1 }));
     const b = block(root);
-    expect(b.querySelector('h2')?.textContent).toBe('Fresh snow across the ensemble');
+    expect(b.querySelector('h2')?.textContent).toBe('Fresh snow across the forecast runs');
     const file = sampleProbability('kiroro');
     const day = file.days[1]!;
     const rows = [...b.querySelectorAll('.ensemble-rows li')].map((li) => li.textContent);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatch(/^Top \(1,181 m\): typical \d+ cm, middle 80 % of members \d+–\d+ cm$/);
-    expect(rows[2]).toMatch(/^Base \(523 m\): /);
+    expect(rows[0]).toMatch(/^Upper mountain \(1181\sm\): typical \d+ cm, middle 80 % of runs \d+–\d+ cm$/);
+    expect(rows[2]).toMatch(/^Lower mountain \(523\sm\): /);
     const cells = [...b.querySelectorAll('tbody tr:first-child td')].map((td) => td.textContent);
     const top = day.per_band[2]!.display;
     expect(cells).toEqual([top.p_ge_5cm, top.p_ge_15cm, top.p_ge_30cm, top.p_rain, top.p_powder_day]);
     expect([...b.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual([
-      'Band', 'Share of members with 5 cm or more', 'Share of members with 15 cm or more', 'Share of members with 30 cm or more', 'Share of members with rain at this band', 'Share of members with a powder day',
+      'Height', 'Runs with 5 cm or more', 'Runs with 15 cm or more', 'Runs with 30 cm or more', 'Runs with rain at this height', 'Runs with a powder day',
     ]);
     expect(b.textContent).toContain('A powder day here means 15 cm or more of new snow in the 24 hours to 09:00 local, with a mean new-snow density of 110 kg/m3 or less and under 1 mm of rain at that height.');
-    expect(b.textContent).toContain('51 members of the ECMWF ensemble, about 25 km grid');
+    expect(b.textContent).toContain('51 forecast runs from ECMWF, about 25 km grid');
     expect(b.textContent).toContain('The score describes the snow surface from one detailed model run. This block shows how much the weather itself could differ.');
     const caveat = b.querySelector('.ensemble-caveat') as HTMLElement;
     expect(caveat.textContent).toBe(file.notes[0]);
     expect(caveat.closest('[title], [hidden], details')).toBeNull();
   });
-  it('is placed after the band summary', async () => {
+  it('is placed after the avalanche section and before "Why this score"', async () => {
     const root = await mount('#/resort/kiroro');
     const ids = [...root.querySelectorAll('.block > section')].map((s) => s.getAttribute('aria-labelledby'));
-    expect(ids.indexOf('ensemble-heading')).toBe(ids.indexOf('summary-heading') + 1);
+    expect(ids.indexOf('ensemble-heading')).toBe(ids.indexOf('avalanche-heading') + 1);
+    expect(ids.indexOf('why-heading')).toBe(ids.indexOf('ensemble-heading') + 1);
+  });
+  it('says it in plain words: "In N of 10 forecast runs, a powder day", with the numbers behind a disclosure', async () => {
+    const b = block(await mount(buildHash({ name: 'resort', id: 'kiroro', day: 1 })));
+    const lines = [...b.querySelectorAll('.ensemble-plain li')].map((li) => li.textContent ?? '');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^Upper mountain \(1181\sm\): (In \d+ of 10 forecast runs, a powder day|Hardly any forecast run gives a powder day)\./);
+    expect(b.querySelector('details.ensemble-more > summary')?.textContent).toBe('Show the numbers');
+    expect(b.querySelector('details.ensemble-more')?.hasAttribute('open')).toBe(false);
   });
   it('changes with the selected day and says nothing for past days', async () => {
     const today = block(await mount('#/resort/kiroro')).querySelector('caption')?.textContent;
     const later = block(await mount(buildHash({ name: 'resort', id: 'kiroro', day: 2 }))).querySelector('caption')?.textContent;
-    expect(today).toContain('Share of ensemble members');
+    expect(today).toContain('Share of forecast runs');
     expect(later).not.toBe(today);
     const past = block(await mount(buildHash({ name: 'resort', id: 'kiroro', day: -1 })));
     expect(past.textContent).toContain(PAST_DAY_TEXT);
@@ -83,7 +93,7 @@ describe('ensemble block on the resort page', () => {
 describe('the "outside the plausible range" cue on the page', () => {
   it('appears on the odd sample day (tomorrow) and not on a day that agrees (today)', async () => {
     const cue = async (day: number) => block(await mount(buildHash({ name: 'resort', id: 'kiroro', day }))).querySelector('.ensemble-cue')?.textContent ?? '';
-    expect(await cue(1)).toMatch(/^The detailed model\u2019s 14 cm is outside the middle 80 % of ensemble members \(\d+\u2013\d+ cm\)\. Treat this day as uncertain\.$/);
+    expect(await cue(1)).toMatch(/^The detailed model\u2019s 14\scm is outside the middle 80 % of the forecast runs \(\d+\scm to \d+\scm\)\. Treat this day as uncertain\.$/);
     expect(await cue(0)).toBe('');
   });
 });
@@ -118,19 +128,20 @@ describe('what the block must not look like or say', () => {
 describe('the about page', () => {
   it('explains the ensemble block, its definition and its limits', async () => {
     const t = (await mount('#/about')).textContent ?? '';
-    expect(t).toContain('Fresh snow across the ensemble');
-    expect(t).toContain('15 cm or more of new snow in the 24 hours to 09:00 local');
+    expect(t).toContain('Fresh snow across the forecast runs');
+    expect(t.replaceAll('\u00a0', ' ')).toContain('15 cm or more of new snow in the 24 hours to 09:00 local');
     expect(t).toContain('not calibrated probabilities');
   });
 });
 
 describe('the home tag', () => {
-  it('shows "Powder day in N % of ensemble members" on rows where the mid-band chance is 5 % or more, for the picked day', async () => {
+  it('shows "powder day in N of 10 runs" on rows where the mid mountain has a fair share, for the picked day, and explains it', async () => {
     const root = await mount('#/');
     const tags = (r: HTMLElement) => [...r.querySelectorAll('.rank-item')].filter((li) => li.querySelector('.rank-ensemble')).map((li) => (li as HTMLElement).dataset.resortId);
     expect(tags(root).length).toBeGreaterThan(0);
-    for (const t of root.querySelectorAll('.rank-ensemble')) expect(t.textContent).toMatch(/^Powder day in (\d+|> 95) % of ensemble members \(mid band\)$/);
+    for (const t of root.querySelectorAll('.rank-ensemble')) expect(t.textContent).toMatch(/^powder day in (\d of 10|nearly all) runs$/);
     expect(root.querySelector('.ensemble-legend')?.hasAttribute('hidden')).toBe(false);
+    expect(root.querySelector('.ensemble-legend')?.textContent).toContain('not part of the score and the list is not sorted by it');
     // Day 3 of the sample is "< 5 %" everywhere for kiroro.
     const later = await mount('#/?day=+2');
     const kiroro = later.querySelector('[data-resort-id="kiroro"]') as HTMLElement;
@@ -165,10 +176,10 @@ describe('wording, order and freshness of the block', () => {
     const fetched = Date.parse('2026-11-30T12:00:00Z');
     f.fetched_at = new Date(fetched).toISOString();
     const fresh = renderEnsembleBody(f, today, fetched + 3 * 3_600_000);
-    expect(fresh.querySelector('.ensemble-fresh')?.textContent).toBe('Ensemble run fetched 3 hours ago.');
+    expect(fresh.querySelector('.ensemble-fresh')?.textContent).toBe('Forecast runs fetched 3 hours ago.');
     expect(fresh.querySelector('.ensemble-stale')).toBeNull();
     const old = renderEnsembleBody(f, today, fetched + 30 * 3_600_000);
-    expect(old.querySelector('.ensemble-fresh')?.textContent).toBe('Ensemble run fetched 30 hours ago.');
+    expect(old.querySelector('.ensemble-fresh')?.textContent).toBe('Forecast runs fetched 30 hours ago.');
     expect(old.querySelector('.ensemble-stale')?.textContent).toMatch(/30 hours old/);
   });
   it('on the page the age follows the app clock', async () => {
@@ -187,8 +198,8 @@ describe('a file whose first day is "forecast" (US resort in its local evening)'
     const file = validateProbabilityFile(raw);
     expect(file.days[0]?.kind).toBe('forecast');
     const root = await mount('#/resort/kiroro', sampleStore({ probability: async () => file }));
-    expect(block(root).querySelector('.ensemble-host')?.textContent).toContain('No ensemble outlook for this day');
-    expect(block(root).querySelector('h2')?.textContent).toBe('Fresh snow across the ensemble');
+    expect(block(root).querySelector('.ensemble-host')?.textContent).toContain('No forecast runs for this day');
+    expect(block(root).querySelector('h2')?.textContent).toBe('Fresh snow across the forecast runs');
     const later = await mount(buildHash({ name: 'resort', id: 'kiroro', day: 1 }), sampleStore({ probability: async () => file }));
     expect(block(later).querySelector('table')).not.toBeNull();
     expect(dropped.date < raw.days[0]!.date).toBe(true);
@@ -196,13 +207,22 @@ describe('a file whose first day is "forecast" (US resort in its local evening)'
 });
 
 describe('the home tag uses the index display string', () => {
-  it('shows the index’s own "30 %" rather than a rounded fraction', async () => {
+  it('follows the index’s own "30 %" rather than rounding the fraction itself', async () => {
     const idx = sampleProbabilityIndex();
     const d = idx.resorts['kiroro']![0]!;
     d.p_powder_day = 0.41;
     d.display_p_powder_day = '30 %';
     const root = await mount('#/', sampleStore({ probabilityIndex: async () => idx }));
     const tag = root.querySelector('[data-resort-id="kiroro"] .rank-ensemble');
-    expect(tag?.textContent).toBe('Powder day in 30 % of ensemble members (mid band)');
+    expect(tag?.textContent).toBe('powder day in 3 of 10 runs');
+  });
+});
+
+describe('plain sentences for the shares', () => {
+  it('rounds to tenths and keeps the extremes honest', () => {
+    expect([0, 0.04, 0.05, 0.37, 0.5, 0.96, 1].map(tenths)).toEqual([0, 0, 1, 4, 5, 10, 10]);
+    expect(powderSentence({ p_powder_day: 0.4, p_rain: 0 })).toBe('In 4 of 10 forecast runs, a powder day.');
+    expect(powderSentence({ p_powder_day: 0.01, p_rain: 0 })).toBe('Hardly any forecast run gives a powder day.');
+    expect(powderSentence({ p_powder_day: 0.2, p_rain: 0.3 })).toBe('In 2 of 10 forecast runs, a powder day. Rain in 3 of 10.');
   });
 });

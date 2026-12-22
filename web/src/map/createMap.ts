@@ -1,6 +1,7 @@
 import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import '../styles/mapControls.css';
 import { basemapStyleUrl, DEM } from '../config/sources';
 import { prefersReducedMotion } from '../lib/motion';
 
@@ -28,6 +29,8 @@ export function createMap(container: string | HTMLElement): AtlasMap {
     center: [6.5, 45.4],
     zoom: 3,
     maxPitch: 80,
+    // One finger scrolls the page; two move the map.
+    cooperativeGestures: true,
     attributionControl: { compact: true },
   });
 

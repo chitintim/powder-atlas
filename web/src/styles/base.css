@@ -16,7 +16,7 @@ body {
 #app { min-height: 100vh; display: flex; flex-direction: column; }
 .boot { padding: var(--sp-5); }
 
-h1, h2, h3, h4 { margin: 0 0 var(--sp-2); font-weight: var(--fw-strong); line-height: var(--lh-head); letter-spacing: var(--track-head); scroll-margin-top: var(--scroll-offset); }
+h1, h2, h3, h4 { margin: 0 0 var(--sp-2); font-weight: var(--fw-strong); line-height: var(--lh-head); letter-spacing: var(--track-head); }
 h1 { font-size: var(--fs-xl); }
 h2 { font-size: var(--fs-lg); }
 h3 { font-size: var(--fs-md); }
@@ -27,7 +27,7 @@ a { color: var(--color-accent); text-underline-offset: 0.2em; transition: color 
 ul, ol { margin: 0 0 var(--sp-2); padding-left: var(--sp-5); }
 strong { font-weight: var(--fw-strong); }
 small, .small { font-size: var(--fs-sm); color: var(--color-muted); }
-[id], [tabindex='-1'] { scroll-margin-top: var(--scroll-offset); }
+/* Jumps clear the sticky header through `scroll-padding-top` alone: a margin on the targets as well would add up. */
 
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
@@ -48,7 +48,7 @@ small, .small { font-size: var(--fs-sm); color: var(--color-muted); }
 }
 .skip-link:focus { top: var(--sp-2); }
 
-/* ---- header: slim, sticky, translucent ---- */
+/* ---- header: slim, sticky, translucent. Brand and search on a phone; the four destinations join from 720 px ---- */
 .site-header {
   position: sticky; top: 0; z-index: 40;
   background: color-mix(in srgb, var(--color-surface) 82%, transparent);
@@ -56,10 +56,10 @@ small, .small { font-size: var(--fs-sm); color: var(--color-muted); }
   border-bottom: 1px solid var(--color-hairline);
 }
 .site-header { height: var(--header-h); }
-.header-in { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); height: 100%; }
+.header-in { display: flex; align-items: center; gap: var(--sp-3); height: 100%; }
 .brand { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); color: var(--color-text); text-decoration: none; flex: none; }
-.site-nav { display: flex; gap: var(--sp-5); min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-.site-nav::-webkit-scrollbar { display: none; }
+/* The same four destinations sit in the tab bar on a phone (tabbar.css), so the header copy is hidden there. */
+.site-nav { display: none; gap: var(--sp-5); min-width: 0; white-space: nowrap; }
 .site-nav a {
   display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); min-width: var(--tap); flex: none;
   font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--color-muted); text-decoration: none;
@@ -67,6 +67,12 @@ small, .small { font-size: var(--fs-sm); color: var(--color-muted); }
 }
 .site-nav a:hover { color: var(--color-text); }
 .site-nav a[aria-current='page'] { color: var(--color-text); border-bottom-color: var(--color-accent); }
+@media (min-width: 45rem) { .site-nav { display: flex; } }
+/* A very short window (zoomed in, or a phone on its side): sticky bars give the room back. */
+@media (max-height: 30rem) {
+  .site-header { position: static; }
+  html { scroll-padding-top: 0; }
+}
 
 .sample-banner {
   margin: 0; padding: var(--sp-2) var(--sp-4); text-align: center; font-size: var(--fs-sm); font-weight: var(--fw-strong);

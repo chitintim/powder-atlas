@@ -9,8 +9,10 @@
 .terrain-legend { margin-bottom: var(--sp-4); }
 .terrain-filters { border: 0; padding: 0; margin: var(--sp-4) 0; min-width: 0; }
 .terrain-filters legend { font-weight: var(--fw-strong); padding: 0; margin-bottom: var(--sp-1); }
+.terrain-filters .check { min-width: var(--tap); min-height: var(--tap); }
+.terrain-filters .check input { width: var(--sp-6); height: var(--sp-6); }
 .filter-row { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin: var(--sp-1) 0; }
-.run-pick { min-width: var(--tap); font: inherit; font-weight: var(--fw-medium); background: none; border: 0; padding: var(--sp-1) 0; min-height: var(--hit); color: var(--color-accent); text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.run-pick { display: inline-flex; align-items: center; min-width: var(--tap); font: inherit; font-weight: var(--fw-medium); background: none; border: 0; padding: var(--sp-1) 0; min-height: var(--tap); color: var(--color-accent); text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .run-pick[aria-pressed='true'] { color: var(--color-text); text-decoration-thickness: 3px; }
 .runs-table tr.is-selected { background: var(--color-tint); outline: 2px solid var(--color-text); outline-offset: -2px; }
 .run-facts dd { font-size: var(--fs-md); }
@@ -25,3 +27,4 @@
 .slope-info { margin-top: var(--sp-3); }
 
 .rank-caption, .slope-note { max-width: var(--prose); }
+.terrain-av-pointer a, .limits-line a { display: inline-flex; align-items: center; min-height: var(--tap); }

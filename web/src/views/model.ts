@@ -1,11 +1,16 @@
 /** #/model: how the score works, drawn from data/model.json so the page cannot drift from the code. */
 import '../styles/model.css';
+import type { ModelSection } from '../lib/router';
 import { loadModel, type ChartLine, type ModelExample, type DensityRule, type ModelComponent, type ModelFile, type ModelParameter, type Point } from '../data/modelFile';
 import { DataValidationError } from '../data/validate';
 import type { FetchLike } from '../data/load';
 import { anchorWords, chartGeometry, CHART_H, CHART_W, type ChartGeometry } from '../lib/modelChart';
+import { localiseText } from '../lib/units';
 import { h, s } from '../ui/dom';
+import { jumpLink } from '../ui/jump';
+import { helpTerm } from '../ui/help';
 import { REPO_URL } from './about';
+import { MODEL_TITLE } from './titles';
 import type { View } from './types';
 
 export const MODEL_SPEC_URL = `${REPO_URL}/blob/main/docs/design/02_powder_quality_model.md`;
@@ -185,8 +190,59 @@ function exampleBlock(ex: ModelExample, m: ModelFile): HTMLElement {
   );
 }
 
+export { MODEL_TITLE };
+/** The id of the "Is it any good?" section: other pages link to it. */
+export const GOOD_ID = 'mdl-good';
+/** The id of the plain "What this can't tell you" block inside it. */
+export const LIMITS_ID = 'mdl-limits';
+
+/** Every distinct source named by the model file, in the order first met. */
+export function sourceList(m: ModelFile): string[] {
+  const out: string[] = [];
+  const add = (x: string | null | undefined): void => {
+    const t = (x ?? '').trim();
+    if (t !== '' && t.toLowerCase() !== 'none' && !out.includes(t)) out.push(t);
+  };
+  m.components.forEach((c) => add(c.source));
+  m.densityRules.forEach((r) => add(r.source));
+  m.parameters.forEach((p) => add(p.source));
+  return out;
+}
+
+function pageHead(): HTMLElement {
+  return h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'The numbers behind the score'), h('h1', { id: 'page-heading', tabindex: '-1' }, MODEL_TITLE));
+}
+
+/** The plain opening: what the score does well and what it cannot tell you. Every claim here is stated in the file or counted from it. */
+function goodSection(m: ModelFile): HTMLElement {
+  const rules = m.parameters.filter((p) => isHeuristic(p.basis)).length;
+  return section(GOOD_ID, 'Is it any good?',
+    h('p', null, 'Short answer: it is a careful guess about the snow surface, not a measurement. The score has never been checked against how skiing actually felt, and its weakest part is the estimate of new-snow density. Use it to compare days and places. It is not a way to judge the mountain.'),
+    h('h3', null, 'What it does well'),
+    h('ul', null,
+      h('li', null, 'It shows its working. Every number inside the score is listed on this page, with its source, or marked as a rule of thumb.'),
+      h('li', null, 'One weak part drags the score down. A deep day with a rain crust does not score well.'),
+      h('li', null, 'It says how sure it is, and that drops for days further ahead or when two weather models disagree.'),
+      h('li', null, 'It marks its guesses. ', rules > 0 ? `${rules} of ${m.parameters.length} numbers inside it are rules of thumb that have not yet been tuned against observations.` : 'Numbers that are only rules of thumb carry that label.'),
+    ),
+    h('h3', { id: LIMITS_ID }, 'What this can\u2019t tell you'),
+    h('ul', null,
+      h('li', null, 'Whether the score is right. It has never been checked against how skiing actually felt.'),
+      h('li', null, 'It does not know how many people have skied the snow already, or which lifts and runs are open.'),
+      h('li', null, 'It does not know how much snow lies on the ground in total. Where we show base depth, it is evidence about cover, never an amount of powder.'),
+      h('li', null, 'It is not an avalanche forecast and it never tells you whether to go. Read the official bulletin where there is one.'),
+      h('li', null, 'It works from weather-model data, not from people on the mountain. It can be wrong, most of all several days ahead.'),
+      m.limits.map((l) => h('li', null, localiseText(l))),
+    ),
+    m.knownWeakness
+      ? h('div', { class: 'mdl-note', role: 'note' },
+          h('p', null, h('strong', null, 'The weakest part: new-snow density. '), localiseText(m.knownWeakness)),
+          h('p', null, 'Details: ', link(DENSITY_EVAL_URL, 'the density model evaluation'), '.'))
+      : null,
+  );
+}
+
 export function renderModel(m: ModelFile, sample: boolean): HTMLElement {
-  const heading = h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'How it works'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works'));
   const paramsHost = h('div', null);
   let ruleFirst = true;
   const toggle = h('button', { type: 'button', class: 'mdl-toggle', 'aria-pressed': 'true' }, 'Rules of thumb first');
@@ -200,14 +256,17 @@ export function renderModel(m: ModelFile, sample: boolean): HTMLElement {
   });
   drawParams();
   const dChart = densityChart(m.densityRules);
+  const sources = sourceList(m);
 
-  return h('div', { class: 'model prose' },
-    heading,
+  const page = h('div', { class: 'model prose' },
+    pageHead(),
     sample && SAMPLE_NOTE ? h('p', { class: 'sample-banner', role: 'note' }, SAMPLE_NOTE) : null,
-    section('mdl-formula', 'The formula',
+    h('p', { class: 'lede' }, 'How the powder score is worked out, with all the numbers. The plain part comes first. The full tables are further down, folded away.'),
+    goodSection(m),
+    section('mdl-formula', 'How the score is built',
+      h('p', null, 'In words: each of the ', helpTerm('score-parts', 'six parts'), ' is a number from 0 to 1. The score is their product times 100, rounded.'),
       m.formula ? h('p', { class: 'mdl-formula' }, h('code', null, m.formula)) : null,
-      h('p', null, 'In words: each of the six parts is a number from 0 to 1. The score is their product times 100, rounded.'),
-      h('p', null, 'It is a product, not an average, so one weak part cannot be averaged away. Great depth does not rescue a rain crust: if one part is near 0, the score is near 0.'),
+      h('p', null, 'It is a product, not an average, so one weak part cannot be averaged away. Lots of snow cannot make up for a rain crust: if one part is near 0, the score is near 0.'),
       m.example ? exampleBlock(m.example, m) : null,
       h('ol', { class: 'mdl-parts' }, m.components.map((c) => h('li', null, h('strong', null, c.label), c.oneLine ? `: ${c.oneLine}` : ''))),
     ),
@@ -215,7 +274,7 @@ export function renderModel(m: ModelFile, sample: boolean): HTMLElement {
       h('div', { class: 'mdl-cards' }, m.components.map((c, i) => componentCard(c, i))),
     ),
     section('mdl-density', 'New-snow density',
-      h('p', null, 'The density of new snow decides how light it feels. It is estimated by the rules below; no single rule is trusted alone.'),
+      h('p', null, 'The density of new snow decides how light it feels. It is an ', helpTerm('estimate'), ' made by the rules below; no single rule is trusted alone.'),
       h('ul', { class: 'mdl-rules' }, m.densityRules.map((r) => h('li', null,
         h('strong', null, r.label),
         r.formulaText ? h('code', { class: 'mdl-code' }, r.formulaText) : null,
@@ -225,30 +284,37 @@ export function renderModel(m: ModelFile, sample: boolean): HTMLElement {
       ))),
       dChart,
       m.combination ? h('p', null, h('strong', null, 'How they are combined: '), m.combination) : null,
-      m.knownWeakness
-        ? h('div', { class: 'mdl-note', role: 'note' },
-            h('p', null, h('strong', null, 'Known weakness. '), m.knownWeakness),
-            h('p', null, 'Details: ', link(DENSITY_EVAL_URL, 'the density model evaluation'), '.'))
-        : null,
-    ),
-    section('mdl-params', 'Parameters',
-      h('p', { class: 'mdl-count', role: 'status' }, countLine(m.parameters)),
-      m.parameters.length > 0 ? toggle : null,
-      paramsHost,
     ),
     m.classes.length + m.flags.length > 0
       ? section('mdl-gloss', 'Classes and flags',
           m.classes.length > 0 ? h('h3', null, 'Classes') : null, m.classes.length > 0 ? glossaryList(m.classes) : null,
           m.flags.length > 0 ? h('h3', null, 'Flags') : null, m.flags.length > 0 ? glossaryList(m.flags) : null)
       : null,
-    m.limits.length > 0 ? section('mdl-limits', 'Limits', h('ul', null, m.limits.map((l) => h('li', null, l)))) : null,
+    section('mdl-params', 'The full numbers',
+      h('p', { class: 'mdl-count', role: 'status' }, countLine(m.parameters)),
+      m.parameters.length > 0
+        ? h('details', { class: 'mdl-details mdl-params-details' },
+            h('summary', null, `Show all ${m.parameters.length} numbers`),
+            toggle,
+            paramsHost)
+        : null,
+    ),
+    section('mdl-sources', 'Sources',
+      sources.length > 0 ? h('ul', { class: 'mdl-sources' }, sources.map((x) => h('li', null, x))) : h('p', null, 'The file names no sources.'),
+      h('p', null, 'The model is written down in full in ', link(MODEL_SPEC_URL, 'the model specification'), '.'),
+    ),
     h('p', { class: 'mdl-standing' }, STANDING_LINE),
   );
+  // A list of the sections under the opening line: the page is long.
+  const contents = h('nav', { class: 'mdl-contents', 'aria-label': 'On this page' },
+    h('ul', null, [...page.querySelectorAll<HTMLElement>('.mdl-section > h2')].map((x) => h('li', null, jumpLink(x.id, x.textContent ?? '')))));
+  page.querySelector('.lede')?.after(contents);
+  return page;
 }
 
 export function renderModelMissing(): HTMLElement {
   return h('div', { class: 'model prose' },
-    h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'How it works'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works')),
+    pageHead(),
     h('p', { role: 'status' }, `${NOT_PUBLISHED}.`),
     h('p', null, 'The model is written down in the project: ', link(MODEL_SPEC_URL, 'the model specification'), '.'),
     h('p', { class: 'mdl-standing' }, STANDING_LINE),
@@ -258,22 +324,37 @@ export function renderModelMissing(): HTMLElement {
 export interface ModelViewOptions {
   fetchFn?: FetchLike;
   allowSample?: boolean;
+  /** Open at "Is it any good?" or "What this can't tell you" (a link from More or a resort page). */
+  section?: ModelSection;
+}
+
+const SECTION_IDS: Record<ModelSection, string> = { good: GOOD_ID, limits: LIMITS_ID };
+
+/** Moves focus and the page to a section's heading. */
+function openAt(root: HTMLElement, id: string): void {
+  const target = root.querySelector<HTMLElement>(`#${id}`);
+  if (!target) return;
+  target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
+  target.scrollIntoView?.({ block: 'start' });
 }
 
 export function createModelView(opts: ModelViewOptions = {}): View {
-  const holder = h('div', { class: 'model prose' }, h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'How it works'), h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works')), h('p', { role: 'status' }, 'Loading the model description…'));
+  const holder = h('div', { class: 'model prose' }, pageHead(), h('p', { role: 'status' }, 'Loading the model description…'));
   let destroyed = false;
   const swap = (el: HTMLElement): void => {
     if (destroyed) return;
     const hadFocus = holder.contains(document.activeElement) || document.activeElement === document.body;
     holder.replaceWith(el);
-    if (hadFocus) el.querySelector<HTMLElement>('#page-heading')?.focus({ preventScroll: true });
+    if (!hadFocus) return;
+    if (opts.section && el.querySelector(`#${SECTION_IDS[opts.section]}`)) openAt(el, SECTION_IDS[opts.section]);
+    else el.querySelector<HTMLElement>('#page-heading')?.focus({ preventScroll: true });
   };
   const ready = (opts.allowSample === undefined ? loadModel(opts.fetchFn) : loadModel(opts.fetchFn, opts.allowSample))
     .then((loaded) => swap(loaded ? renderModel(loaded.model, loaded.sample) : renderModelMissing()))
     .catch((e: unknown) => {
       const detail = e instanceof DataValidationError ? `The model description is malformed. ${e.message}` : 'The model description could not load. Check your connection and reload.';
-      swap(h('div', { class: 'model prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'How the score works'), h('p', { role: 'alert', class: 'error' }, detail)));
+      swap(h('div', { class: 'model prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, MODEL_TITLE), h('p', { role: 'alert', class: 'error' }, detail)));
     });
-  return { el: holder, title: 'How the score works', ready, destroy: () => { destroyed = true; } };
+  return { el: holder, title: MODEL_TITLE, ready, destroy: () => { destroyed = true; } };
 }

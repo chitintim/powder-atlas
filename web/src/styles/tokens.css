@@ -45,6 +45,8 @@
   --prose: 56ch;
   --subbar-h: 7.5rem; /* the sticky day strip and section chips on a resort page: keeps anchors from hiding under them */
   --scroll-offset: calc(var(--header-h) + var(--sp-4));
+  --safe-bottom: env(safe-area-inset-bottom); /* the home-indicator strip on a phone; 0 elsewhere */
+  --tabbar-h: calc(var(--header-h) + var(--safe-bottom)); /* the phone tab bar with its safe-area padding */
 
   /* Motion: hover, focus and selection only. */
   --ease: 160ms ease-out;

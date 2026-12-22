@@ -1,0 +1,23 @@
+/* ---- #/best: two dates, quick picks, region chips, a ranked list of resort-days ---- */
+.best { min-width: 0; max-width: 56rem; }
+.best-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.best-dates { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.best-dates .field { flex: 1 1 10rem; min-width: 0; }
+.best-date { width: 100%; min-width: 0; }
+.best-picks { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.best-pick[aria-pressed='true'] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-contrast); }
+.best-regions .region-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.best-fine { margin: 0; font-size: var(--fs-sm); max-width: var(--prose); }
+.best-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+.best-note { margin: 0; font-weight: var(--fw-medium); max-width: var(--prose); }
+.best-summary { margin: var(--sp-2) 0 var(--sp-3); font-weight: var(--fw-medium); max-width: var(--prose); }
+.best-list { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+.best-item { display: flex; align-items: center; gap: var(--sp-2); background: var(--color-surface); border-radius: var(--r-surface); box-shadow: var(--shadow-card); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); min-width: 0; }
+.best-link { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sp-3); min-width: 0; min-height: var(--tap); color: var(--color-text); text-decoration: none; }
+.best-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--r-control); }
+.best-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); min-width: 0; justify-items: start; }
+.best-title { font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.best-link:hover .best-title { color: var(--color-accent); }
+.best-rank { color: var(--color-muted); font-weight: var(--fw-medium); }
+.best-line, .best-spot { font-size: var(--fs-sm); color: var(--color-muted); }
+.best-more { margin-bottom: var(--sp-6); }

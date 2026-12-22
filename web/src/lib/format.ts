@@ -1,9 +1,18 @@
-/** Format a snow depth in centimetres, e.g. 12.4 -> "12 cm"; trace amounts -> "<1 cm". */
+import { getPrefs } from './prefs';
+import { cmToIn, fmtSnow } from './units';
+
+/** The snow unit word in use ("cm" or "in"), and a depth in centimetres converted to it. */
+const snowUnit = (): 'cm' | 'in' => getPrefs().units.snow;
+const toSnow = (cm: number): number => (snowUnit() === 'in' ? cmToIn(cm) : cm);
+const plainSpace = (t: string): string => t.replace(/\u00a0/g, ' ');
+
+/** Format a snow depth given in centimetres, e.g. 12.4 -> "12 cm" (or "5 in" with inches set); trace amounts -> "<1 cm". */
 export function formatCm(value: number): string {
   if (!Number.isFinite(value)) return '–';
-  if (value <= 0) return '0 cm';
-  if (value < 1) return '<1 cm';
-  return `${Math.round(value)} cm`;
+  const unit = snowUnit();
+  if (value <= 0) return `0 ${unit}`;
+  if (value < 1) return unit === 'in' ? '<0.4 in' : '<1 cm';
+  return unit === 'in' ? plainSpace(fmtSnow(value)) : `${Math.round(value)} cm`;
 }
 
 /** Whole number, or an en dash for missing values. */
@@ -64,9 +73,15 @@ export function fmtInstant(iso: string): string {
  */
 export function depthText(depth: number | null, low?: number | null, high?: number | null): string {
   if (depth === null || !Number.isFinite(depth)) return '–';
-  const main = depth <= 0 ? '0 cm' : `about ${fmtNum(depth)} cm`;
-  if (typeof low === 'number' && typeof high === 'number' && Number.isFinite(low) && Number.isFinite(high) && fmtNum(low) !== fmtNum(high)) {
-    return `${main} (${fmtNum(Math.min(low, high))}–${fmtNum(Math.max(low, high))} cm depending on snow density)`;
+  const unit = snowUnit();
+  // Small inch amounts keep a decimal, so a real dusting never reads as "0 in".
+  const n = (cm: number): string => {
+    const text = fmtNum(toSnow(cm), unit === 'in' && toSnow(cm) < 10 ? 1 : 0);
+    return unit === 'in' && cm > 0 && text === '0' ? '<0.1' : text;
+  };
+  const main = depth <= 0 ? `0 ${unit}` : `about ${n(depth)} ${unit}`;
+  if (typeof low === 'number' && typeof high === 'number' && Number.isFinite(low) && Number.isFinite(high) && n(low) !== n(high)) {
+    return plainSpace(`${main} (${n(Math.min(low, high))}–${n(Math.max(low, high))} ${unit} depending on snow density)`);
   }
   return main;
 }

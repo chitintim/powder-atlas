@@ -1,0 +1,2 @@
+/* The map library's own buttons are 29 px as shipped; make them a full touch target. Tokens only. */
+.map .maplibregl-ctrl-group button { width: var(--tap); height: var(--tap); }

@@ -44,13 +44,15 @@ describe('outlook grid model', () => {
     expect(buildGrid(fixtureResorts(), ['hokkaido', 'french-alps'], 'french-alps', 'name').flatMap((x) => x.rows.map((r) => r.resort.name))).toEqual(['Chamonix', 'Shorty']);
   });
   it('labels columns', () => {
-    expect([-3, -1, 0, 1, 2, 6].map(columnLabel)).toEqual(['3 days ago', 'Yesterday', 'Today', 'Tomorrow', '+2 days', '+6 days']);
+    expect([-3, -1, 0, 1, 2, 6].map((o) => columnLabel(o))).toEqual(['3 days ago', 'Yesterday', 'Today', 'Tomorrow', '+2 days', '+6 days']);
+    // With the date most resorts call today the columns carry the weekday.
+    expect([-1, 0, 1, 5].map((o) => columnLabel(o, '2026-12-21'))).toEqual(['Sun 20', 'Today', 'Tue 22', 'Sat 26']);
   });
 });
 
 describe('outlook summary sentence', () => {
   it('names the best day and counts resorts at 60 or more', () => {
-    expect(summarise(rowsOf())).toBe('Best day ahead: Asahidake on Sun 6 Dec local date (score 95). 3 resorts reach 60 or more from today through the next 6 days.');
+    expect(summarise(rowsOf())).toBe('Best day ahead: Asahidake on Sun 6 Dec (score 95). 3 resorts reach 60 or more from today through the next 6 days.');
   });
   it('says one resort in the singular', () => {
     const rows = rowsOf().filter((r) => r.resort.id !== 'kiroro' && r.resort.id !== 'chamonix');
@@ -58,7 +60,7 @@ describe('outlook summary sentence', () => {
   });
   it('says so when the best is between 40 and 59', () => {
     const r = buildRow(makeResort('a', 'Alpha', 'x', '2026-11-30', [{ score: 10 }, { score: 10 }, { score: 10 }, { score: 10 }, { score: 52 }]));
-    expect(summarise([r])).toBe('Best day ahead: Alpha on Tue 1 Dec local date (score 52). No resort reaches 60 from today through the next 6 days.');
+    expect(summarise([r])).toBe('Best day ahead: Alpha on Tue 1 Dec (score 52). No resort reaches 60 from today through the next 6 days.');
   });
   it('says plainly when nothing reaches 40', () => {
     const r = buildRow(makeResort('a', 'Alpha', 'x', '2026-11-30', [{ score: 10 }, { score: 10 }, { score: 10 }, { score: 39 }]));
@@ -75,11 +77,11 @@ describe('cell wording and ensemble bit', () => {
     const day = kiroro?.cells.find((c) => c.offset === 2)?.day ?? null;
     const ens = ensembleBit(fixtureProbability(), 'kiroro', '2026-12-02');
     expect(ens).toBeNull();
-    expect(cellName('Kiroro', 2, day, null)).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8 cm new snow, low confidence.');
+    expect(cellName('Kiroro', 2, day, null)).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8\u00a0cm new snow, not very sure.');
     expect(cellName('Kiroro', 1, null, null)).toBe('Kiroro, Tomorrow: no data.');
   });
   it('has an ensemble tag only from 5 %', () => {
-    expect(ensembleBit(fixtureProbability(), 'kiroro', '2026-12-01')).toEqual({ short: '35 % of members', full: 'Powder day in 35 % of ensemble members (mid band)' });
+    expect(ensembleBit(fixtureProbability(), 'kiroro', '2026-12-01')).toMatchObject({ short: 'powder day in 4 of 10 runs', cell: '4 of 10 runs', full: 'In 4 of 10 forecast runs, a powder day (mid mountain)' });
     expect(ensembleBit(fixtureProbability(), 'kiroro', '2026-12-02')).toBeNull();
     expect(ensembleBit(null, 'kiroro', '2026-12-01')).toBeNull();
   });

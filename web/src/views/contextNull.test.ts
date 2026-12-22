@@ -60,13 +60,14 @@ describe('regional context block', () => {
   it('shows one description line without a source', async () => {
     const root = await mountResort(withContext(1));
     const block = root.querySelector('.context-block') as HTMLElement;
-    expect(block.querySelector('h2')?.textContent).toBe(CONTEXT_TITLE);
+    expect(block.querySelector('h3')?.textContent).toBe(CONTEXT_TITLE);
     expect(block.querySelectorAll('li')).toHaveLength(1);
     expect(block.textContent).toContain(LINE.text);
     expect(block.textContent).not.toContain('Source:');
     expect(block.textContent).toContain(CONTEXT_STANDING);
-    // Before the rose.
-    expect(block.compareDocumentPosition(root.querySelector('#rose-heading') as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // It sits inside "What could spoil it", after the hour by hour and the mountain.
+    expect(block.closest('[aria-labelledby="spoilers-heading"]')).not.toBeNull();
+    expect((root.querySelector('#where-heading') as Element).compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it('shows three lines; a source wherever the line has one, and none where it is null', async () => {
     const root = await mountResort(withContext(3));

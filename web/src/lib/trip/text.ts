@@ -22,7 +22,22 @@ export interface WindowSentences {
   liftRule: string;
 }
 
+/** The two windows for a road-only trip ("already there"): set off, and be back. */
+function localSentences(plan: GatewayPlan, rules: TripRules, t: TransfersFile): WindowSentences | null {
+  if (!plan.outbound || !plan.ret) return null;
+  const home = rules.originLabel;
+  const start = t.airports[plan.flightAirport] ? shortPlace(plan.flightAirport, (t.airports[plan.flightAirport] as { name: string }).name) : (t.rail_hubs[plan.gateway]?.name ?? home);
+  const g = plan.gatewayTz;
+  const outbound = `Set off from ${start} between ${span(plan.outbound.fromMs, plan.outbound.toMs, g)} ${start} time, and drive to the resort.`;
+  const ret = `Leave the resort so that you are back at ${start} between ${span(plan.ret.fromMs, plan.ret.toMs, g)} ${start} time.`;
+  const liftRule = plan.partialLastDay
+    ? `The earliest return assumes three lift hours on the last day. Each hour later you can leave gives an hour more of lifts: the lifts end ${hoursMinutes(plan.liftEndBeforeTakeoffMin)} before you are back.`
+    : `The earliest return assumes you ski until the lifts close. Each hour earlier you leave costs about an hour of lifts: the lifts end ${hoursMinutes(plan.liftEndBeforeTakeoffMin)} before you are back.`;
+  return { outbound, ret, liftRule };
+}
+
 export function windowSentences(plan: GatewayPlan, rules: TripRules, t: TransfersFile): WindowSentences | null {
+  if (plan.local) return localSentences(plan, rules, t);
   if (!plan.outbound || !plan.ret || plan.outboundLandByMs === null || plan.retLandByMs === null) return null;
   const home = rules.originLabel;
   const gwAirport = t.airports[plan.flightAirport];

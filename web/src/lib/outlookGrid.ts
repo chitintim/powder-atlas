@@ -3,9 +3,11 @@ import type { IndexResort, OutlookDay, ProbabilityIndex } from '../data/types';
 import type { OutlookSort } from './router';
 import { readScore } from './classes';
 import { capitalise, MAX_OFFSET, OFFSETS, offsetWord, outlookAt } from './days';
-import { displayPct } from './ensemble';
+import { addDays } from './shareDate';
+import { runShare, type RunShare } from './ensemble';
 import { dayParts } from './format';
 import { scoreStep } from './scoreScale';
+import { fmtSnow } from './units';
 
 export interface GridCell {
   offset: number;
@@ -29,17 +31,22 @@ export interface GridRow {
   snowAhead: number;
 }
 
-export const SORT_LABELS: Record<OutlookSort, string> = { best: 'Best day ahead', snow: 'Most new snow ahead', name: 'Name' };
+export const SORT_LABELS: Record<OutlookSort, string> = { best: 'Best day this week', snow: 'Most new snow', name: 'Name (A to Z)' };
 export const SORT_HELP: Record<OutlookSort, string> = {
-  best: 'Each resort is ranked by its single best day, today or in the next 6 days. This is the best one day, not an average.',
-  snow: 'Each resort is ranked by the sum of its new-snow figures (mid mountain, previous 24 hours) for the next 6 days.',
-  name: 'Resorts are listed alphabetically within each region.',
+  best: 'Ranked by each resort\u2019s single best day, today or in the next 6 days. One good day counts, it is not an average.',
+  snow: 'Ranked by the new snow added up over the next 6 days (mid mountain, 24 hours before each morning).',
+  name: 'Listed A to Z.',
 };
 export const THRESHOLD_GOOD = 60;
 export const THRESHOLD_ANY = 40;
 
 export function buildRow(resort: IndexResort): GridRow {
-  const cells: GridCell[] = OFFSETS.map((offset) => ({ offset, day: outlookAt(resort.outlook, offset) }));
+  return buildRowAt(resort, OFFSETS);
+}
+
+/** The same row for other day offsets (old data: the days it still has). */
+export function buildRowAt(resort: IndexResort, offsets: readonly number[]): GridRow {
+  const cells: GridCell[] = offsets.map((offset) => ({ offset, day: outlookAt(resort.outlook, offset) }));
   let best: BestDay | null = null;
   let snowAhead = 0;
   for (const c of cells) {
@@ -66,11 +73,11 @@ export interface GridGroup {
 }
 
 /** Rows for the visible resorts, grouped by region in the given order and sorted within each group. */
-export function buildGrid(resorts: readonly IndexResort[], regions: readonly string[], region: string | null, sort: OutlookSort): GridGroup[] {
+export function buildGrid(resorts: readonly IndexResort[], regions: readonly string[], region: string | null, sort: OutlookSort, offsets: readonly number[] = OFFSETS): GridGroup[] {
   const groups: GridGroup[] = [];
   for (const r of regions) {
     if (region && r !== region) continue;
-    const rows = sortRows(resorts.filter((x) => x.region === r).map(buildRow), sort);
+    const rows = sortRows(resorts.filter((x) => x.region === r).map((x) => buildRowAt(x, offsets)), sort);
     if (rows.length > 0) groups.push({ region: r, rows });
   }
   return groups;
@@ -88,11 +95,20 @@ export function summarise(rows: readonly GridRow[]): string {
   const n = ranked.filter((r) => (r.best?.score ?? 0) >= THRESHOLD_GOOD).length;
   const count =
     n === 0 ? `No resort reaches ${THRESHOLD_GOOD} ${AHEAD}.` : n === 1 ? `1 resort reaches ${THRESHOLD_GOOD} or more ${AHEAD}.` : `${n} resorts reach ${THRESHOLD_GOOD} or more ${AHEAD}.`;
-  return `Best day ahead: ${top.resort.name} on ${dayParts(top.best.date).long} local date (score ${Math.round(top.best.score)}). ${count}`;
+  return `Best day ahead: ${top.resort.name} on ${dayParts(top.best.date).long} (score ${Math.round(top.best.score)}). ${count}`;
 }
 
-/** Column header text: "3 days ago", "Yesterday", "Today", "Tomorrow", "+2 days". */
-export function columnLabel(offset: number): string {
+/**
+ * Column header text: "Today", then weekday and date ("Sat 26") when the date most resorts call today is known,
+ * else the old relative words ("Yesterday", "Tomorrow", "+2 days").
+ */
+export function columnLabel(offset: number, today: string | null = null): string {
+  if (offset === 0) return 'Today';
+  const date = today ? addDays(today, offset) : null;
+  if (date) {
+    const p = dayParts(date);
+    return `${p.weekday} ${p.day}`;
+  }
   return offset > 1 ? `+${offset} days` : capitalise(offsetWord(offset));
 }
 
@@ -101,22 +117,16 @@ export function sentenceLabel(offset: number): string {
   return capitalise(offsetWord(offset));
 }
 
-export interface EnsembleBit {
-  /** "35 % of members" */
-  short: string;
-  /** "Powder day in 35 % of ensemble members (mid band)" */
-  full: string;
-}
+export type EnsembleBit = RunShare;
 
 /** The ensemble tag for a day, or null when there is no entry or its share is "< 5 %". */
 export function ensembleBit(index: ProbabilityIndex | null, resortId: string, date: string): EnsembleBit | null {
   const d = index?.resorts[resortId]?.find((x) => x.date === date);
   if (!d) return null;
-  const shown = d.display_p_powder_day ?? displayPct(d.p_powder_day);
-  return shown === '< 5 %' ? null : { short: `${shown} of members`, full: `Powder day in ${shown} of ensemble members (mid band)` };
+  return runShare(d.p_powder_day, d.display_p_powder_day);
 }
 
-/** "Kiroro, Tomorrow, Tue 1 Dec local date: score 62, very good, settled powder, 8 cm new snow, low confidence." */
+/** "Kiroro, Tomorrow, Tue 1 Dec local date: score 62, very good, settled powder, 8 cm new snow, not very sure." */
 export function cellName(resortName: string, offset: number, day: OutlookDay | null, ens: EnsembleBit | null): string {
   const head = `${resortName}, ${sentenceLabel(offset)}`;
   if (!day) return `${head}: no data.`;
@@ -128,8 +138,8 @@ export function cellName(resortName: string, offset: number, day: OutlookDay | n
       : reading.kind === 'dry'
         ? [`score ${Math.round(day.best_score)}`, reading.className.toLowerCase()]
         : [`score ${Math.round(day.best_score)}`, step.label, reading.className.toLowerCase()];
-  if (day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1) parts.push(`${Math.round(day.new_snow_24h_cm)} cm new snow`);
-  if (day.confidence === 'low') parts.push('low confidence');
+  if (day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1) parts.push(`${fmtSnow(Math.round(day.new_snow_24h_cm))} new snow`);
+  if (day.confidence === 'low') parts.push('not very sure');
   if (ens) parts.push(ens.full.charAt(0).toLowerCase() + ens.full.slice(1));
   return `${head}, ${dayParts(day.date).long} local date: ${parts.join(', ')}.`;
 }

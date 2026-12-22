@@ -2,7 +2,7 @@
  * Every default the planner uses that is not a measured fact. All of them are ASSUMPTIONS, shown as such on the
  * page and editable by the user. The flight times are rough elapsed times (take-off to landing), not schedules.
  */
-import type { TransfersAirport, TripBuffers } from './types';
+import type { FlightPair, TransfersAirport, TransfersFile, TripBuffers, TripRules } from './types';
 
 export const DEFAULT_BUFFERS: TripBuffers = {
   homeToAirportMin: 60,
@@ -32,9 +32,17 @@ export const BUFFER_INFO: readonly BufferInfo[] = [
   { key: 'leaveSlopeMin', label: 'Last lift to the car (min)', help: 'Boots, skis, walking to the car. Assumption.' },
 ];
 
+/** Time one assumed change of plane adds to an estimated flight (the same 150 min the Japan allowance used). An assumption. */
+export const DEFAULT_CONNECTION_EXTRA_MIN = 150;
 export const DEFAULT_LIFT_OPEN = '09:00';
 export const DEFAULT_LIFT_CLOSE = '16:30';
 export const DEFAULT_MAX_DRIVE_MIN = 240;
+/**
+ * "Already there" (no flight to spend time on, so a longer drive is normal). At 240 min Tokyo had no resort at all on
+ * drive-only routes; at 360 every "already there" start in the data has some. An assumption the user can change.
+ */
+export const DEFAULT_LOCAL_MAX_DRIVE_MIN = 360;
+export const defaultMaxDriveMin = (kind: 'air' | 'local' | undefined): number => (kind === 'local' ? DEFAULT_LOCAL_MAX_DRIVE_MIN : DEFAULT_MAX_DRIVE_MIN);
 /** A weekend trip should have at least two days on snow. */
 export const DEFAULT_MIN_SKI_DAYS = 2;
 /** The router's times are free-flow. This allowance for winter roads is a guess. */
@@ -70,7 +78,7 @@ export const JAPAN_CONNECTION_MIN = 150;
 /** Rail hubs in Japan are reached through this airport. */
 export const RAIL_ACCESS_AIRPORT = 'HND';
 
-export type FlightSource = 'you' | 'assumption' | 'estimate';
+export type FlightSource = 'you' | 'assumption' | 'anchor' | 'estimate' | 'local';
 
 function greatCircleKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const r = Math.PI / 180;
@@ -88,12 +96,58 @@ export function estimateFlightMin(from: TransfersAirport, to: TransfersAirport):
 export interface FlightAssumption {
   minutes: number;
   source: FlightSource;
+  /** See GatewayPlan.flightConnection. */
+  connection?: 'added' | 'included' | 'off' | null;
+  /** Minutes of the assumed change of plane that are inside `minutes` (0 when none). */
+  extraMin?: number;
+}
+
+/** The change-of-plane allowance (minutes) the user has chosen, or the data's default. */
+export function connectionExtra(rules: Pick<TripRules, 'connectionExtraMin'>, t: Pick<TransfersFile, 'originsData'>): number {
+  const own = rules.connectionExtraMin;
+  if (own !== undefined && Number.isFinite(own) && own >= 0) return own;
+  return t.originsData?.connectionExtraMin ?? DEFAULT_CONNECTION_EXTRA_MIN;
 }
 
 /**
- * Assumed elapsed flight minutes for one gateway. `overrides` are the user's own numbers.
- * `origin` is the first origin airport; the table is for London only. Any other origin gets no assumption (null),
- * so its flight minutes must come from `overrides`: London times are never reused for it.
+ * Elapsed flight minutes for one gateway, with where the number came from. Order:
+ * 1. the user's own number for this origin;
+ * 2. the origins file: a hand-set anchor is final; an estimate gets the change-of-plane allowance when we guess one
+ *    (and the user has not switched that off);
+ * 3. the built-in London table, when the origins file is not loaded and the origin is London;
+ * otherwise null: the user must type it. Never a schedule.
+ */
+export function resolveFlight(
+  gateway: string,
+  t: Pick<TransfersFile, 'airports' | 'originsData'>,
+  rules: Pick<TripRules, 'originAirports' | 'assumedFlightMin' | 'assumeConnections' | 'connectionExtraMin'>,
+): FlightAssumption | null {
+  const own = rules.assumedFlightMin[gateway];
+  if (own !== undefined && Number.isFinite(own) && own > 0) return { minutes: own, source: 'you' };
+  // A city can have several airports: take the best one for this gateway. A hand-set number beats an estimate, then
+  // the fewer minutes; on a tie the airport listed first.
+  let best: FlightAssumption | null = null;
+  for (const airport of rules.originAirports) {
+    const pair = t.originsData?.flights[airport]?.[gateway];
+    if (!pair) continue;
+    const next = fromPair(pair, t, rules);
+    if (best === null || Number(next.source === 'anchor') - Number(best.source === 'anchor') > 0 || (next.source === best.source && next.minutes < best.minutes)) best = next;
+  }
+  return best ?? flightAssumption(gateway, t.airports, rules.originAirports[0] ?? '', {});
+}
+
+function fromPair(pair: FlightPair, t: Pick<TransfersFile, 'originsData'>, rules: Pick<TripRules, 'assumeConnections' | 'connectionExtraMin'>): FlightAssumption {
+  if (pair.basis === 'anchor') return { minutes: pair.min, source: 'anchor', connection: pair.connectionLikely ? 'included' : null, extraMin: 0 };
+  if (!pair.connectionLikely) return { minutes: pair.min, source: 'estimate', connection: null, extraMin: 0 };
+  if (rules.assumeConnections === false) return { minutes: pair.min, source: 'estimate', connection: 'off', extraMin: 0 };
+  const extra = connectionExtra(rules, t);
+  return { minutes: pair.min + extra, source: 'estimate', connection: 'added', extraMin: extra };
+}
+
+/**
+ * The built-in London table (kept so the planner works for London when the origins file does not load).
+ * `origin` is the first origin airport; any other origin gets no assumption (null): London times are never reused.
+ * `overrides` are the user's own numbers.
  */
 export function flightAssumption(
   gateway: string,
@@ -116,7 +170,9 @@ export function flightAssumption(
 export const FLIGHT_SOURCE_TEXT: Record<FlightSource, string> = {
   you: 'your number',
   assumption: 'assumption, not a schedule',
+  anchor: 'our own estimate, not a schedule',
   estimate: 'estimated from the distance, not a schedule',
+  local: 'no flight needed',
 };
 
 /** Hand-off sites. Plain home-page links: no query, no affiliate parameters, nothing about the user. */

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getPrefs, reloadPrefs, toggleFavourite } from '../lib/prefs';
 import { createApp } from '../app';
 import { parseHash, buildHash } from '../lib/router';
 import { fixtureResorts, fixtureStore, makeResort } from '../testing/outlookFixture';
@@ -15,7 +16,7 @@ const flush = async () => {
 };
 const NOW = Date.parse('2026-11-30T18:30:00Z');
 
-async function mount(initial: { region?: string | null; sort?: 'best' | 'snow' | 'name' | null; past?: boolean | null } = {}, store = fixtureStore()) {
+async function mount(initial: { region?: string | null; sort?: 'best' | 'snow' | 'name' | null; past?: boolean | null; date?: string | null } = {}, store = fixtureStore()) {
   const hashes: string[] = [];
   const session: Session = { day: 0, region: null };
   const view = createOutlookView({ store, session, replaceHash: (x) => hashes.push(x), now: () => NOW }, { region: null, sort: null, past: null, ...initial });
@@ -23,7 +24,12 @@ async function mount(initial: { region?: string | null; sort?: 'best' | 'snow' |
   await flush();
   return { view, el: view.el, hashes };
 }
+beforeEach(() => {
+  localStorage.clear();
+  reloadPrefs();
+});
 const rowNames = (el: HTMLElement) => [...el.querySelectorAll('tbody tr[data-resort-id] th a')].map((a) => a.textContent);
+const click = (el: Element | null) => (el as HTMLElement).click();
 const change = (sel: HTMLSelectElement | HTMLInputElement, v?: string) => {
   if (v !== undefined) sel.value = v;
   sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -49,13 +55,13 @@ describe('outlook view', () => {
     const links = row.querySelectorAll<HTMLAnchorElement>('td a');
     expect(links).toHaveLength(10);
     const tomorrow = links[4] as HTMLAnchorElement;
-    expect(tomorrow.getAttribute('href')).toBe('#/resort/kiroro?day=+1');
-    expect(tomorrow.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, Tomorrow, Tue 1 Dec local date: score 10, poor, settled powder, powder day in 35 % of ensemble members (mid band).');
+    expect(tomorrow.getAttribute('href')).toBe('#/resort/kiroro?date=2026-12-01');
+    expect(tomorrow.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, Tomorrow, Tue 1 Dec local date: score 10, poor, settled powder, in 4 of 10 forecast runs, a powder day (mid mountain).');
     const d5 = links[5] as HTMLAnchorElement;
-    expect(d5.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8 cm new snow, low confidence.');
+    expect(d5.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8\u00a0cm new snow, not very sure.');
     expect(d5.textContent).toContain('62');
-    expect(d5.textContent).toContain('8 cm');
-    expect(d5.textContent).toContain('low conf.');
+    expect(d5.textContent).toContain('8\u00a0cm');
+    expect(d5.textContent).toContain('not very sure');
     expect(row.querySelector('th a')?.getAttribute('href')).toBe('#/resort/kiroro');
   });
   it('shows each resort\'s own local date in its cells', async () => {
@@ -75,23 +81,24 @@ describe('outlook view', () => {
     const row = el.querySelector('tr[data-resort-id="kiroro"]') as HTMLElement;
     const tags = [...row.querySelectorAll('.og-ens')];
     expect(tags).toHaveLength(1);
-    expect(tags[0]?.textContent).toBe('35 % of members');
-    expect(tags[0]?.getAttribute('title')).toBe('Powder day in 35 % of ensemble members (mid band)');
+    expect(tags[0]?.textContent).toBe('4 of 10 runs');
+    expect(tags[0]?.getAttribute('title')).toBe('In 4 of 10 forecast runs, a powder day (mid mountain)');
     const link = tags[0]?.closest('a');
-    expect(link?.querySelector('[data-cell-name]')?.textContent).toContain('powder day in 35 % of ensemble members (mid band)');
+    expect(link?.querySelector('[data-cell-name]')?.textContent).toContain('in 4 of 10 forecast runs, a powder day (mid mountain)');
   });
   it('works with no probability index', async () => {
     const { el } = await mount({}, fixtureStore(fixtureResorts(), null));
     expect(el.querySelectorAll('.og-ens')).toHaveLength(0);
     expect(el.querySelectorAll('td a')).toHaveLength(40);
+    expect(el.querySelectorAll('.og-chip-link')).toHaveLength(40);
   });
   it('prints the summary, the standing lines and the data age', async () => {
     const { el } = await mount();
-    expect(el.querySelector('.og-summary')?.textContent).toMatch(/^Best day ahead: Asahidake on Sun 6 Dec local date \(score 95\)\. 3 resorts reach 60 or more/);
+    expect(el.querySelector('.og-summary')?.textContent).toMatch(/^Best day ahead: Asahidake on Sun 6 Dec \(score 95\)\. 3 resorts reach 60 or more/);
     const text = el.textContent ?? '';
     expect(text).toContain('Powder quality for skiing. Not a safety rating. Not lift status.');
     expect(text).toContain('Read the avalanche bulletin first.');
-    expect(text).toContain('the best-scoring elevation band and aspect at 09:00 local time that day');
+    expect(text).toContain('the best-scoring height and facing at 09:00 local time');
     expect(el.querySelector('.age-line')?.textContent).toMatch(/^Updated/);
   });
   it('sorts and filters from the controls and keeps the state in the hash', async () => {
@@ -101,8 +108,9 @@ describe('outlook view', () => {
     expect(rowNames(el)).toEqual(['Asahidake', 'Kiroro', 'Chamonix', 'Shorty']);
     change(el.querySelector('#og-sort') as HTMLSelectElement, 'snow');
     expect(hashes.at(-1)).toBe('#/outlook?sort=snow');
-    change(el.querySelector('#og-region') as HTMLSelectElement, 'french-alps');
+    click(el.querySelector('.region-chips [data-value="french-alps"]'));
     expect(hashes.at(-1)).toBe('#/outlook?region=french-alps&sort=snow');
+    expect(getPrefs().lastRegion).toBe('french-alps');
     expect(rowNames(el)).toEqual(['Chamonix', 'Shorty']);
     expect(el.querySelector('.og-summary')?.textContent).toContain('Chamonix on');
     change(el.querySelector('#og-sort') as HTMLSelectElement, 'best');
@@ -110,7 +118,7 @@ describe('outlook view', () => {
   });
   it('starts from the hash state', async () => {
     const { el } = await mount({ region: 'hokkaido', sort: 'name', past: false });
-    expect((el.querySelector('#og-region') as HTMLSelectElement).value).toBe('hokkaido');
+    expect(el.querySelector('.region-chips [aria-checked=true]')?.textContent).toBe('Hokkaido');
     expect((el.querySelector('#og-sort') as HTMLSelectElement).value).toBe('name');
     expect((el.querySelector('#og-past') as HTMLInputElement).checked).toBe(false);
     expect(rowNames(el)).toEqual(['Asahidake', 'Kiroro']);
@@ -146,6 +154,60 @@ describe('outlook view', () => {
   });
 });
 
+describe('week ahead on a phone and the new controls', () => {
+  it('is titled Week ahead and has the List | Week ahead switch with Week ahead current', async () => {
+    const { el, view } = await mount();
+    expect(view.title).toBe('Week ahead');
+    expect(el.querySelector('h1')?.textContent).toBe('Week ahead');
+    expect([...el.querySelectorAll('.home-switch-item')].map((i) => i.textContent)).toEqual(['List', 'Week ahead']);
+    expect(el.querySelector('.home-switch [data-view=week]')?.getAttribute('aria-current')).toBe('page');
+    expect(el.querySelector('.home-switch [data-view=list]')?.getAttribute('href')).toBe('#/');
+  });
+  it('has a card per resort with a row of day chips, best first, as well as the table', async () => {
+    const { el } = await mount({ past: false });
+    const cards = [...el.querySelectorAll<HTMLElement>('.og-card')];
+    expect(cards.map((c) => c.dataset.resortId)).toEqual(['asahidake', 'chamonix', 'kiroro', 'short']);
+    const kiroro = cards[2] as HTMLElement;
+    expect(kiroro.querySelector('.og-card-name')?.textContent).toBe('Kiroro');
+    expect(kiroro.querySelector('.og-card-meta')?.textContent).toBe('Hokkaido · Best Wed 2');
+    const chips = [...kiroro.querySelectorAll('.og-chips > li')];
+    expect(chips).toHaveLength(7);
+    expect(chips[0]?.querySelector('.og-chip-wd')?.textContent).toBe('Today');
+    expect(chips[2]?.querySelector('.og-chip-wd')?.textContent).toBe('Wed 2');
+    expect(chips[2]?.querySelector('.score-chip')?.textContent).toBe('62');
+    expect(chips[2]?.querySelector('.og-chip-snow')?.textContent).toBe('8\u00a0cm');
+    expect(chips[2]?.querySelector('a')?.getAttribute('href')).toBe('#/resort/kiroro?date=2026-12-02');
+    expect(chips[2]?.querySelector('[data-cell-name]')?.textContent).toContain('Kiroro, In 2 days');
+    expect(kiroro.querySelector('.fav-btn')).not.toBeNull();
+    // A day the resort has no data for is a dash, still a link.
+    expect([...(cards[3] as HTMLElement).querySelectorAll('.og-chips > li')].at(-1)?.textContent).toBe('Shorty, In 6 days: no data.–');
+  });
+  it('marks the shared day and keeps it in the address', async () => {
+    const { el, hashes } = await mount({ date: '2026-12-02' });
+    expect(el.querySelectorAll('.og-chips .og-picked').length).toBe(4);
+    expect(el.querySelectorAll('td.og-picked').length).toBeGreaterThan(0);
+    change(el.querySelector('#og-sort') as HTMLSelectElement, 'name');
+    expect(hashes.at(-1)).toBe('#/outlook?sort=name&date=2026-12-02');
+    expect(el.querySelector('.home-switch [data-view=list]')?.getAttribute('href')).toBe('#/?date=2026-12-02');
+  });
+  it('filters to My resorts once something is starred, and drops back when the last star goes', async () => {
+    const { el } = await mount();
+    expect([...el.querySelectorAll('.region-chips [role=radio]')].map((c) => c.textContent)).toEqual(['All', 'Hokkaido', 'French Alps']);
+    toggleFavourite('kiroro');
+    expect([...el.querySelectorAll('.region-chips [role=radio]')].map((c) => c.textContent)).toEqual(['All', 'My resorts', 'Hokkaido', 'French Alps']);
+    click(el.querySelector('.region-chips [data-value="my"]'));
+    expect(rowNames(el)).toEqual(['Kiroro']);
+    expect(el.querySelectorAll('.og-card')).toHaveLength(1);
+    toggleFavourite('kiroro');
+    expect(rowNames(el)).toEqual(['Asahidake', 'Kiroro', 'Chamonix', 'Shorty']);
+  });
+  it('says plainly when a region has nothing', async () => {
+    const { el } = await mount({ region: 'my' });
+    expect(rowNames(el)).toEqual(['Asahidake', 'Kiroro', 'Chamonix', 'Shorty']);
+    expect(el.querySelector('.region-chips [aria-checked=true]')?.textContent).toBe('All');
+  });
+});
+
 describe('outlook routing', () => {
   it('round-trips the hash', () => {
     const r = parseHash('#/outlook?region=tohoku&sort=snow&past=0');
@@ -162,14 +224,13 @@ describe('outlook routing', () => {
     app.render();
     await flush();
     // The literal navigation labels are asserted once, in render.test.ts (the shell's own test).
-    expect(root.querySelector('.site-nav a[aria-current="page"]')?.getAttribute('href')).toBe('#/outlook');
     expect(rowNames(root)).toEqual(['Asahidake', 'Kiroro', 'Chamonix', 'Shorty']);
     expect((root.querySelector('#og-sort') as HTMLSelectElement).value).toBe('snow');
     location.hash = '#/';
     app.render();
     await flush();
-    expect(root.querySelector('a.outlook-link')?.textContent).toBe('See all days at once: Outlook');
-    expect(root.querySelector('a.outlook-link')?.getAttribute('href')).toBe('#/outlook');
+    expect(root.querySelector('.home-switch [data-view=week]')?.textContent).toBe('Week ahead');
+    expect(root.querySelector('.home-switch [data-view=week]')?.getAttribute('href')).toBe('#/outlook?date=2026-11-30');
     app.destroy();
   });
   it('keeps a resort with no days at all from breaking the table', async () => {

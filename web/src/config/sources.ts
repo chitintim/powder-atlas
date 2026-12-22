@@ -20,7 +20,7 @@
  * the terrain is coarser. Basemap: OpenFreeMap only. VersaTiles
  * (https://tiles.versatiles.org/assets/styles/colorful/style.json) is the documented
  * manual fallback: change BASEMAP_STYLE_URL; it is not switched automatically.
- * Licences are unconfirmed; see TODOs.
+ * The licence terms of the two terrain sources have not been independently confirmed.
  */
 
 export const BASEMAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -44,7 +44,7 @@ export const DEM: DemSource = {
   encoding: 'terrarium',
   tileSize: 512,
   maxzoom: 15,
-  // TODO confirm
+  // Attribution wording as the provider asks for it, as far as we know; not independently confirmed.
   attribution: 'Terrain: <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">© Mapterhorn</a>',
 };
 
@@ -53,18 +53,13 @@ export const DEM_FALLBACK: DemSource = {
   encoding: 'terrarium',
   tileSize: 256,
   maxzoom: 15,
-  // TODO confirm
+  // Attribution wording as the provider asks for it, as far as we know; not independently confirmed.
   attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen / AWS Terrain Tiles</a> (SRTM, GMTED, ETOPO1 and others)',
 };
 
 /** Runs and lifts in the 3D view. */
 export const RUNS_ATTRIBUTION =
   'Runs and lifts: <a href="https://openskimap.org" target="_blank" rel="noopener">OpenSkiMap</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL)';
-
-/** Basemap attribution is supplied by the OpenFreeMap style itself; kept here for the footer. */
-// TODO confirm
-export const BASEMAP_ATTRIBUTION =
-  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 
 /** Footer attribution slots. Plain text and links only; the map's own control shows the live attributions. */
 export interface AttributionLink {

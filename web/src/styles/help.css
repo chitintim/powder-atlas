@@ -1,0 +1,34 @@
+/* Inline help for a term: a button that looks like a dotted-underline word, and a small panel under it. Tokens only. */
+.help-term { position: relative; display: inline; }
+.help-btn {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 var(--sp-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.help-btn[aria-expanded='true'] { background: var(--color-tint-strong); border-radius: var(--r-control); }
+.help-pop {
+  display: block;
+  margin: var(--sp-2) 0;
+  padding: var(--sp-3) var(--sp-4);
+  max-width: var(--prose);
+  border-radius: var(--r-control);
+  background: var(--color-tint);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-body);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.help-pop[hidden] { display: none; }

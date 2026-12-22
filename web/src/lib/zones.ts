@@ -13,7 +13,8 @@
 import { ASPECTS, BAND_KEYS, type Aspect, type BandKey, type Cell, type ImageCorners } from '../data/types';
 import { BAND_LABELS, readScore } from './classes';
 import { scoreStep } from './scoreScale';
-import { ASPECT_WORD, UNKNOWN_COLOR } from './terrainRuns';
+import { UNKNOWN_COLOR } from './terrainRuns';
+import { facing } from './verdict';
 
 export const ZONE_CODE_COUNT = BAND_KEYS.length * ASPECTS.length;
 
@@ -130,9 +131,9 @@ export function zoneAt(lon: number, lat: number, raster: ZoneRasterData): ZoneHi
   return decodeZoneCode(zoneCodeAt(raster.rgba, raster.width, raster.height, p.x, p.y));
 }
 
-/** "Top band, north-east facing — score 62, settled powder, good": the same words as the rose (`readScore().text`), so a poor score never reads as a bare class. */
+/** "Upper mountain, north-east-facing — score 62, settled powder, good": the same words as the rose (`readScore().text`), so a poor score never reads as a bare class. */
 export function zoneReadout(hit: ZoneHit, cell: Cell | null): string {
-  const where = `${BAND_LABELS[hit.band]} band, ${ASPECT_WORD[hit.aspect]} facing`;
+  const where = `${BAND_LABELS[hit.band]}, ${facing(hit.aspect)}`;
   if (!cell) return `${where} — no score for this day`;
   const reading = readScore(cell.class, scoreStep(cell.score).label, cell.powder_depth_cm);
   // A dry or unknown cell keeps its short name: its full text is a sentence, and it carries no scale word.

@@ -7,7 +7,7 @@ export const CLASS_LABELS: Record<SnowClass, string> = {
   settled_powder: 'Settled powder',
   wind_affected: 'Wind affected',
   wind_slab: 'Wind-packed snow',
-  dust_on_crust: 'Dust on crust',
+  dust_on_crust: 'Thin new snow on a crust',
   sun_crust: 'Sun crust',
   melt_freeze_crust: 'Melt-freeze crust',
   rain_crust: 'Rain crust',
@@ -45,12 +45,14 @@ export const FLAG_LABELS: Record<Flag, string> = {
   rain_snow_line_near: 'Rain-snow line near',
 };
 
-/** Confidence is a text label everywhere it is shown, never colour alone. */
+/** The explanation behind "How sure" (the data calls it confidence). */
 export const CONFIDENCE_HELP =
-  'Confidence says how far to trust a day. It is based on how far ahead the day is, and on how closely two weather models agree about it. It is not a probability.';
+  '"How sure" says how far to trust a day. It is based on how far ahead the day is, and on how closely two weather models agree about it. It is about the weather forecast only. The powder score itself has never been checked against how skiing felt. It is not a probability.';
 
-export function confidenceText(c: string): string {
-  return `Confidence: ${c}`;
+/** The plain version of confidence for lists: "How sure" (product vocabulary). */
+const SURE_TEXT: Record<string, string> = { low: 'Not very sure', medium: 'Fairly sure', high: 'Pretty sure' };
+export function sureText(c: string | null | undefined): string | null {
+  return c ? (SURE_TEXT[c] ?? null) : null;
 }
 
 export const COMPONENT_INFO: Record<ComponentKey, { label: string; help: string }> = {
@@ -65,13 +67,16 @@ export const COMPONENT_INFO: Record<ComponentKey, { label: string; help: string 
 export const REGION_LABELS: Record<string, string> = {
   hokkaido: 'Hokkaido',
   tohoku: 'Tohoku',
-  'niigata-nagano': 'Niigata–Nagano',
+  'niigata-nagano': 'Nagano & Niigata',
   'french-alps': 'French Alps',
-  'benchmark-us': 'Benchmarks',
+  'benchmark-us': 'Utah (USA)',
+  /** Not a real region: the home and Week-ahead filter for the resorts the visitor has starred. */
+  my: 'My resorts',
 };
 export const REGION_ORDER = ['hokkaido', 'tohoku', 'niigata-nagano', 'french-alps', 'benchmark-us'];
 
-export const BAND_LABELS = { base: 'Base', mid: 'Mid', top: 'Top' } as const;
+/** The three heights, as a heading or a table cell (lower case in sentences: `verdict.BAND_WORDS`). */
+export const BAND_LABELS = { base: 'Lower mountain', mid: 'Mid mountain', top: 'Upper mountain' } as const;
 
 export function regionLabel(id: string): string {
   return REGION_LABELS[id] ?? id;
@@ -81,7 +86,7 @@ export function regionLabel(id: string): string {
 export const SCORE_CAPTION = 'Powder quality for skiing. Not a safety rating. Not lift status.';
 /** What the model leaves out, kept next to the rose. */
 export const LIMITS_LINE =
-  'The model does not know track-out, lift status or base depth. Snowfall comes from one forecast grid cell and is the same at every height. Terrain shading shows sun direction, not shadows cast by other mountains.';
+  'The model does not know track-out, lift status or base depth. Snowfall comes from one square of the weather model’s grid and is the same at every height. Terrain shading shows sun direction, not shadows cast by other mountains.';
 export const DRY_TEXT = 'No fresh snow in the last days. We do not know the state of the old snow.';
 export const NO_DATA_CLASS_TEXT = 'No fresh snow data';
 

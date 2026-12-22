@@ -162,7 +162,7 @@ describe('layer order and terrain', () => {
     expect(TERRAIN_EXAGGERATION).toBe(1.3);
     expect(MAX_PITCH).toBe(75);
     expect(fake.options.maxPitch).toBe(75);
-    expect(fake.terrain).toMatchObject({ source: 'dem', exaggeration: 1.3 });
+    expect(fake.terrain).toMatchObject({ source: 'dem-terrain', exaggeration: 1.3 });
   });
 
   it('adds a colour-relief tint from the band elevations, and carries on without it when unsupported', async () => {

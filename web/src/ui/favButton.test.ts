@@ -11,11 +11,17 @@ describe('createFavButton', () => {
     const btn = createFavButton('kiroro', 'Kiroro');
     document.body.append(btn);
     expect(btn.getAttribute('aria-pressed')).toBe('false');
-    expect(btn.getAttribute('aria-label')).toBe('Add Kiroro to my resorts');
+    expect(btn.getAttribute('aria-label')).toBe('Keep Kiroro in My resorts');
     btn.click();
     expect(isFavourite('kiroro')).toBe(true);
     expect(btn.getAttribute('aria-pressed')).toBe('true');
-    expect(btn.getAttribute('aria-label')).toBe('Remove Kiroro from my resorts');
+    expect(btn.getAttribute('aria-label')).toBe('Keep Kiroro in My resorts');
+    toggleFavourite('kiroro');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+  });
+  it('lets go of a star that has left the page', () => {
+    const btn = createFavButton('kiroro', 'Kiroro');
+    toggleFavourite('hakuba');
     toggleFavourite('kiroro');
     expect(btn.getAttribute('aria-pressed')).toBe('false');
   });

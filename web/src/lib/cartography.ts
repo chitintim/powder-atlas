@@ -4,6 +4,7 @@
  * No DOM and no MapLibre, so all of it is tested directly.
  */
 import type { FeatureCollection, Feature } from '../data/types';
+import { fmtLength } from './units';
 
 // ---- difficulty colours -----------------------------------------------------------
 
@@ -144,7 +145,7 @@ export function reliefStops(elev: { base: number; mid: number; top: number }, da
 /** The short explanation under the map. `resolutionM` is the terrain-model resolution, or null when unknown. */
 export function mapExplainer(resolutionM: number | null): string[] {
   return [
-    'Each coloured patch is the score of its elevation band and facing direction, for the day you picked, on a 30° reference slope. It is a model of snow quality, not a statement about avalanche conditions, closures or whether terrain is controlled.',
-    `Slopes gentler than 8 degrees, and ground far below the base or above the top, are left uncoloured. The patches come from a terrain model of ${resolutionM !== null ? `about ${Math.max(1, Math.round(resolutionM))} m resolution` : 'limited resolution'}, so small features are smoothed out.`,
+    'Each coloured patch is the score of its height on the mountain and its facing, for the day you picked, on a 30° reference slope. It is a model of snow quality, not a statement about avalanche conditions, closures or whether terrain is controlled.',
+    `Slopes gentler than 8 degrees, and ground far below the base or above the top, are left uncoloured. The patches come from a terrain model of ${resolutionM !== null ? `about ${fmtLength(Math.max(1, Math.round(resolutionM)))} resolution` : 'limited resolution'}, so small features are smoothed out.`,
   ];
 }

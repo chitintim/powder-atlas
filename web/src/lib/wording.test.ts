@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { rawSample } from '../testing/sampleFixtures';
 import { createAboutView } from '../views/about';
+import sampleModel from '../../dev-data/sample-data/model.json';
+import { validateModel } from '../data/modelFile';
+import { renderModel } from '../views/model';
+import { ACCURACY_LONG, ACCURACY_SHORT, SEASON_CAVEAT } from '../views/trip';
+import { resultSummary } from '../views/tripResults';
+import { LOOSEN_ALL } from './trip/fit';
 import { NOT_MODELLED } from '../views/provenance';
+import { GLOSSARY } from './glossary';
+import { createPrefsControl } from '../ui/prefsControl';
 import { CLASS_HELP, CLASS_LABELS, COMPONENT_INFO, CONFIDENCE_HELP, FLAG_LABELS } from './classes';
 
 /** Ruling M14: our own words never borrow avalanche-forecast terms. */
@@ -35,6 +43,23 @@ describe('our own wording (M14)', () => {
     const texts = [...el.querySelectorAll('h1, h2, p, li')].map((n) => n.textContent ?? '');
     expect(texts.length).toBeGreaterThan(10);
     expect(hits(texts)).toEqual([]);
+  });
+  it('the glossary and the settings text avoid them', () => {
+    const texts = Object.values(GLOSSARY).flatMap((e) => [e.label, e.text]);
+    expect(texts.length).toBeGreaterThan(40);
+    expect(hits(texts)).toEqual([]);
+    expect(hits([createPrefsControl().textContent ?? ''])).toEqual([]);
+  });
+  it('the geeky page’s own words, the trip notes and the trip result words avoid them', () => {
+    const page = renderModel(validateModel(sampleModel), false);
+    page.querySelector('.mdl-standing')?.remove();
+    const texts = [...page.querySelectorAll('h1, h2, h3, p, li')].map((n) => n.textContent ?? '');
+    expect(texts.length).toBeGreaterThan(10);
+    expect(hits([...texts, ACCURACY_SHORT, ACCURACY_LONG, SEASON_CAVEAT, LOOSEN_ALL.label, resultSummary({ fits: [], doesNotFit: [], hasForecast: true })])).toEqual([]);
+  });
+  it('nor do the glossary, About or the geeky page advise going', () => {
+    const texts = [...Object.values(GLOSSARY).map((e) => e.text), createAboutView().el.textContent ?? '', renderModel(validateModel(sampleModel), false).textContent ?? ''];
+    expect(texts.filter((t) => /worth skiing|day to chase|you should go|go skiing now/i.test(t))).toEqual([]);
   });
   it('sample why-sentences and headlines avoid them', () => {
     const texts: string[] = [];

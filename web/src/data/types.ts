@@ -49,8 +49,6 @@ export const CONFIDENCES = ['low', 'medium', 'high'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
 
 /** Days a full file holds: 3 past, today, 6 forecast (contract, "Grid"). A resort may have fewer; the UI tolerates that. */
-export const PAST_DAYS = 3;
-export const FORECAST_DAYS = 6;
 export const RESORT_STATUSES = ['ok', 'stale'] as const;
 export type ResortStatus = (typeof RESORT_STATUSES)[number];
 
@@ -216,7 +214,7 @@ export interface RegistryResort {
 }
 
 /**
- * Placeholder for the avalanche stage (D10). A later agent replaces this with the real shape.
+ * The minimum an avalanche bulletin entry carries (D10); sources may add fields.
  * The UI treats any non-null value as "data present" and shows only the fields below.
  */
 export interface AvalancheBulletin {
@@ -486,7 +484,8 @@ export interface ProbabilityBandDay {
 
 export interface ProbabilityDay {
   date: string;
-  kind: ProbDayKind;
+  /** `today` or `forecast` in the file; the store relabels it from the clock, so it can become `past`. */
+  kind: ProbDayKind | 'past';
   per_band: ProbabilityBandDay[];
 }
 

@@ -10,7 +10,8 @@ vi.mock('../map/homeMap', () => {
 });
 
 const flush = async () => {
-  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+  // The resort page is its own chunk: give it time to load and draw.
+  for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 5));
 };
 const GEN = Date.parse('2026-11-30T16:00:00Z');
 const HOUR = 3_600_000;
@@ -118,14 +119,14 @@ describe('avalanche and score notices (MAJOR 7)', () => {
     expect(root.querySelectorAll('.home-notice')).toHaveLength(1);
     expect(root.querySelector('.home-notice')?.textContent).toContain('Read the avalanche bulletin first.');
     expect(root.querySelector('.rank-list')?.textContent).not.toContain('avalanche bulletin');
-    expect(root.querySelector('.map-pane .score-caption')?.textContent).toBe('Powder quality for skiing. Not a safety rating. Not lift status.');
+    expect(root.querySelector('.home-legend .score-caption')?.textContent).toBe('Powder quality for skiing. Not a safety rating. Not lift status.');
   });
-  it('the rose has the caption and an always-visible limits line linking to Sources and limits', async () => {
+  it('the rose has the caption and an always-visible limits line linking to Data and limits', async () => {
     const root = await mountAt('#/resort/kiroro');
     expect(root.querySelector('.score-caption')?.textContent).toContain('Not a safety rating');
     const line = root.querySelector('.limits-line') as HTMLElement;
     expect(line.textContent).toMatch(/track-out, lift status or base depth/);
-    expect(line.textContent).toMatch(/one forecast grid cell/);
+    expect(line.textContent).toMatch(/one square of the weather model’s grid/);
     expect(line.textContent).toMatch(/shadows cast by other mountains/);
     (line.querySelector('a') as HTMLElement).click();
     expect(document.activeElement?.id).toBe('prov-heading');
@@ -154,15 +155,15 @@ describe('rose focus and live regions (MAJOR 4, 13)', () => {
   });
   it('the why panel is not a live region; one short polite line is announced after the last move', async () => {
     const root = await mountAt('#/resort/kiroro');
-    expect(root.querySelector('.why-panel')?.hasAttribute('aria-live')).toBe(false);
-    expect(root.querySelector('.why-wrap .visually-hidden:is(h3)')).toBeNull();
-    const status = root.querySelector('.why-wrap [role=status]') as HTMLElement;
+    expect(root.querySelector('.resort-why .why-panel')?.hasAttribute('aria-live')).toBe(false);
+    expect(root.querySelector('.resort-why .why-panel .visually-hidden:is(h3), .resort-why [aria-live], .resort-why [role=status]')).toBeNull();
+    const status = root.querySelector('.resort-where [role=status]') as HTMLElement;
     expect(status.getAttribute('aria-live')).toBe('polite');
     const cell = root.querySelector('.rose-cell[data-band="top"][data-aspect="N"]') as SVGElement;
     for (let i = 0; i < 3; i++) cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     expect(status.textContent).toBe('');
     await new Promise((r) => setTimeout(r, 500));
-    expect(status.textContent).toMatch(/^Top, [a-z-]+\. \d+, [a-z ]+\. .+\.$/);
+    expect(status.textContent).toMatch(/^Upper mountain, [a-z-]+\. \d+, [a-z ]+\. .+\.$/);
   });
   it('the home page announces a day change politely', async () => {
     const root = await mountAt('#/');
@@ -206,7 +207,7 @@ describe('dry spells and unknown cells (MAJOR 16)', () => {
       c.powder_depth_cm = 0;
     }
     const root = await mountAt('#/resort/kiroro', { store });
-    expect(root.querySelector('.best-line')?.textContent).toContain('No fresh snow in the last days');
+    expect(root.querySelector('.best-line')?.textContent).toContain('no fresh snow');
     expect(root.querySelector('.best-line')?.textContent).not.toMatch(/good|fair|poor/);
     expect(root.querySelector('.why-class')?.textContent).toContain('No fresh snow');
     expect(root.querySelector('.rose-cell')?.getAttribute('aria-label')).toMatch(/no fresh snow/);

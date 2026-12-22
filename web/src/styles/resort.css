@@ -1,28 +1,70 @@
 /* Resort page: hero, sticky bar, rose, why panel. Tokens only. */
-.resort-hero .stat-row { margin-top: var(--sp-5); }
 .stat .score-chip { height: var(--sp-6); min-width: var(--sp-6); }
 .stat-value .stat-class { font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--color-text); }
-.hero-link { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); }
-.hero-link a { display: inline-flex; align-items: center; min-height: var(--hit); }
+.hero-link { margin: 0; font-size: var(--fs-sm); }
+.hero-link a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .resort-body > .stale-banner, .resort-body > .note { margin-bottom: var(--sp-4); }
 
-.subbar { display: flex; flex-direction: column; gap: var(--sp-2); padding-block: var(--sp-2); margin-bottom: var(--sp-5); min-width: 0; }
+/* The week strip: sticky on every screen width, so changing the day never needs a scroll back up. */
+.subbar { display: flex; flex-direction: column; gap: var(--sp-2); padding-block: var(--sp-2); margin-bottom: var(--sp-3); min-width: 0; }
 .subbar .controls { margin: 0; }
 .subbar .day-strip-wrap { flex: 1 1 100%; }
-.subbar-chips { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; }
-.subbar-chips::-webkit-scrollbar { display: none; }
-.subbar-chips .chip-link { flex: none; min-height: var(--sp-6); }
 .subbar .day-btn { min-height: var(--sp-7); }
-@media (min-width: 45rem) {
-  :root.has-subbar { --scroll-offset: calc(var(--header-h) + var(--subbar-h) + var(--sp-4)); }
-  .subbar {
-    position: sticky; top: var(--header-h); z-index: 30;
-    margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
-    background: color-mix(in srgb, var(--color-bg) 86%, transparent);
-    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--color-hairline);
-  }
+:root.has-subbar { --scroll-offset: calc(var(--header-h) + var(--sp-8) + var(--sp-2)); }
+.subbar {
+  position: sticky; top: var(--header-h); z-index: 30;
+  margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
+  background: color-mix(in srgb, var(--color-bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-hairline);
 }
+/* The jump chips wrap instead of scrolling, so the day strip is the only sideways scroller on the page. */
+.resort-chips { margin-bottom: var(--sp-5); }
+.subbar-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.subbar-chips .chip-link { flex: none; min-height: var(--tap); }
+
+/* hero: kept short, so the week strip starts in the first screen of a phone */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
+.crumbs a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.crumbs .eyebrow { margin: 0; }
+.page-head.resort-hero { padding-block: 0 var(--sp-2); }
+.page-head.resort-hero h1 { margin-bottom: var(--sp-2); max-width: none; }
+.resort-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+.resort-share-status { margin: 0 0 var(--sp-2); min-height: 0; }
+.resort-share-status:empty { display: none; }
+.resort-hero .stat-row { gap: var(--sp-2); margin: 0; }
+.resort-hero .stat { gap: 0; padding: var(--sp-2) var(--sp-3); }
+.resort-hero .resort-verdict { font-size: var(--fs-md); margin: var(--sp-2) 0 var(--sp-1); }
+.resort-sure { margin: 0; max-width: var(--prose); font-size: var(--fs-sm); }
+.resort-facts { margin-bottom: var(--sp-4); }
+.resort-facts p { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); color: var(--color-muted); }
+
+/* where on the mountain */
+.resort-best { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--color-text); }
+.resort-picker { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.resort-picker-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.resort-pick {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
+  min-width: var(--tap); min-height: var(--tap); padding: 0 var(--sp-3);
+  font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--color-text);
+  background: transparent; border: 1px solid var(--color-control-border); border-radius: var(--r-pill); cursor: pointer;
+}
+.resort-pick:hover { background: var(--color-tint-strong); }
+.resort-pick[aria-pressed='true'] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-contrast); }
+.resort-pick-facing { flex-direction: column; gap: 0; padding: 0 var(--sp-2); line-height: var(--lh-head); }
+.resort-pick-score { font-size: var(--fs-xs); font-weight: var(--fw-strong); }
+.resort-selected { margin: 0 0 var(--sp-3); font-weight: var(--fw-medium); }
+.resort-table-details { margin: var(--sp-3) 0; }
+
+/* spoilers, why, data */
+.resort-spoiler-list { margin: 0 0 var(--sp-3); padding-left: var(--sp-5); max-width: var(--prose); }
+.resort-spoiler-list li { margin: var(--sp-2) 0; }
+.resort-spoilers-none { margin: 0 0 var(--sp-3); }
+.resort-spoilers-note, .resort-spoilers-rules, .resort-spoilers-scope { color: var(--color-muted); max-width: var(--prose); }
+.resort-spoilers-scope a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.resort-why-lead { margin: 0 0 var(--sp-2); }
+.resort-ground { margin: var(--sp-4) 0; }
+.resort-ground-list { margin: 0 0 var(--sp-2); padding-left: var(--sp-5); }
 
 .day-headline { font-size: var(--fs-lg); font-weight: var(--fw-medium); letter-spacing: var(--track-head); line-height: var(--lh-head); margin: 0 0 var(--sp-2); max-width: var(--prose); }
 .best-line { margin: 0 0 var(--sp-1); }
@@ -35,15 +77,15 @@
 .rose-shape { stroke: var(--color-control-border); stroke-width: 1; transition: stroke-width var(--ease); }
 .rose-cell:hover .rose-shape { stroke-width: 2; }
 .rose-cell.is-selected .rose-shape { stroke: var(--color-text); stroke-width: 3; }
-.rose-cell:focus-visible .rose-shape { stroke: var(--color-focus); stroke-width: 4; }
+.rose-cell:focus-visible .rose-shape { stroke: var(--color-text); stroke-width: 5; }
 .rose-num { font: var(--fw-strong) var(--fs-md) var(--font-sans); font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
 .rose-aspect { font: var(--fw-strong) var(--fs-lg) var(--font-sans); fill: var(--color-text); }
 .rose-key { font: var(--fw-regular) var(--fs-md) var(--font-sans); fill: var(--color-muted); }
-.rose-selection { fill: none; stroke: var(--color-text); stroke-width: 3; pointer-events: none; }
-.rose-selection.is-focus { stroke: var(--color-focus); stroke-width: 4; }
+.rose-selection { fill: none; stroke: var(--color-text); stroke-width: 5; pointer-events: none; }
+.rose-selection-inner { fill: none; stroke: var(--color-surface); stroke-width: 2; pointer-events: none; }
+.rose-selection-inner.is-focus { stroke-dasharray: 6 3; }
 .rose-caption { font-size: var(--fs-sm); color: var(--color-muted); margin-top: var(--sp-3); }
 .rose-rings { margin-top: var(--sp-1); }
-.why-wrap { min-width: 0; }
 .why-panel { overflow-wrap: anywhere; }
 .why-title { margin-bottom: var(--sp-3); }
 .why-score { display: flex; gap: var(--sp-4); align-items: center; margin-bottom: var(--sp-4); }
@@ -67,4 +109,12 @@
 
 @media (max-width: 30rem) {
   .why-score { flex-wrap: wrap; }
+}
+.prov-more { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
+.prov-more a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+/* A short window (400 % zoom, a phone on its side): the strip scrolls away with the page. */
+@media (max-height: 30rem) {
+  .subbar { position: static; }
+  :root.has-subbar { --scroll-offset: calc(var(--header-h) + var(--sp-4)); }
 }
