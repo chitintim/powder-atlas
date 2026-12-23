@@ -370,7 +370,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   });
 
   // The basemap's road and shield labels go as soon as its style is read, before any tile is laid out with them.
-  map.once('style.load', () => muteBasemap());
+  map.on('style.load', () => muteBasemap());
 
   map.on('load', () => {
     try {
