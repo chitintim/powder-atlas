@@ -8,6 +8,7 @@ import { dateFromOffset } from './lib/shareDate';
 import { createRouteView, findRoute, isCurrentNav, navHref, navRoutes } from './routes';
 import { type Session, type Store } from './state';
 import { clear, h } from './ui/dom';
+import { loadFailed } from './ui/noData';
 import { createSearchBox } from './ui/searchBox';
 import { createTabBar, hideTabBarWhileTyping, markTab } from './ui/tabBar';
 import { REPO_URL } from './views/about';
@@ -52,9 +53,10 @@ export function renderNoDataView(): View {
   };
 }
 
-export function renderErrorView(message: string): View {
+/** Nothing could be loaded, so trying again means loading the page again; the new page puts focus on its heading. */
+export function renderErrorView(message: string, retry: () => void = () => location.reload()): View {
   return {
-    el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Something went wrong'), h('p', { role: 'alert' }, message), h('p', null, 'Check your connection and reload. Please try again later if it still fails.')),
+    el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Something went wrong'), loadFailed(message, retry), h('p', null, 'Check your connection. If it still fails, please come back later.')),
     title: 'Error',
   };
 }

@@ -88,7 +88,7 @@ export const GLOSSARY = {
   },
   'forecast-runs': {
     label: '51 forecast runs',
-    text: 'We ask the weather model 51 times, each time starting from slightly different conditions. If 4 in 10 runs give a powder day, we say 4 in 10. It shows how much the forecast could change, and so read it as a rough guide, not a calibrated chance.',
+    text: 'We ask the weather model 51 times, each time starting from slightly different conditions. If 4 in 10 runs give a powder day, we say 4 in 10. It shows how much the forecast could change. It is a rough guide, not a true chance.',
   },
   'rain-line': {
     label: 'Rain line',

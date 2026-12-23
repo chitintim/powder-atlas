@@ -20,7 +20,7 @@ h1, h2, h3, h4 { margin: 0 0 var(--sp-2); font-weight: var(--fw-strong); line-he
 h1 { font-size: var(--fs-xl); }
 h2 { font-size: var(--fs-lg); }
 h3 { font-size: var(--fs-md); }
-h4, .sub { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-medium); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--color-muted); }
+h4, .sub { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: 0; color: var(--color-muted); }
 h1:focus { outline: none; }
 p { margin: 0 0 var(--sp-2); }
 a { color: var(--color-accent); text-underline-offset: 0.2em; transition: color var(--ease); }

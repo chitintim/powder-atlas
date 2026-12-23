@@ -87,6 +87,8 @@ export const SCORE_CAPTION = 'Powder quality for skiing. Not a safety rating. No
 /** What the model leaves out, kept next to the rose. */
 export const LIMITS_LINE =
   'The model does not know track-out, lift status or base depth. Snowfall comes from one square of the weather model’s grid and is the same at every height. Terrain shading shows sun direction, not shadows cast by other mountains.';
+/** The same limits in plainer words for the resort page; "Data and limits" keeps the full line above. */
+export const LIMITS_LINE_SHORT = 'The model does not know track-out, lift status or base depth. Snowfall is estimated for the whole mountain, not slope by slope.';
 export const DRY_TEXT = 'No fresh snow in the last days. We do not know the state of the old snow.';
 export const NO_DATA_CLASS_TEXT = 'No fresh snow data';
 
