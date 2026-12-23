@@ -1,20 +1,26 @@
 /** Renders the trip planner's results from a TripModel. No fetching, no storage. */
-import { regionLabel, SCORE_CAPTION, sureText } from '../lib/classes';
+import { DRY_TEXT, regionLabel, SCORE_CAPTION } from '../lib/classes';
+import { MODELLED_NOTE, sureWords } from '../lib/compare';
 import { noticeLink } from './avalancheSection';
 import { MY_RESORTS_ID, presentRegions } from '../lib/regions';
 import { buildHash } from '../lib/router';
+import { isStillForecast, NEW_SNOW_NOTE, newSnowText } from '../lib/snowLabel';
 import { fmtSnow, localiseText } from '../lib/units';
 import { FLIGHT_SOURCE_TEXT } from '../lib/trip/assumptions';
 import { gatewayLabel, shortPlace } from '../lib/trip/engine';
-import { HEAVY_SNOW_CM, LOOSEN_ALL, arrivalSnowCm, bestReachable, clock, connectionNote, fitOf, linkDate, relaxations, travelLine, travelSnowWarnings, type Relaxation } from '../lib/trip/fit';
+import { flightDates, flightInfo, searchLinks } from '../lib/trip/flights';
+import { HEAVY_SNOW_CM, LOOSEN_ALL, arrivalSnowCm, bestReachable, connectionNote, fitOf, linkDate, relaxations, travelLine, travelSnowWarnings, type Relaxation } from '../lib/trip/fit';
 import { GOOD_POWDER_SCORE, computeTrip, groupByCoverage, type CoverageGroup, type DayScore, type RankedResort, type TripModel } from '../lib/trip/ranking';
-import { windowSentences } from '../lib/trip/text';
+import { SEASON_CAVEAT, longDate, travellerCheck, windowSentences } from '../lib/trip/text';
 import type { TransfersFile, TripRules } from '../lib/trip/types';
+import type { Confidence } from '../data/types';
 import { dayLabel, hoursMinutes } from '../lib/trip/zones';
 import { createFavButton } from '../ui/favButton';
 import { h, nextId, setChildren, type Child } from '../ui/dom';
-import { scoreChip } from '../ui/scoreChip';
+import { scoreLegendLine, scoreTile } from '../ui/scoreChip';
 
+/** Results shown before "Show more", the highest-score card included; each press adds as many again. */
+export const FIRST_RESULTS = 8;
 const REGION_FALLBACK = 'Other resorts';
 export const regionName = (id: string): string => (id === 'other' ? REGION_FALLBACK : regionLabel(id));
 
@@ -39,6 +45,9 @@ export interface ResultsOptions {
   /** Cards whose details are open (kept by the caller across repaints and Back). */
   open?: Set<string>;
   onOpen?: () => void;
+  /** How many list cards to show, once "Show more" was pressed (kept by the caller across repaints). */
+  limit?: number;
+  onShowMore?: (limit: number) => void;
 }
 
 /** "Sat 26". */
@@ -63,19 +72,24 @@ function dayItem(d: DayScore): HTMLElement {
     const why = d.status === 'past' ? 'This day has gone, so it has no score here.' : d.status === 'beyond-horizon' ? 'No forecast yet: this day is beyond the forecast, so it has no score.' : 'No forecast for this day.';
     return h('li', { class: 'trip-dayitem' }, h('strong', null, dayLabel(d.date)), ' ', h('span', { class: 'no-score' }, why));
   }
-  const share = d.chance === null ? '' : d.chance === '< 5 %' ? ' Under 5 % of the 51 forecast runs give a powder day (raw share, not calibrated).' : ` ${d.chance} of the 51 forecast runs give a powder day (raw share, not calibrated).`;
+  const share = d.chance === null ? '' : ` ${d.chance === '< 5 %' ? 'Under 5 %' : d.chance} of the 51 forecast runs give a powder day.`;
   return h(
     'li',
     { class: 'trip-dayitem' },
     h('strong', null, dayLabel(d.date)),
     ' ',
-    scoreChip(d.score),
+    tile(d),
     ' ',
     h('span', { class: 'trip-reading' }, d.reading ?? ''),
     '. ',
     h('span', { class: 'trip-headline' }, localiseText(d.headline ?? '')),
-    ` How sure: ${sureText(d.confidence)?.toLowerCase() ?? 'not given'}.${share}`,
+    ` Forecast: ${sureWords((d.confidence ?? undefined) as Confidence | undefined) ?? 'confidence not given'}.${share}`,
   );
+}
+
+/** A dry day is never praised: the tile speaks its reading instead of a scale word. */
+function tile(d: DayScore): HTMLElement {
+  return scoreTile(d.score, { size: 'sm', ...(d.reading === DRY_TEXT ? { wordText: DRY_TEXT } : {}) });
 }
 
 function scoreBlock(r: RankedResort, hasForecast: boolean): Child {
@@ -88,7 +102,8 @@ function scoreBlock(r: RankedResort, hasForecast: boolean): Child {
   return [
     noGood ? h('p', { class: 'trip-warn' }, 'No good powder in the model for these days.') : null,
     h('ul', { class: 'trip-daylist', 'aria-label': `Powder scores for ${r.name} on each ski day` }, r.days.map(dayItem)),
-    h('p', { class: 'small' }, summary, r.lowConfidenceDays > 0 ? ` We are not very sure about ${r.lowConfidenceDays} of those days.` : '', r.tiedWithPrevious ? ' Within 5 points of the resort above, so shown as tied (listed by name).' : ''),
+    r.days.some((d) => d.status === 'scored' && d.chance !== null) ? h('p', { class: 'small' }, 'A share of forecast runs is a rough guide, not a true chance.') : null,
+    h('p', { class: 'small' }, summary, r.lowConfidenceDays > 0 ? ` Forecast uncertain for ${r.lowConfidenceDays} of those days.` : '', r.tiedWithPrevious ? ' Within 5 points of the resort above, so shown as tied (listed by name).' : ''),
   ];
 }
 
@@ -116,15 +131,18 @@ function dayChips(r: RankedResort, hasForecast: boolean): HTMLElement {
   if (!hasForecast) return h('p', { class: 'trip-nodays small' }, 'No forecast available: no powder scores.');
   if (r.scoredDays === 0) return h('p', { class: 'trip-nodays small' }, r.days.every((d) => d.status === 'past') ? 'These ski days have gone.' : 'No forecast for these ski days (it reaches at most 6 days ahead).');
   return h(
-    'ul',
-    { class: 'trip-chips-days', 'aria-label': 'Powder score for each ski day' },
-    r.days.map((d) =>
-      h('li', { class: 'trip-day' }, h('span', { class: 'trip-day-name' }, shortDay(d.date)), d.status === 'scored' ? scoreChip(d.score) : h('span', { class: 'trip-day-none', role: 'img', 'aria-label': 'no forecast' }, '–')),
+    'div',
+    { class: 'trip-scores' },
+    h('span', { class: 'trip-scores-label small', 'aria-hidden': 'true' }, 'Score'),
+    h(
+      'ul',
+      { class: 'trip-chips-days', 'aria-label': 'Powder score for each ski day' },
+      r.days.map((d) => h('li', { class: 'trip-day' }, h('span', { class: 'trip-day-name' }, shortDay(d.date)), d.status === 'scored' ? tile(d) : h('span', { class: 'trip-day-none', role: 'img', 'aria-label': 'no forecast' }, '–'))),
     ),
   );
 }
 
-function detailsBody(r: RankedResort, rules: TripRules, t: TransfersFile, hasForecast: boolean): HTMLElement {
+function detailsBody(r: RankedResort, rules: TripRules, t: TransfersFile, hasForecast: boolean, now: number): HTMLElement {
   const best = r.plan.best;
   const body = h('div', { class: 'trip-more-body' });
   if (!best) return body;
@@ -155,13 +173,13 @@ function detailsBody(r: RankedResort, rules: TripRules, t: TransfersFile, hasFor
       h('dt', null, 'Lift hours'),
       h('dd', null, `Up to ${best.liftHoursMax.toFixed(1)} h on ${best.skiDates.length} ski ${best.skiDates.length === 1 ? 'day' : 'days'} (${best.skiDates.map(dayLabel).join(', ')})`),
       best.local ? null : h('dt', null, 'Return daylight'),
-      best.local ? null : h('dd', null, `${hoursMinutes(best.retDaytimeMin)} of the return take-off window is in daytime (06:00 to 22:00 ${gwPlace} time). If you fly home in daytime you get ${hoursMinutes(best.lastDaySkiMin)} of lifts on ${dayLabel(lastDay)}.`),
+      best.local ? null : h('dd', null, `Flying home: ${hoursMinutes(best.retDaytimeMin)} of daytime take-offs work (06:00 to 22:00 ${gwPlace} time). If you fly home in daytime you get ${hoursMinutes(best.lastDaySkiMin)} of lifts on ${dayLabel(lastDay)}.`),
       h('dt', null, 'Nights away'),
       h('dd', null, `${best.nightsAway} at the resort`),
     ),
     h('p', { class: 'trip-assumed small' }, assumptionsLine(best, rules, t)),
     best.missedDays.length > 0 ? h('p', { class: 'trip-warn' }, `You would miss the first lifts on ${best.missedDays.map((m) => `${dayLabel(m.date)} (${hoursMinutes(m.shortByMin)} too late)`).join(', ')} with your sleep and the time for each step.`) : null,
-    best.check ? h('p', { class: 'trip-check small' }, h('span', { class: 'trip-tag' }, 'Check'), ' ', best.check, ' (a person has not checked this route).') : null,
+    best.check ? h('p', { class: 'trip-check small' }, h('span', { class: 'trip-tag' }, 'Check'), ' ', travellerCheck(best.check)) : null,
     sentences
       ? [
           h('p', { class: 'trip-window' }, h('strong', null, best.local ? 'Setting off' : 'Outbound flight window'), sentences.outbound),
@@ -170,7 +188,7 @@ function detailsBody(r: RankedResort, rules: TripRules, t: TransfersFile, hasFor
         ]
       : null,
     best.cautions.map((c) => h('p', { class: 'trip-warn' }, c)),
-    hasForecast ? travelSnowWarnings(r).map((w) => h('p', { class: 'trip-warn' }, `Heavy new snow is forecast on ${dayLabel(w.date)} (${fmtSnow(w.cm)} in 24 h, at least ${fmtSnow(HEAVY_SNOW_CM)}): the drive ${w.leg === 'in' ? 'in' : 'home'} may take longer than the winter allowance.`)) : null,
+    hasForecast ? travelSnowWarnings(r).map((w) => h('p', { class: 'trip-warn' }, `Heavy new snow on ${dayLabel(w.date)} (${newSnowText(w.cm, { forecast: isStillForecast(w.date, best.resortTz, new Date(now)) })}; our warning starts at ${fmtSnow(HEAVY_SNOW_CM)}): the drive ${w.leg === 'in' ? 'in' : 'home'} may take longer than the winter allowance.`)) : null,
     others.length > 0
       ? h('p', { class: 'small' }, 'Other airports or stations that also fit: ', others.map((o) => `${gatewayLabel(t, o.gateway)}, ${o.drivePlannedMin} min drive, ${o.liftHoursMax.toFixed(1)} lift hours`).join('; '), '. Change the assumed flight time or drive limit to see their windows.')
       : null,
@@ -178,16 +196,59 @@ function detailsBody(r: RankedResort, rules: TripRules, t: TransfersFile, hasFor
   return body;
 }
 
+/** A button or block that stays open across repaints, under a key the caller keeps. */
+interface CardOptions {
+  pick?: boolean;
+  favourite?: boolean;
+  open?: Set<string>;
+  onOpen?: () => void;
+  /** Every result needs a night flight, so it is said once above the list and not on each card. */
+  allNight?: boolean;
+  now?: number;
+  /** Already shown as the highest-score card: kept in the list but not shown twice. */
+  dupe?: boolean;
+}
+
+/** How to fly there, closed until asked: one line, then what is listed and two outside searches. */
+function flightsBlock(r: RankedResort, best: NonNullable<RankedResort['plan']['best']>, rules: TripRules, t: TransfersFile, key: string, opts: CardOptions): HTMLElement | null {
+  const dates = flightDates(best, rules.originTz);
+  const info = flightInfo(best, rules, t, dates?.out ?? null);
+  if (!info) return null;
+  const links = dates ? searchLinks({ originId: rules.originId ?? 'london', airports: rules.originAirports, gateway: info.airport, leave: dates.out, back: dates.back }) : [];
+  const rest = rules.originId === 'london' ? [] : rules.originAirports.slice(1);
+  const el = h(
+    'details',
+    { class: 'trip-flights', 'data-kind': info.kind, ...(opts.open?.has(key) ? { open: true } : {}) },
+    h('summary', null, h('span', null, info.summary, h('span', { class: 'visually-hidden' }, ` (${r.name})`))),
+    info.lines.map((line) => h('p', { class: 'small' }, line)),
+    dates ? h('p', { class: 'small trip-search-dates' }, `The searches are for ${dayLabel(dates.out)} out and ${dayLabel(dates.back)} back, the days this plan flies.`) : null,
+    rest.length > 0 ? h('p', { class: 'small' }, `The searches start at ${rules.originAirports[0]}. ${rules.originLabel} also has ${rest.join(', ')}.`) : null,
+    h(
+      'ul',
+      { class: 'trip-links' },
+      links.map((l) => h('li', null, h('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Search: opens ${l.name} for ${r.name}, in a new tab` }, `Search: opens ${l.name}`))),
+    ),
+  );
+  el.addEventListener('toggle', () => {
+    if ((el as HTMLDetailsElement).open) opts.open?.add(key);
+    else opts.open?.delete(key);
+    opts.onOpen?.();
+  });
+  return el;
+}
+
 /** The compact card. The details are folded behind a button; nothing is lost by folding them. */
-function card(r: RankedResort, rules: TripRules, t: TransfersFile, hasForecast: boolean, opts: { pick?: boolean; favourite?: boolean; open?: Set<string>; onOpen?: () => void } = {}): HTMLElement {
+function card(r: RankedResort, rules: TripRules, t: TransfersFile, hasForecast: boolean, opts: CardOptions = {}): HTMLElement {
   const best = r.plan.best;
   if (!best) return h('li');
   const fit = fitOf(best, rules);
+  const badge = fit.id === 'comfortable' || (fit.id === 'night' && opts.allNight) ? null : h('span', { class: 'trip-fit', 'data-fit': fit.id }, fit.label);
   const snow = hasForecast ? arrivalSnowCm(r) : null;
+  const still = snow !== null && isStillForecast(snow.date, best.resortTz, new Date(opts.now ?? 0));
   const id = nextId('trip-more');
   const key = `${opts.pick ? 'pick:' : ''}${r.plan.id}`;
   const toggle = h('button', { type: 'button', class: 'trip-toggle', 'aria-controls': id });
-  const body = detailsBody(r, rules, t, hasForecast);
+  const body = detailsBody(r, rules, t, hasForecast, opts.now ?? 0);
   body.id = id;
   // Many cards, one button word: the accessible name says whose details these are.
   const show = (open: boolean): void => {
@@ -204,50 +265,60 @@ function card(r: RankedResort, rules: TripRules, t: TransfersFile, hasForecast: 
     else opts.open?.delete(key);
     opts.onOpen?.();
   });
-  const el = h(
+  return h(
     opts.pick ? 'div' : 'li',
-    { class: `trip-card${opts.pick ? ' is-pick' : ''}`, ...(opts.pick ? { 'data-pick-id': r.plan.id } : { 'data-resort-id': r.plan.id, 'data-region': r.region }), ...(opts.favourite ? { 'data-fav': '1' } : {}) },
-    h(
-      'div',
-      { class: 'trip-card-head' },
-      h(opts.pick ? 'h3' : 'h4', { class: 'trip-name' }, h('a', { href: resortHref(r) }, r.name)),
-      createFavButton(r.plan.id, r.name),
-    ),
-    h('p', { class: 'trip-meta small' }, h('span', { class: 'trip-fit', 'data-fit': fit.id }, fit.label), ` ${regionName(r.region)}`, r.stale ? h('span', { class: 'trip-tag' }, 'Old data') : null),
+    { class: `trip-card${opts.pick ? ' is-pick' : ''}`, ...(opts.pick ? { 'data-pick-id': r.plan.id } : { 'data-resort-id': r.plan.id, 'data-region': r.region }), ...(opts.favourite ? { 'data-fav': '1' } : {}), ...(opts.dupe ? { 'data-dupe': '1' } : {}) },
+    h('div', { class: 'trip-card-head' }, h('h3', { class: 'trip-name' }, h('a', { href: resortHref(r) }, r.name)), createFavButton(r.plan.id, r.name)),
+    h('p', { class: 'trip-meta small' }, badge, h('span', null, regionName(r.region)), r.stale ? h('span', { class: 'trip-tag' }, 'Old data') : null),
     dayChips(r, hasForecast),
-    snow ? h('p', { class: 'trip-snow small' }, `New snow before you arrive: ${fmtSnow(snow.cm)} (24 h to 09:00 ${dayLabel(snow.date).split(' ')[0]})`) : null,
-    h('p', { class: 'trip-travel' }, travelLine(best, t), best.doorToSlopesMin !== null ? `. About ${clock(best.doorToSlopesMin)} door to slopes.` : '.'),
-    toggle,
+    snow ? h('p', { class: 'trip-snow small' }, `${dayLabel(snow.date).split(' ')[0]}: ${newSnowText(snow.cm, { forecast: still })}`) : null,
+    h('p', { class: 'trip-travel' }, `${travelLine(best, t)}.`),
+    // Only when you switched such routes on: a closed pass is never only inside a closed block.
+    best.winterFlagged && best.check ? h('p', { class: 'trip-warn' }, travellerCheck(best.check)) : null,
+    h('div', { class: 'trip-card-foot' }, flightsBlock(r, best, rules, t, `fl:${key}`, opts), toggle),
     body,
   );
-  return el;
 }
 
 export function coverageHeader(g: CoverageGroup, hasForecast: boolean): string {
   const n = g.items.length;
   const count = `${n} ${n === 1 ? 'resort' : 'resorts'}`;
-  if (!hasForecast) return `Resorts that fit, no forecast available (${count})`;
-  const low = g.allLowConfidence ? ' We are not very sure about any of these days.' : '';
-  if (g.coverage === 'all') return `Forecast covers all ${g.daysMax} ski days (${count}).${low}`;
+  const has = n === 1 ? 'has' : 'have';
+  if (!hasForecast) return `${count} ${n === 1 ? 'fits' : 'fit'}. No forecast is available.`;
+  const low = g.allLowConfidence ? ' Forecast: uncertain for all of these days.' : '';
+  if (g.coverage === 'all') {
+    const days = g.daysMax === 1 ? 'the ski day' : g.daysMax === 2 ? 'both ski days' : `all ${g.daysMax} ski days`;
+    return `${count} ${has} ${days} forecast.${low}`;
+  }
   if (g.coverage === 'some') {
     const range = g.scoredMin === g.scoredMax ? `${g.scoredMin}` : `${g.scoredMin} to ${g.scoredMax}`;
-    return `Forecast covers only ${range} of ${g.daysMax} ski days (${count}), so these averages rest on fewer days.${low}`;
+    return `${count} ${has} only ${range} of ${g.daysMax} ski days forecast, so ${n === 1 ? 'its average rests' : 'their averages rest'} on fewer days.${low}`;
   }
   return `No forecast for these ski days (${count}), so not ranked by powder.`;
 }
 
-function pickSection(model: TripModel, rules: TripRules, t: TransfersFile, opts: ResultsOptions): HTMLElement {
-  const sec = h('section', { class: 'trip-pick', 'aria-labelledby': 'trip-pick-heading' }, h('h2', { id: 'trip-pick-heading' }, 'Highest score'));
+/** Said once above the results when it is true of every one of them; null otherwise. */
+export function nightSentence(model: TripModel, rules: TripRules): string | null {
+  const bests = model.fits.flatMap((f) => (f.plan.best ? [f.plan.best] : []));
+  if (bests.length < 2 || !bests.every((b) => fitOf(b, rules).id === 'night')) return null;
+  // Only "home" when it is the way back that lacks daytime for all of them.
+  return bests.every((b) => b.retDaytimeMin < 60) ? 'All of these need a night flight home.' : 'All of these need a night flight.';
+}
+
+function pickSection(pick: ReturnType<typeof bestReachable>, rules: TripRules, t: TransfersFile, opts: ResultsOptions, allNight: boolean): HTMLElement {
+  const sec = h('section', { class: 'trip-pick', 'aria-labelledby': 'trip-pick-heading' }, h('h2', { id: 'trip-pick-heading' }, 'Best average'));
   // Never a recommendation: the caption and the bulletin notice travel with the card.
-  sec.append(h('p', { class: 'score-caption' }, SCORE_CAPTION), h('p', { class: 'home-notice av-notice' }, noticeLink(), ' Each resort page links to the official bulletin where one exists, or says we have no source.'));
-  const pick = bestReachable(model.fits, model.hasForecast);
+  sec.append(scoreLegendLine(), h('p', { class: 'score-caption' }, SCORE_CAPTION), h('p', { class: 'home-notice av-notice' }, noticeLink(), ' Each resort page links to the official bulletin where one exists, or says we have no source.'));
   switch (pick.kind) {
-    case 'pick':
+    case 'pick': {
+      // Named by its average, so it never reads as a rival to the single highest day in the line above.
+      const caveat = pick.night ? (allNight ? null : 'You would fly home at night, so check flight times.') : pick.partial ? 'Counting only the days with a forecast.' : 'With daytime to get home.';
       sec.append(
-        h('p', { class: 'small' }, pick.night ? 'No resort with a score of 40 or more leaves real daytime for the flight home. This has the highest average score of those: check the flight times before you decide.' : pick.partial ? 'The highest average score among resorts you can reach, on the ski days that have a forecast.' : 'The highest average score over your ski days, among resorts you can reach with real daytime on the way home.'),
-        card(pick.resort, rules, t, true, { pick: true, ...(opts.open ? { open: opts.open } : {}), ...(opts.onOpen ? { onOpen: opts.onOpen } : {}) }),
+        ...(caveat ? [h('p', { class: 'small' }, caveat)] : []),
+        card(pick.resort, rules, t, true, { pick: true, allNight, now: opts.now, ...(opts.open ? { open: opts.open } : {}), ...(opts.onOpen ? { onOpen: opts.onOpen } : {}) }),
       );
       break;
+    }
     case 'none-good':
       sec.append(h('p', { class: 'trip-warn' }, `No good powder is forecast for these days. The best day among the resorts you can reach scores ${Math.round(pick.best)}, below ${GOOD_POWDER_SCORE}.`));
       break;
@@ -280,13 +351,27 @@ function filterChips(model: TripModel, opts: ResultsOptions): HTMLElement | null
   );
 }
 
-/** Shows or hides cards for a filter without rebuilding the list (so opened details stay open). */
+/**
+ * Shows or hides cards for a filter without rebuilding the list (so opened details stay open). Of the cards the filter
+ * lets through, only the first eight (the highest-score card counts as one) show until "Show more" raises
+ * `data-limit` on the root.
+ */
 export function applyResultFilter(root: HTMLElement, filter: ResultFilter, isFavourite: (id: string) => boolean): void {
+  let matched = 0;
+  const first = root.querySelector('.trip-card.is-pick') ? FIRST_RESULTS - 1 : FIRST_RESULTS;
+  const limit = Math.max(first, Number(root.dataset['limit'] ?? 0));
   for (const li of root.querySelectorAll<HTMLElement>('.trip-list > li[data-resort-id]')) {
-    const show = filter.kind === 'all' || (filter.kind === 'region' && li.dataset['region'] === filter.id) || (filter.kind === MY_RESORTS_ID && isFavourite(li.dataset['resortId'] ?? ''));
-    li.hidden = !show;
+    const match = filter.kind === 'all' || (filter.kind === 'region' && li.dataset['region'] === filter.id) || (filter.kind === MY_RESORTS_ID && isFavourite(li.dataset['resortId'] ?? ''));
+    const dupe = li.dataset['dupe'] === '1';
+    if (match && !dupe) matched += 1;
+    li.hidden = dupe || !match || matched > limit;
   }
   for (const g of root.querySelectorAll<HTMLElement>('.trip-group')) g.hidden = ![...g.querySelectorAll<HTMLElement>('li[data-resort-id]')].some((li) => !li.hidden);
+  const more = root.querySelector<HTMLElement>('.trip-show-more');
+  if (more) {
+    more.hidden = matched <= limit;
+    more.textContent = `Show more (${Math.max(0, matched - limit)})`;
+  }
 }
 
 export function renderResults(model: TripModel, rules: TripRules, t: TransfersFile, opts: ResultsOptions = { now: 0 }): HTMLElement {
@@ -295,9 +380,18 @@ export function renderResults(model: TripModel, rules: TripRules, t: TransfersFi
   const fitCount = model.fits.length;
   const covered = model.doesNotFit.filter((e) => !e.notCovered);
   const outside = model.doesNotFit.filter((e) => e.notCovered);
-  root.append(pickSection(model, rules, t, opts));
+  const night = nightSentence(model, rules);
+  if (night) root.append(h('p', { class: 'trip-night' }, night));
+  const snowShown = model.hasForecast && model.fits.some((f) => arrivalSnowCm(f) !== null);
+  const powderShown = model.fits.some((f) => f.days.some((d) => /powder/i.test(d.headline ?? '') && /\d\s?(cm|in)\b/.test(localiseText(d.headline ?? ''))));
+  const note = snowShown || powderShown ? h('p', { class: 'small trip-snow-note' }, [snowShown ? NEW_SNOW_NOTE : '', powderShown ? MODELLED_NOTE : ''].filter(Boolean).join(' ')) : null;
+  const pick = bestReachable(model.fits, model.hasForecast);
+  const top = pickSection(pick, rules, t, opts, night !== null);
+  root.append(top);
+  // The highest-score card is not repeated in the list below it.
+  const picked = pick.kind === 'pick' ? pick.resort.plan.id : null;
   const chips = filterChips(model, opts);
-  root.append(h('h2', { id: 'trip-fit-heading' }, `Resorts that fit your rules (${fitCount})`), h('p', { class: 'trip-caveat' }, `Drive times are ${t.drive_min_is.replace('free-flow', 'for clear roads')}, from OpenStreetMap routing, to a point on the ski area rather than a bed. We add ${Math.round((rules.winterDriveFactor - 1) * 100)} % for winter roads as a guess. `, SCORE_CAPTION, ' Powder scores describe snow quality only. They say nothing about avalanche conditions, lifts or roads.'));
+  root.append(h('h2', { id: 'trip-fit-heading' }, `Resorts that fit (${fitCount})`), h('p', { class: 'trip-caveat' }, `Drives: clear roads plus ${Math.round((rules.winterDriveFactor - 1) * 100)} %, to the ski area. ${SEASON_CAVEAT}`));
   if (chips) root.append(chips);
   // "Already there": whole regions can have no route from where you are. Say so where the list is empty.
   if (rules.originKind === 'local' && fitCount === 0) {
@@ -330,10 +424,42 @@ export function renderResults(model: TripModel, rules: TripRules, t: TransfersFi
     }
   }
   for (const group of groupByCoverage(model.fits)) {
-    root.append(h('div', { class: 'trip-group' }, h('h3', null, coverageHeader(group, model.hasForecast)), h('ul', { class: 'trip-list' }, group.items.map((r) => card(r, rules, t, model.hasForecast, { favourite: opts.isFavourite?.(r.plan.id) === true, ...(opts.open ? { open: opts.open } : {}), ...(opts.onOpen ? { onOpen: opts.onOpen } : {}) })))));
+    root.append(
+      h(
+        'div',
+        { class: 'trip-group' },
+        h('p', { class: 'trip-grouphead' }, coverageHeader(group, model.hasForecast)),
+        h('ul', { class: 'trip-list' }, group.items.map((r) => card(r, rules, t, model.hasForecast, { dupe: r.plan.id === picked, now: opts.now, favourite: opts.isFavourite?.(r.plan.id) === true, allNight: night !== null, ...(opts.open ? { open: opts.open } : {}), ...(opts.onOpen ? { onOpen: opts.onOpen } : {}) }))),
+      ),
+    );
+  }
+  // Near the first figure, but never pushing the first result further down: under the highest-score card, else under the first group.
+  if (note) {
+    if (pick.kind === 'pick') top.append(note);
+    else (root.querySelector('.trip-group') ?? top).append(note);
+  }
+  if (opts.limit) root.dataset['limit'] = String(opts.limit);
+  const isFav = opts.isFavourite ?? ((): boolean => false);
+  if (model.fits.length >= FIRST_RESULTS) {
+    const more = h('button', { type: 'button', class: 'btn btn-quiet trip-show-more' });
+    more.addEventListener('click', () => {
+      const hidden = [...root.querySelectorAll<HTMLElement>('.trip-list > li[hidden]')];
+      const shown = root.querySelectorAll('.trip-list > li[data-resort-id]:not([hidden])').length;
+      const limit = shown + FIRST_RESULTS;
+      root.dataset['limit'] = String(limit);
+      const chosen = [...root.querySelectorAll<HTMLElement>('[data-filter][aria-pressed="true"]')][0]?.dataset['filter'] ?? 'all';
+      applyResultFilter(root, chosen === 'all' ? { kind: 'all' } : chosen === MY_RESORTS_ID ? { kind: MY_RESORTS_ID } : { kind: 'region', id: chosen }, isFav);
+      // Keep the keyboard on the first result it brought (the button may be gone).
+      hidden.find((li) => !li.hidden)?.querySelector<HTMLElement>('.trip-name a')?.focus();
+      opts.onShowMore?.(limit);
+    });
+    root.append(more);
+  }
+  if (t.routes && rules.originKind !== 'local' && fitCount > 0) {
+    root.append(h('p', { class: 'small trip-route-note' }, `Routes were read from Wikipedia airport pages on ${longDate(t.routes.readOn)}. Airlines change routes, and a route may not fly every day. Flight times are our rough estimates. We don’t know prices or timetables: the links search for you.`));
   }
   if (model.fits.length > 1) {
-    root.append(h('p', { class: 'small' }, 'Resorts with more forecast days come first. Then those with a daytime flight home. Then the highest average score. Scores within 5 points count as a tie. This is a list to compare, not a recommendation: look at the lowest day, how sure we are and the flight windows.'));
+    root.append(h('details', { class: 'trip-details' }, h('summary', null, 'How this list is ordered'), h('p', { class: 'small' }, 'Resorts with more forecast days come first. Then those with a daytime flight home. Then the highest average score. Scores within 5 points count as a tie. This is a list to compare, not a recommendation: look at the lowest day, how certain the forecast is and the flight windows.')));
   }
   if (outside.length > 0) {
     const regs = [...new Set(covered.map((e) => regionName(e.region)).concat(model.fits.map((f) => regionName(f.region))))];
@@ -349,6 +475,6 @@ export function renderResults(model: TripModel, rules: TripRules, t: TransfersFi
       ),
     );
   }
-  if (opts.filter && opts.filter.kind !== 'all') applyResultFilter(root, opts.filter, opts.isFavourite ?? (() => false));
+  applyResultFilter(root, opts.filter ?? { kind: 'all' }, isFav);
   return root;
 }

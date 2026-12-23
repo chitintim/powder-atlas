@@ -27,19 +27,19 @@ function memory(): Storage {
 }
 
 describe('origins file', () => {
-  it('reads all 37 origins, six groups, London with six airports', () => {
-    expect(ORIGINS.origins).toHaveLength(37);
-    expect(ORIGINS.groups.map((g) => g.id)).toEqual(['uk-ireland', 'europe', 'asia', 'australia', 'north-america', 'already-there']);
+  it('reads all 84 origins, eight groups, London with six airports', () => {
+    expect(ORIGINS.origins).toHaveLength(84);
+    expect(ORIGINS.groups.map((g) => g.id)).toEqual(['uk-ireland', 'europe', 'middle-east', 'asia', 'oceania', 'north-america', 'other', 'already-there']);
     const london = ORIGINS.origins.find((o) => o.id === 'london');
     expect(london?.kind === 'air' && london.airports).toEqual(['LHR', 'LGW', 'STN', 'LTN', 'LCY', 'SEN']);
     expect(ORIGINS.origins.filter((o) => o.kind === 'local')).toHaveLength(8);
     expect(ORIGINS.connectionExtraMin).toBe(150);
   });
   it('every usable origin can be chosen; the picker groups them, "already there" last', () => {
-    expect(usableOrigins(T)).toHaveLength(37);
+    expect(usableOrigins(T)).toHaveLength(84);
     const groups = originChoices(T);
     expect(groups.map((g) => g.group.id)[groups.length - 1]).toBe('already-there');
-    expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(37);
+    expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(84);
   });
   it('drops what is malformed and refuses a file with nothing usable', () => {
     const raw = JSON.parse(JSON.stringify(read('origins.json'))) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

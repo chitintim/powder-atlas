@@ -1,6 +1,7 @@
 import type { TransfersAirport, TransfersFile, TransfersGateway, TransfersRailHub, TransfersResort } from '../lib/trip/types';
 import { fetchJsonOrNull, type FetchLike } from './load';
 import { loadOrigins } from './originsData';
+import { loadRoutes } from './routesData';
 
 /** Reads only the fields the trip planner uses. Throws an Error with a short message when the file is not usable. */
 export function parseTransfers(input: unknown): TransfersFile {
@@ -50,9 +51,10 @@ export async function loadTransfers(fetchFn?: FetchLike): Promise<TransfersFile 
 /**
  * transfers.json with logistics/origins.json attached (`originsData`). The origins file is optional: when it is
  * missing or broken the planner still works for London from its built-in table, and says other cities are unavailable.
+ * routes.json is optional too: without it the planner says it has no route list.
  */
 export async function loadTripData(fetchFn?: FetchLike): Promise<TransfersFile | null> {
-  const [transfers, origins] = await Promise.all([loadTransfers(fetchFn), loadOrigins(fetchFn)]);
+  const [transfers, origins, routes] = await Promise.all([loadTransfers(fetchFn), loadOrigins(fetchFn), loadRoutes(fetchFn)]);
   if (!transfers) return null;
-  return origins ? { ...transfers, originsData: origins } : transfers;
+  return { ...transfers, ...(origins ? { originsData: origins } : {}), ...(routes ? { routes } : {}) };
 }

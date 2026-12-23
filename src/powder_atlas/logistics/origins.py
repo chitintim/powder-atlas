@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from powder_atlas.registry.geo import haversine_km
 
 from .airports import CACHE_DIR, load_airports
+from .routes import OUT_NAME, ROUTES_PATH, RoutesConfig, load_routes, validate_routes, write_routes
 
 ROOT = Path(__file__).resolve().parents[3]
 REGISTRY_PATH = ROOT / "registry" / "origins.json"
@@ -44,11 +45,12 @@ class _Strict(BaseModel):
 
 
 class FlightBlock(_Strict):
-    short_max_km: float
     short_ground_min: float
     short_speed_kmh: float
     long_ground_min: float
     long_speed_kmh: float
+    europe_japan_extra_min: int
+    europe_countries: list[str]
     why: str
 
 
@@ -124,11 +126,20 @@ def load_origins(path: Path | None = None) -> OriginsConfig:
     return OriginsConfig.model_validate_json((path or REGISTRY_PATH).read_text(encoding="utf-8"))
 
 
-def block_minutes(km: float, fb: FlightBlock) -> int:
-    """Estimated elapsed minutes, door of the plane to door of the plane (a rule of thumb)."""
-    if km <= fb.short_max_km:
-        return round(fb.short_ground_min + 60.0 * km / fb.short_speed_kmh)
-    return round(fb.long_ground_min + 60.0 * km / fb.long_speed_kmh)
+def block_minutes(km: float, fb: FlightBlock, from_country: str = "", to_country: str = "") -> int:
+    """Estimated elapsed minutes, door of the plane to door of the plane (a rule of thumb).
+
+    The smaller of two straight lines in the distance, plus the detour between Japan and the
+    countries in ``europe_countries`` (either direction).
+    """
+    minutes = min(
+        fb.short_ground_min + 60.0 * km / fb.short_speed_kmh,
+        fb.long_ground_min + 60.0 * km / fb.long_speed_kmh,
+    )
+    ends = {from_country, to_country}
+    if "JP" in ends and ends & set(fb.europe_countries):
+        minutes += fb.europe_japan_extra_min
+    return round(minutes)
 
 
 def connection_likely(
@@ -154,9 +165,18 @@ def gateways_from_transfers(doc: dict) -> dict[str, dict]:
 
 
 def build_pairs(
-    cfg: OriginsConfig, airports: dict, gateways: dict[str, dict]
+    cfg: OriginsConfig,
+    airports: dict,
+    gateways: dict[str, dict],
+    routes: RoutesConfig | None = None,
 ) -> dict[str, dict[str, list]]:
-    """``{origin airport: {gateway: [km, min, basis, connection_likely]}}``."""
+    """``{origin airport: {gateway: [km, min, basis, connection_likely]}}``.
+
+    ``routes`` changes two things, both only for a listed nonstop that is not flagged: no change
+    of plane is assumed, and a recorded block time replaces the estimate. Anchors always win.
+    """
+    nonstop = routes.nonstop_pairs() if routes else set()
+    recorded = routes.block_times() if routes else {}
     out: dict[str, dict[str, list]] = {}
     for origin in cfg.air_origins:
         anchors = cfg.anchors.get(origin.id, {})
@@ -168,14 +188,18 @@ def build_pairs(
                 if g_code in origin.airports or g_code in origin.local_gateways:
                     continue  # the traveller is already at this airport
                 km = round(haversine_km(a.lat, a.lon, g["lat"], g["lon"]))
-                conn = connection_likely(
+                conn = (origin.id, g_code) not in nonstop and connection_likely(
                     km, cfg.gateway_classes[g_code], code in hubs, cfg.assumptions.connection
                 )
                 anchor = anchors.get(g_code)
                 if anchor is not None:
                     pairs[g_code] = [km, anchor.min, "anchor", anchor.includes_connection]
+                elif (origin.id, g_code) in recorded:
+                    pairs[g_code] = [km, recorded[(origin.id, g_code)], "recorded", conn]
                 else:
-                    minutes = block_minutes(km, cfg.assumptions.flight_block)
+                    minutes = block_minutes(
+                        km, cfg.assumptions.flight_block, a.country, g["country"]
+                    )
                     pairs[g_code] = [km, minutes, "estimate", conn]
             out[code] = pairs
     return out
@@ -187,23 +211,26 @@ def build(
     out_path: Path = OUT_PATH,
     registry_path: Path = REGISTRY_PATH,
     transfers_path: Path = TRANSFERS_PATH,
+    routes_path: Path = ROUTES_PATH,
     cache_dir: Path = CACHE_DIR,
     log=print,
 ) -> dict:
     cfg = load_origins(registry_path)
     transfers = json.loads(transfers_path.read_text(encoding="utf-8"))
     gateways = gateways_from_transfers(transfers)
+    routes = load_routes(routes_path)
+    validate_routes(routes, {o.id for o in cfg.air_origins}, set(gateways))
     airports = load_airports(cfg.airport_codes(), cache_dir, offline=offline)
-    pairs = build_pairs(cfg, airports, gateways)
+    pairs = build_pairs(cfg, airports, gateways, routes)
     tz = {a: o.timezone for o in cfg.air_origins for a in o.airports}
     doc = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "attribution": ATTRIBUTION,
         "not_a_timetable": (
-            "Flight minutes are estimates from distance (or hand-set anchors). They are not "
-            "schedules, and connection_likely is a rule of thumb: no nonstop route is claimed "
-            "or ruled out for any pair."
+            "Flight minutes are estimates from distance, hand-set anchors, or a published time "
+            "for one flight. They are not schedules for your dates. connection_likely is a rule "
+            "of thumb, switched off where a nonstop is listed."
         ),
         "timezone_source": cfg.timezone_source,
         "pair_fields": PAIR_FIELDS,
@@ -255,6 +282,9 @@ def build(
         json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
     )
     log(f"wrote {out_path} ({out_path.stat().st_size} bytes)")
+    routes_out = out_path.parent / OUT_NAME
+    size = write_routes(routes, routes_out)
+    log(f"wrote {routes_out} ({size} bytes)")
     return doc
 
 

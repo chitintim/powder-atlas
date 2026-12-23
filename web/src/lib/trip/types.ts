@@ -74,9 +74,9 @@ export type OriginInfo = AirOrigin | LocalOrigin;
 /** One flight pair from `logistics/origins.json`: positional [km, min, basis, connection_likely] there. */
 export interface FlightPair {
   km: number;
-  /** Elapsed minutes, take-off to landing, one way. An estimate or a hand-set anchor; never a schedule. */
+  /** Elapsed minutes, take-off to landing, one way. An estimate, a hand-set anchor or one published time; never a timetable for your dates. */
   min: number;
-  basis: 'anchor' | 'estimate';
+  basis: 'anchor' | 'estimate' | 'recorded';
   /** We GUESS a change of plane is needed. A rule of thumb, not schedule data. */
   connectionLikely: boolean;
 }
@@ -96,7 +96,35 @@ export interface OriginsFile {
   defaultHomeToAirportMin: number;
 }
 
+/** One listed nonstop, city to gateway airport. */
+export interface NonstopListing {
+  season: 'year-round' | 'winter' | 'seasonal-unconfirmed';
+  airlines: string[];
+  /** May be suspended: never treated as a nonstop. */
+  check: boolean;
+  note: string | null;
+}
+
+/** `logistics/routes.json`: what public airport articles list. Not a timetable. */
+export interface RoutesFile {
+  readOn: string;
+  attribution: string;
+  licence: string;
+  /** Source page addresses by gateway airport. */
+  sources: Record<string, string[]>;
+  /** Gateway airport to the group the one-stop hubs are recorded for. */
+  gatewayGroups: Record<string, string>;
+  /** Gateways in Japan usually reached from Tokyo by domestic flight or train. */
+  viaTokyo: string[];
+  /** pairs[originId][gateway] */
+  pairs: Record<string, Record<string, NonstopListing>>;
+  /** hubs[originId][gatewayGroup] */
+  hubs: Record<string, Record<string, string[]>>;
+}
+
 export interface TransfersFile {
+  /** The nonstop list, when `logistics/routes.json` loaded. */
+  routes?: RoutesFile | null;
   /** Many departure cities, when `logistics/origins.json` loaded. Absent: London from the built-in table only. */
   originsData?: OriginsFile | null;
   attribution: string[];
@@ -211,7 +239,7 @@ export interface GatewayPlan {
   /** Everything between landing and the resort: planned drive plus rail. */
   groundMin: number;
   flightMin: number | null;
-  flightSource: 'you' | 'assumption' | 'anchor' | 'estimate' | 'local' | null;
+  flightSource: 'you' | 'assumption' | 'anchor' | 'estimate' | 'recorded' | 'local' | null;
   /** 'added': a change of plane is assumed and its minutes are in `flightMin`. 'included': hand-set number that already allows for one. 'off': likely, but you switched it off. */
   flightConnection: 'added' | 'included' | 'off' | null;
   /** Minutes added for the assumed change of plane (0 when none). */

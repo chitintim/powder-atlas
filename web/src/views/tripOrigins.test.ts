@@ -17,7 +17,7 @@ function stubFiles(opts: { origins?: boolean } = {}) {
     vi.fn(async (url: string) => {
       const u = String(url);
       if (u.includes('origins.json')) return opts.origins === false ? new Response('nope', { status: 404 }) : new Response(file('origins.json'), { status: 200, headers: { 'content-type': 'application/json' } });
-      return new Response(file('transfers.json'), { status: 200, headers: { 'content-type': 'application/json' } });
+      return new Response(file(u.includes('routes.json') ? 'routes.json' : 'transfers.json'), { status: 200, headers: { 'content-type': 'application/json' } });
     }),
   );
 }
@@ -41,11 +41,17 @@ const linkState = () => {
 
 async function mount(opts: { store?: Store | null; replaceHash?: (h: string) => void } = {}) {
   document.body.innerHTML = '<div id="root"></div>';
-  const view = createTripView({ store: opts.store === undefined ? store() : opts.store, now: () => NOW, ...linkState(), ...(opts.replaceHash ? { replaceHash: opts.replaceHash } : {}) });
+  const view = createTripView({ store: opts.store === undefined ? store() : opts.store, now: () => NOW, timeZone: () => 'Europe/London', ...linkState(), ...(opts.replaceHash ? { replaceHash: opts.replaceHash } : {}) });
   document.getElementById('root')?.append(view.el);
   await view.ready;
+  mounted.push(view);
   return view;
 }
+/** Every mounted view listens for unit and favourite changes, so leftovers would repaint on each later test. */
+const mounted: ReturnType<typeof createTripView>[] = [];
+afterEach(() => {
+  for (const v of mounted.splice(0)) v.destroy?.();
+});
 const control = (root: HTMLElement, label: RegExp): HTMLInputElement | HTMLSelectElement => {
   const l = [...root.querySelectorAll('label')].find((x) => label.test(x.textContent ?? ''));
   if (!l?.control) throw new Error(`no field ${String(label)}`);
@@ -57,9 +63,13 @@ const chip = (root: HTMLElement, text: string): HTMLButtonElement => {
   return b;
 };
 const pressed = (root: HTMLElement): string[] => [...root.querySelectorAll('button.trip-chip[aria-pressed="true"]')].map((b) => b.textContent ?? '');
-const choose = (sel: HTMLSelectElement, value: string): void => {
-  sel.value = value;
-  sel.dispatchEvent(new Event('change', { bubbles: true }));
+const city = (el: HTMLElement): HTMLInputElement => el.querySelector('input.trip-city') as HTMLInputElement;
+/** Opens the city list and presses one city, as a visitor would. */
+const choose = (el: HTMLElement, id: string): void => {
+  const input = city(el);
+  input.focus();
+  input.click();
+  (el.querySelector(`[data-origin-id="${id}"]`) as HTMLElement).click();
 };
 
 describe('trips: where from, when, how far', () => {
@@ -81,10 +91,10 @@ describe('trips: where from, when, how far', () => {
 
   it('offers every departure city, grouped, with "already there" last; London is the default', async () => {
     const { el } = await mount();
-    const sel = control(el, /Where are you leaving from/) as HTMLSelectElement;
-    expect([...sel.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['UK & Ireland', 'Europe', 'Asia', 'Australia', 'North America', 'I’m already there']);
-    expect(sel.querySelectorAll('option')).toHaveLength(37);
-    expect(sel.value).toBe('london');
+    expect(city(el).value).toBe('London');
+    city(el).click();
+    expect([...el.querySelectorAll('[role="listbox"] [role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['UK & Ireland', 'Europe', 'Middle East', 'Asia', 'Australia & New Zealand', 'North America', 'South America & Africa', 'I’m already there']);
+    expect(el.querySelectorAll('[role="option"]')).toHaveLength(84);
     expect(el.textContent).toContain('London time');
   });
 
@@ -140,7 +150,7 @@ describe('trips: other departure cities', () => {
 
   it('Hong Kong: its own time zone, flights marked as estimates, a change of plane shown as an assumption', async () => {
     const { el } = await mount();
-    choose(control(el, /Where are you leaving from/) as HTMLSelectElement, 'hong-kong');
+    choose(el, 'hong-kong');
     expect(el.textContent).toContain('Hong Kong time');
     expect(el.querySelector('.trip-window-line')?.textContent).toContain('(Hong Kong time)');
     chip(el, 'A week').click();
@@ -162,17 +172,17 @@ describe('trips: other departure cities', () => {
     lon.value = '95';
     lon.dispatchEvent(new Event('change', { bubbles: true }));
     expect(el.querySelector('li[data-resort-id="chamonix"] .trip-assumed')?.textContent).toContain('95 min flight');
-    choose(control(el, /Where are you leaving from/) as HTMLSelectElement, 'paris');
+    choose(el, 'paris');
     expect((control(el, /^Paris to Geneva/) as HTMLInputElement).value).toBe('');
     expect(el.querySelector('li[data-resort-id="chamonix"] .trip-assumed')?.textContent).not.toContain('95 min');
-    choose(control(el, /Where are you leaving from/) as HTMLSelectElement, 'london');
+    choose(el, 'london');
     expect((control(el, /^London to Geneva/) as HTMLInputElement).value).toBe('95');
   });
 
   it('"already there": Geneva has no flight, says what is outside its cover, and drops the airport buffers', async () => {
     const { el } = await mount();
-    choose(control(el, /Where are you leaving from/) as HTMLSelectElement, 'geneva');
-    expect(el.textContent).toContain('You start where you are');
+    choose(el, 'geneva');
+    expect(el.textContent).toContain('You’re already there, so we count no flight.');
     const travel = el.querySelector('li[data-resort-id="chamonix"] .trip-travel')?.textContent ?? '';
     expect(travel).toMatch(/^Start at Geneva: \d h( \d+ min)? drive/);
     expect(el.querySelector('li[data-resort-id="chamonix"]')?.textContent).not.toMatch(/flight window/i);
@@ -185,9 +195,9 @@ describe('trips: other departure cities', () => {
   it('without the origins file: London from the built-in table, and a plain note about other cities', async () => {
     stubFiles({ origins: false });
     const { el } = await mount();
-    const sel = control(el, /Where are you leaving from/) as HTMLSelectElement;
-    expect(sel.querySelectorAll('option')).toHaveLength(1);
-    expect(sel.value).toBe('london');
+    expect(city(el).value).toBe('London');
+    city(el).click();
+    expect(el.querySelectorAll('[role="option"]')).toHaveLength(1);
     expect(el.textContent).toContain(NO_ORIGINS_TEXT);
     expect(el.querySelector('li[data-resort-id="chamonix"]')).not.toBeNull();
     expect(el.querySelector('li[data-resort-id="chamonix"] .trip-assumed')?.textContent).toContain('100 min flight to Geneva (assumption, not a schedule)');
@@ -207,7 +217,7 @@ describe('trips: the plan in the address bar', () => {
     history.replaceState(null, '', '#/trip?from=seoul&leave=2026-12-25T18:00&back=2026-12-28T08:00&drive=180&door=720&days=1&conn=0');
     const seen: string[] = [];
     const { el } = await mount({ replaceHash: (h) => seen.push(h) });
-    expect((control(el, /Where are you leaving from/) as HTMLSelectElement).value).toBe('seoul');
+    expect(city(el).value).toBe('Seoul');
     expect(pressed(el)).toEqual(expect.arrayContaining(['This weekend', '12 h', '3 h', '1']));
     expect(seen[seen.length - 1]).toBe('#/trip?from=seoul&leave=2026-12-25T18:00&back=2026-12-28T08:00&drive=180&door=720&days=1&conn=0');
     chip(el, 'Long weekend').click();
@@ -218,7 +228,9 @@ describe('trips: the plan in the address bar', () => {
   it('without a replaceHash it still keeps the address bar in step', async () => {
     history.replaceState(null, '', '#/trip');
     await mount();
-    expect(location.hash).toMatch(/^#\/trip\?from=london&leave=2026-12-25T18:00&back=2026-12-28T08:00/);
+    expect(location.hash).toMatch(/^#\/trip\?leave=2026-12-25T18:00&back=2026-12-28T08:00/);
+    // A guessed city stays out of the address: reloading must not turn the guess into a choice.
+    expect(location.hash).not.toContain('from=');
   });
 
   it('a link with dates that have passed says so and uses the coming weekend', async () => {
@@ -226,7 +238,7 @@ describe('trips: the plan in the address bar', () => {
     const { el } = await mount();
     expect(el.textContent).toContain('The dates in that link have passed');
     expect((control(el, /can leave/) as HTMLInputElement).value).toBe('2026-12-25T18:00');
-    expect((control(el, /Where are you leaving from/) as HTMLSelectElement).value).toBe('paris');
+    expect(city(el).value).toBe('Paris');
   });
 });
 
@@ -241,13 +253,16 @@ describe('trips: results', () => {
 
   it('starts with the best reachable powder, then compact cards with day chips, new snow, one travel line and a date link', async () => {
     const { el } = await mount();
-    expect(el.querySelector('#trip-pick-heading')?.textContent).toBe('Highest score');
+    expect(el.querySelector('#trip-pick-heading')?.textContent).toBe('Best average');
     expect(el.querySelector('.trip-pick .trip-card.is-pick')).not.toBeNull();
     const card = el.querySelector('li[data-resort-id="chamonix"]') as HTMLElement;
         expect(card.querySelectorAll('.trip-day').length).toBeGreaterThanOrEqual(2);
-    expect(card.querySelector('.trip-snow')?.textContent).toMatch(/^New snow before you arrive: \d+\s*cm/);
+    expect(card.querySelector('.trip-snow')?.textContent).toMatch(/^Sat: \d+\s*cm new by 09:00, forecast$/);
     expect(card.querySelector('.trip-travel')?.textContent).toMatch(/^About \d h( \d+ min)? flying to Geneva \(estimate\), then \d h( \d+ min)? drive/);
-    expect(card.querySelector('.trip-fit')?.textContent).toMatch(/Fits comfortably|Tight|Needs a night flight/);
+    // Every result needs a night flight from London this weekend: said once above, not on each card.
+    expect(el.querySelector('.trip-night')?.textContent).toMatch(/^All of these need a night flight( home)?\.$/);
+    expect(el.querySelector('.trip-fit')).toBeNull();
+    expect(card.querySelector('h3.trip-name')).not.toBeNull();
     expect(card.querySelector('.trip-name a')?.getAttribute('href')).toBe('#/resort/chamonix?date=2026-12-26');
     expect(card.querySelector('.fav-btn')).not.toBeNull();
     // Details are folded until asked for.
@@ -318,15 +333,12 @@ describe('trips: results', () => {
   it('keeps the accuracy note on screen, short, with the longer text one tap away, and never claims a direct flight or a price', async () => {
     const { el } = await mount();
     const note = el.querySelector('.trip-accuracy') as HTMLElement;
-    const lead = note.querySelector('p')?.cloneNode(true) as HTMLElement;
-    lead.querySelectorAll('.help-pop').forEach((n) => n.remove());
-    expect(lead.textContent).toMatch(/^Times are estimates: flights set by hand or worked out from distance/);
-    expect(note.textContent).toContain('We do not know schedules, direct flights, prices, visas or what is open');
+    expect(note.querySelector('p')?.textContent).toBe('Rough times for choosing, not booking. We don’t know timetables, prices, visas or what is open.');
     expect(note.querySelector('details summary')?.textContent).toBe('How good are these times?');
-    expect(note.querySelector('details')?.textContent).toContain('How far off these can be has not been checked');
-    // The note itself says "cannot tell whether a direct flight exists"; nothing else may claim one does.
-    const page = (el.textContent ?? '').replace('whether a direct flight exists', '');
-    expect(page).not.toMatch(/direct flights? (exist|available|from)|there (is|are) (a )?(direct|nonstop)|[£€$]\s?\d/i);
+    expect(note.querySelector('details')?.textContent).toContain('one in ten over 70 minutes');
+    // A nonstop is only ever "listed", never available, and there is never a price.
+    const page = el.textContent ?? '';
+    expect(page).not.toMatch(/direct flights? (exist|available|from)|flights? (is|are) available|there (is|are) (a )?(direct|nonstop)|[£€$]\s?\d/i);
   });
 });
 
@@ -360,11 +372,11 @@ describe('trips: wording and structure', () => {
 
   it('Reset keeps the city, puts the weekend back and forgets the saved rules', async () => {
     const { el } = await mount();
-    choose(control(el, /Where are you leaving from/) as HTMLSelectElement, 'paris');
+    choose(el, 'paris');
     chip(el, 'Long weekend').click();
     chip(el, '8 h').click();
     [...el.querySelectorAll('button')].find((b) => b.textContent === 'Reset to defaults')?.click();
-    expect((control(el, /Where are you leaving from/) as HTMLSelectElement).value).toBe('paris');
+    expect(city(el).value).toBe('Paris');
     expect((control(el, /must be back/) as HTMLInputElement).value).toBe('2026-12-28T08:00');
     expect(pressed(el)).toContain('Any');
     expect(localStorage.getItem('powder-atlas.trip-rules.v2')).toBeNull();
@@ -373,10 +385,10 @@ describe('trips: wording and structure', () => {
   it('a version 1 save from before many cities is read as London’s', async () => {
     localStorage.setItem('powder-atlas.trip-rules.v1', JSON.stringify({ maxDriveMin: 120, minSkiDays: 3, assumedFlightMin: { GVA: 95 } }));
     const { el } = await mount();
-    expect((control(el, /Where are you leaving from/) as HTMLSelectElement).value).toBe('london');
+    expect(city(el).value).toBe('London');
     expect(pressed(el)).toEqual(expect.arrayContaining(['2 h', '3']));
     expect((control(el, /^London to Geneva/) as HTMLInputElement).value).toBe('95');
-    choose(control(el, /Where are you leaving from/) as HTMLSelectElement, 'paris');
+    choose(el, 'paris');
     expect((control(el, /^Paris to Geneva/) as HTMLInputElement).value).toBe('');
   });
 });
@@ -393,6 +405,6 @@ describe('trips: honesty about a flagged route', () => {
   it('the "Check" tag is followed by a space and then its text', async () => {
     const { el } = await mount({ store: null });
     const p = el.querySelector('li[data-resort-id="chamonix"] .trip-check') as HTMLElement;
-    expect(p.textContent).toMatch(/^Check last-mile track re-timed/);
+    expect(p.textContent).toBe('Check The last bit of the drive is our own estimate.');
   });
 });

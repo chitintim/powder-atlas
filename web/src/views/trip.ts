@@ -3,19 +3,23 @@
  * (and the trip in the address bar, so a plan can be shared); nothing the user types is sent anywhere.
  * Loaded lazily from the route table, together with logistics/transfers.json and logistics/origins.json.
  */
+import { currentShares } from '../lib/ensemble';
 import '../styles/trip.css';
 import type { Store } from '../state';
 import { loadTripData } from '../data/transfers';
 import type { ProbabilityIndex } from '../data/types';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
-import { BUFFER_INFO, FLIGHT_SEARCH_SITES, FLIGHT_SOURCE_TEXT, RAIL_ACCESS_AIRPORT, resolveFlight } from '../lib/trip/assumptions';
+import { BUFFER_INFO, FLIGHT_SOURCE_TEXT, RAIL_ACCESS_AIRPORT, resolveFlight } from '../lib/trip/assumptions';
 import { gatewayLabel } from '../lib/trip/engine';
 import { clock } from '../lib/trip/fit';
+import { approxClock } from '../lib/trip/flights';
+import { guessOriginId } from '../lib/trip/picker';
+import { SEASON_CAVEAT, foldSummary, longDate, travellerNote } from '../lib/trip/text';
 import { localiseText } from '../lib/units';
-import { ALREADY_THERE_GROUP, originChoices, switchOrigin, usableOrigins, needsTrainMinutes } from '../lib/trip/origins';
+import { findOrigin, originChoices, switchOrigin, usableOrigins, needsTrainMinutes } from '../lib/trip/origins';
 import { PRESETS, describeWindow, matchPreset, presetWindow, type FixedPresetId } from '../lib/trip/presets';
-import { computeTrip } from '../lib/trip/ranking';
-import { clearRules, defaultRules, loadRules, saveRules, savedOriginId } from '../lib/trip/storage';
+import { computeTrip, type TripModel } from '../lib/trip/ranking';
+import { STORAGE_KEY_V1, clearRules, defaultRules, loadRules, saveRules, savedOriginId } from '../lib/trip/storage';
 import type { TransfersFile, TripBuffers, TripRules } from '../lib/trip/types';
 import { applyUrlState, tripHash, type TripUrlState } from '../lib/trip/urlState';
 import { parseHm, parseLocalDateTime } from '../lib/trip/zones';
@@ -23,10 +27,11 @@ import { dataInstant } from '../lib/dataAge';
 import { getPrefs, isFavourite, subscribe } from '../lib/prefs';
 import { MY_RESORTS_ID } from '../lib/regions';
 import { h, nextId, setChildren } from '../ui/dom';
-import { helpTerm } from '../ui/help';
+import { loadFailed } from '../ui/noData';
 import { renderDataAge } from './dataAge';
 import { applyResultFilter, renderResults, resultSummary, type ResultFilter } from './tripResults';
 import { TRIP_TITLE } from './titles';
+import { createOriginPicker, type OriginPicker } from './tripPicker';
 import type { View } from './types';
 
 export interface TripContext {
@@ -37,18 +42,27 @@ export interface TripContext {
   replaceHash?: (hash: string) => void;
   /** The trip in the link that opened the page (the router parses it). */
   initial?: TripUrlState;
+  /** The browser's time zone, for the first-visit guess. Nothing is looked up anywhere. */
+  timeZone?: () => string | undefined;
 }
 
+const browserZone = (): string | undefined => {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+};
+
 export { TRIP_TITLE };
-export const SEASON_CAVEAT = 'This does not know whether a resort or its lifts are open on your dates. Early and late season, check opening dates.';
+export { SEASON_CAVEAT };
 export const NO_TRANSFERS_TEXT = 'The trip planner needs its travel data, and it has not been published here yet. Please check back later.';
 export const NO_ORIGINS_TEXT = 'Other departure cities are unavailable right now. The planner still works for London.';
 
 /** Always visible, short. The longer text opens from "How good are these times?". */
-export const ACCURACY_SHORT =
-  'Times are estimates: flights set by hand or worked out from distance, roads without traffic. They help you choose, not book. We do not know schedules, direct flights, prices, visas or what is open.';
+export const ACCURACY_SHORT = 'Rough times for choosing, not booking. We don’t know timetables, prices, visas or what is open.';
 export const ACCURACY_LONG =
-  'A rough filter, not good enough to book from. We do not have flight schedules or prices. London’s flight times are set by hand; other cities’ are estimated from the distance between two airports. How far off these can be has not been checked: tens of minutes on short flights and well over an hour on some long ones. We also cannot tell whether a direct flight exists. Where we guess you would have to change planes (a small airport a long way from you, or a very long trip) we add 2.5 hours and say so; you can switch that off. Visas, entry rules, seasonal routes and the time of the last flight are not checked. Every number is in "Assumptions" and you can change it.';
+  'London’s flight times are set by hand. For other cities we use one published flight time where we have it, and otherwise work it out from the distance, adding 90 minutes between Europe and Japan. On the 149 published flights it was fitted to, that formula was typically about 25 minutes out, one in ten over 70 minutes and the worst over 2 hours, mostly because of wind. How far off the drive times are has not been checked. A listed nonstop may fly only on some days. Where no nonstop is listed we may add 2.5 hours for a change of plane, for a small airport a long way off or a very long trip, and say so; you can switch that off. Entry rules and the last flight of the day are not checked. Every number is in "Assumptions" and you can change it.';
 
 interface Field {
   read(): void;
@@ -78,20 +92,27 @@ const DAYS_OPTIONS: ChipOption<number>[] = [1, 2, 3, 4].map((n) => ({ label: `${
 export function createTripView(ctx: TripContext): View {
   const now = ctx.now ?? (() => Date.now());
   const writeHash = ctx.replaceHash ?? ((hash: string): void => history.replaceState(null, '', hash));
-  const el = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('p', { class: 'eyebrow' }, 'Can I get there?'), h('h1', { id: 'page-heading', tabindex: '-1' }, TRIP_TITLE)), h('ul', { class: 'trip-also', 'aria-label': 'Other ways to choose' }, h('li', null, h('a', { href: '#/best' }, 'Best days for my dates')), h('li', null, h('a', { href: '#/compare' }, 'Compare resorts'))));
+  const el = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, TRIP_TITLE)), h('ul', { class: 'trip-also', 'aria-label': 'Other ways to choose' }, h('li', null, h('a', { href: '#/best' }, 'Best days for my dates')), h('li', null, h('a', { href: '#/compare' }, 'Compare resorts'))));
   const body = h('div', null, h('p', { role: 'status' }, 'Loading the trip planner…'));
   el.append(body);
   let destroyed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let unsubscribe: (() => void) | undefined;
 
-  const ready = (async (): Promise<void> => {
+  async function load(): Promise<void> {
     let transfers: TransfersFile | null;
     try {
       transfers = await loadTripData();
     } catch (e) {
       if (destroyed) return;
-      setChildren(body, h('p', { role: 'alert', class: 'error' }, `The travel data could not be read. ${e instanceof Error ? e.message : ''} Check your connection and reload.`));
+      setChildren(
+        body,
+        loadFailed(`The travel data could not be read. ${e instanceof Error ? e.message : ''} Check your connection.`.replace('  ', ' '), () => {
+          el.querySelector<HTMLElement>('#page-heading')?.focus();
+          setChildren(body, h('p', { role: 'status' }, 'Loading the trip planner…'));
+          void load();
+        }),
+      );
       return;
     }
     if (destroyed) return;
@@ -99,10 +120,11 @@ export function createTripView(ctx: TripContext): View {
       setChildren(body, h('p', { role: 'status', class: 'note' }, NO_TRANSFERS_TEXT));
       return;
     }
-    const prob = ctx.store ? await ctx.store.getProbabilityIndex().catch(() => null) : null;
+    const prob = ctx.store ? currentShares(await ctx.store.getProbabilityIndex().catch(() => null), now()) : null;
     if (destroyed) return;
     build(transfers, prob);
-  })();
+  }
+  const ready = load();
 
   function build(t: TransfersFile, prob: ProbabilityIndex | null): void {
     const originsOk = usableOrigins(t).length > 0;
@@ -114,14 +136,28 @@ export function createTripView(ctx: TripContext): View {
     const openCards = new Set<string>(Array.isArray(state.tripOpen) ? state.tripOpen.filter((x): x is string => typeof x === 'string') : []);
     const keepOpen = (): void => history.replaceState({ ...((history.state ?? {}) as object), tripOpen: [...openCards] }, '');
     let rules: TripRules = loadRules(defaultRules(now(), t), now(), undefined, t);
+    // First visit, no city in the link and none saved: start from the city the browser's clock suggests.
+    let guessed = originsOk && ctx.initial?.from === undefined && savedId === null && !hasOldSave();
+    if (guessed) {
+      const id = guessOriginId((ctx.timeZone ?? browserZone)(), usableOrigins(t));
+      if (id !== rules.originId) rules = { ...switchOrigin(rules, t, id), byOrigin: {} };
+      rules = { ...rules, ...presetWindow('this-weekend', now(), rules.originTz) };
+    }
     const fromUrl = applyUrlState(rules, ctx.initial ?? {}, t, now());
     rules = fromUrl.rules;
     // Dates the visitor picked are never moved. The default weekend is, when nothing at all can be reached in it.
     let userPicked = ctx.initial?.leave !== undefined;
     let autoDates = false;
     let autoNote = '';
+    // A link naming a city we do not have says so, rather than quietly showing another.
+    const unknownCity = originsOk && ctx.initial?.from !== undefined && !findOrigin(t, ctx.initial.from) ? ctx.initial.from : null;
+    // Set once the visitor changes something: a guessed city stays out of the address until then.
+    let touched = false;
     let datesOpen = matchPreset(rules.earliestDeparture, rules.latestReturn, now(), rules.originTz) === 'custom';
     let assumptionsOpen = false;
+    // The choices fold to one line; "Change" opens them.
+    let formOpen = false;
+    let limit = 0;
     let filter: ResultFilter = { kind: 'all' };
     let fields: Field[] = [];
     let paints: (() => void)[] = [];
@@ -139,6 +175,12 @@ export function createTripView(ctx: TripContext): View {
     const storageNote = h('span', { class: 'small' });
     const formHost = h('div');
     const moreHost = h('div');
+    const panel = h('div', { class: 'trip-panel', id: 'trip-panel', hidden: true }, formHost, moreHost);
+    const foldLine = h('p', { class: 'trip-fold-line' });
+    const guessLine = h('p', { class: 'trip-guess small' });
+    const changeBtn = h('button', { type: 'button', class: 'btn btn-quiet trip-change', 'aria-controls': 'trip-panel', 'aria-expanded': 'false' }, 'Change');
+    const fold = h('div', { class: 'trip-fold' }, h('div', { class: 'trip-fold-text' }, foldLine, guessLine), changeBtn);
+    let picker: OriginPicker | null = null;
     let prevUnits = JSON.stringify(getPrefs().units);
 
     // ---- field helpers (rebuilt with the form) ----
@@ -286,31 +328,35 @@ export function createTripView(ctx: TripContext): View {
     }
 
     // ---- the form ----
-    function originSelect(): HTMLElement {
-      const sel = h('select', { class: 'select input' });
-      if (originsOk) {
-        for (const g of originChoices(t)) {
-          sel.append(h('optgroup', { label: g.group.id === ALREADY_THERE_GROUP ? 'I’m already there' : g.group.label }, g.items.map((o) => h('option', { value: o.id }, o.label))));
-        }
-      } else {
-        sel.append(h('option', { value: 'london' }, 'London'));
-      }
-      fields.push({
-        read: () => undefined,
-        write() {
-          sel.value = rules.originId ?? 'london';
-        },
-      });
-      sel.addEventListener('change', (ev) => {
-        ev.stopPropagation();
-        changeOrigin(sel.value);
-      });
+    function originField(): HTMLElement {
+      const groups = originsOk ? originChoices(t) : [{ group: { id: 'uk-ireland', label: 'UK & Ireland' }, items: [{ id: 'london', label: 'London', group: 'uk-ireland', country: 'GB', timezone: 'Europe/London', kind: 'air' as const, airports: ['LHR'], homeToAirportMin: 60, localGateways: [] }] }];
+      const p = createOriginPicker(groups, (id) => changeOrigin(id));
+      picker = p;
+      fields.push({ read: () => undefined, write: () => p.setValue(rules.originId ?? 'london') });
       const local = rules.originKind === 'local';
       const help = local
-        ? `You start where you are, at ${(rules.localStarts ?? []).map((c) => gatewayLabel(t, c)).join(', ')}. No flight is counted.`
-        : `Times below are read in ${rules.originLabel} time (${rules.originTz.replace(/_/g, ' ')}).`;
-      return h('div', null, field('Where are you leaving from?', sel, help), originsOk ? null : h('p', { class: 'small trip-origins-note' }, NO_ORIGINS_TEXT));
+        ? `You’re already there, so we count no flight. You start at ${(rules.localStarts ?? []).map((c) => gatewayLabel(t, c)).join(', ')}.`
+        : `Times are ${rules.originLabel} time.`;
+      const id = nextId('trip-f');
+      p.input.id = id;
+      p.input.setAttribute('aria-describedby', `${id}-help`);
+      return h('div', { class: 'field' }, h('label', { class: 'field-label', for: id }, 'Where are you leaving from?'), p.el, h('span', { class: 'field-help', id: `${id}-help` }, help), originsOk ? null : h('p', { class: 'small trip-origins-note' }, NO_ORIGINS_TEXT));
     }
+
+    function paintFold(): void {
+      panel.hidden = !formOpen;
+      changeBtn.setAttribute('aria-expanded', String(formOpen));
+      changeBtn.textContent = formOpen ? 'Done' : 'Change';
+      foldLine.textContent = foldSummary(rules);
+      guessLine.textContent = guessed ? `Guessing ${rules.originLabel} from your clock.` : '';
+      guessLine.hidden = !guessed;
+    }
+    changeBtn.addEventListener('click', () => {
+      formOpen = !formOpen;
+      paintFold();
+      // A guess is what "Change" is most likely about: go straight to the city.
+      if (formOpen && guessed) picker?.input.focus();
+    });
 
     function whenSection(): HTMLElement {
       const summary = h('p', { class: 'trip-window-line', role: 'status' });
@@ -345,7 +391,8 @@ export function createTripView(ctx: TripContext): View {
         const cur = matchPreset(rules.earliestDeparture, rules.latestReturn, now(), rules.originTz);
         for (const [id, b] of buttons) b.setAttribute('aria-pressed', String(cur === id));
         const open = datesOpen || cur === 'custom';
-        pick.setAttribute('aria-pressed', String(open));
+        // One chip is pressed: a preset, or "Pick dates" when the dates are none of them.
+        pick.setAttribute('aria-pressed', String(cur === 'custom'));
         pick.setAttribute('aria-expanded', String(open));
         datesWrap.hidden = !open;
         const text = describeWindow(rules.earliestDeparture, rules.latestReturn);
@@ -389,7 +436,7 @@ export function createTripView(ctx: TripContext): View {
             () => rules.assumedFlightMin,
             code,
             a ? String(a.minutes) : '',
-            a ? `Estimate ${clock(a.minutes)} (${text}). Leave empty to use it.` : `Required. We have no flight times for ${rules.originLabel}; type the minutes you found.`,
+            a ? `About ${approxClock(a.minutes)} (${text}). Leave empty to use it.` : `Required. We have no flight times for ${rules.originLabel}; type the minutes you found.`,
             !a,
           );
         }),
@@ -416,7 +463,7 @@ export function createTripView(ctx: TripContext): View {
         gateways.length > 0 && !local
           ? h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Flight times (minutes in the air plus taxi, one way)'), h('p', { class: 'small' }, 'We do not know flight schedules. These are rough elapsed times from distance, or hand-set; replace them with the flights you find. They stay with this city.'), flightGrid)
           : null,
-        hubs.length > 0 ? h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Train times (Japan)'), h('p', { class: 'small' }, t.rail_times_note), railGrid) : null,
+        hubs.length > 0 ? h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Train times (Japan)'), h('p', { class: 'small' }, 'We have no train times from the airports: look them up and type them in.'), railGrid) : null,
       );
     }
 
@@ -447,7 +494,7 @@ export function createTripView(ctx: TripContext): View {
       const controls = h(
         'form',
         { class: 'trip-form', 'aria-label': 'Trip rules' },
-        h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Where from'), originSelect()),
+        h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Where from'), originField()),
         whenSection(),
         h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'How far'), h('div', { class: 'trip-stack' }, door, drive, days)),
       );
@@ -495,6 +542,8 @@ export function createTripView(ctx: TripContext): View {
 
     function changeOrigin(id: string): void {
       readAll();
+      guessed = false;
+      limit = 0;
       const before = matchPreset(rules.earliestDeparture, rules.latestReturn, now(), rules.originTz);
       rules = switchOrigin(rules, t, id);
       if (before !== 'custom') rules = { ...rules, ...presetWindow(before, now(), rules.originTz) };
@@ -502,7 +551,7 @@ export function createTripView(ctx: TripContext): View {
       const hadFocus = formHost.contains(document.activeElement);
       rebuildForm();
       // The form is new: put the keyboard back on the city list, never on the page body.
-      if (hadFocus) formHost.querySelector<HTMLElement>('select')?.focus({ preventScroll: true });
+      if (hadFocus) picker?.input.focus({ preventScroll: true });
       calc();
     }
 
@@ -525,24 +574,31 @@ export function createTripView(ctx: TripContext): View {
 
     function calc(persist = true): void {
       if (destroyed) return;
+      touched ||= persist;
       const saved = persist && !keepSaved ? saveRules(rules) : true;
       setChildren(storageNote, keepSaved ? 'Your saved city could not be loaded, so nothing is saved this time.' : saved ? 'Your rules stay in this browser.' : 'This browser would not save your rules; they last until you close the page.');
       refreshWhen();
+      paintFold();
       for (const p of paints) p();
       const dep = parseLocalDateTime(rules.earliestDeparture, rules.originTz);
       const back = parseLocalDateTime(rules.latestReturn, rules.originTz);
       const gone = dep !== null && dep <= now() ? 'That leaving time has passed. Days before today are not scored.' : '';
-      say(notice, [fromUrl.datesPassed ? 'The dates in that link have passed, so we used the coming weekend.' : '', autoNote, gone].filter(Boolean).join(' '));
+      say(notice, [unknownCity !== null && !touched ? `We don’t know the city “${unknownCity}” in that link, so this starts from ${rules.originLabel}.` : '', fromUrl.datesPassed ? 'The dates in that link have passed, so we used the coming weekend.' : '', autoNote, gone].filter(Boolean).join(' '));
       if (dep === null || back === null || back <= dep) {
         say(status, 'Check the dates: the return must be after the departure.');
+        formOpen = true;
+        paintFold();
         if (dep !== null && back !== null && returnInput) setError(returnInput, 'The return must be after the departure.');
         setChildren(results);
         return;
       }
-      writeHash(tripHash(rules));
+      // A guess is not a choice: written into the address it would become one on reload.
+      writeHash(guessed && !touched ? tripHash(rules).replace(/from=[a-z0-9-]+&?/, '') : tripHash(rules));
       if (openCards.size > 0) keepOpen();
       const missing = missingFlights();
       if (missing.length > 0) {
+        formOpen = true;
+        paintFold();
         say(status, `Flight times needed: type the flight minutes for ${missing.map((c) => gatewayLabel(t, c)).join(', ')} under "Flight times" first.`);
         setChildren(results, h('p', { class: 'trip-warn', role: 'status' }, `We have no flight times from ${rules.originLabel}, and we do not borrow London's. Open "Assumptions you can change", type the flight minutes you found for each airport marked required, and the resorts will appear here.`));
         return;
@@ -563,6 +619,10 @@ export function createTripView(ctx: TripContext): View {
           onFilter: setFilter,
           open: openCards,
           onOpen: keepOpen,
+          limit,
+          onShowMore: (n) => {
+            limit = n;
+          },
           countFits: (next) => computeTrip(next, t, ctx.store ? ctx.store.index : null, null, now()).fits.length,
           onRelax: (r) => {
             const y = window.scrollY;
@@ -578,7 +638,7 @@ export function createTripView(ctx: TripContext): View {
             status.scrollIntoView?.({ block: 'nearest' });
           },
         }),
-        notes(model.fits.map((f) => f.plan.notes)),
+        notes(model),
       );
     }
 
@@ -595,60 +655,86 @@ export function createTripView(ctx: TripContext): View {
       }, 350);
     }
 
-    function notes(all: string[][]): HTMLElement {
+    /** The route list's own licence asks for credit and a link to what it was read from. */
+    function routeCredit(): HTMLElement | null {
+      const routes = t.routes;
+      if (!routes) return null;
+      return h(
+        'details',
+        { class: 'trip-details trip-route-credit' },
+        h('summary', null, 'Where the route list comes from'),
+        h(
+          'p',
+          { class: 'small' },
+          `${routes.attribution} Read on ${longDate(routes.readOn)}, then processed. `,
+          h('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank', rel: 'noopener noreferrer' }, 'Licence (opens creativecommons.org)', h('span', { class: 'visually-hidden' }, ' in a new tab')),
+        ),
+        h(
+          'ul',
+          { class: 'trip-sources' },
+          Object.entries(routes.sources).map(([gw, urls]) => h('li', null, `${gw}: `, urls.map((u, i) => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, `source ${i + 1}`, h('span', { class: 'visually-hidden' }, ` for ${gw}, opens in a new tab`), i < urls.length - 1 ? ' ' : '')))),
+        ),
+      );
+    }
+
+    /** Shown only when it is true of this choice: nothing in Japan fits these dates, and nine nights would. */
+    function japanHint(model: TripModel): HTMLElement | null {
+      if (rules.originKind === 'local') return null;
+      const japan = (m: TripModel) => m.fits.flatMap((f) => (f.plan.best && t.airports[f.plan.best.flightAirport]?.country === 'JP' ? [f.plan.best] : []));
+      if (japan(model).length > 0 || matchPreset(rules.earliestDeparture, rules.latestReturn, now(), rules.originTz) === 'week') return null;
+      const dep = parseLocalDateTime(rules.earliestDeparture, rules.originTz);
+      const back = parseLocalDateTime(rules.latestReturn, rules.originTz);
+      if (dep === null || back === null || back - dep >= 5 * 86_400_000) return null;
+      // The same numbers the cards would show.
+      const longer = japan(computeTrip({ ...rules, ...presetWindow('week', now(), rules.originTz) }, t, null, null, now()));
+      const quickest = [...longer].sort((a, b) => (a.flightMin ?? 0) - (b.flightMin ?? 0))[0];
+      if (!quickest || (quickest.flightMin ?? 0) < 480) return null;
+      const time = quickest.flightSource === 'you' ? clock(quickest.flightMin ?? 0) : approxClock(quickest.flightMin ?? 0);
+      return h('p', { class: 'small trip-japan' }, h('strong', null, 'Japan: '), `no resort there fits these dates from ${rules.originLabel}: flying takes about ${time} or more each way (an estimate). Try "A week".`);
+    }
+
+    function notes(model: TripModel): HTMLElement {
       const seen = new Set<string>();
-      for (const list of all) for (const n of list) seen.add(n);
-      const hnd = rules.originKind === 'local' ? null : resolveFlight('HND', t, rules);
+      for (const f of model.fits) {
+        for (const n of f.plan.notes) {
+          const text = travellerNote(n);
+          if (text !== null) seen.add(text);
+        }
+      }
       return h(
         'section',
         { 'aria-labelledby': 'trip-notes' },
         h('h2', { id: 'trip-notes' }, 'Before you go'),
-        h(
-          'ul',
-          null,
-          h('li', null, 'Powder scores describe snow quality only. They say nothing about avalanche conditions, lifts or roads.'),
-          h('li', null, 'Winter driving: chains or winter tyres may be required, passes can be shut, and the drive times above ignore snow, traffic and weekend changeover queues.'),
-          [...seen].map((n) => h('li', null, `Note: ${localiseText(n).replaceAll('(unverified, needs a human check)', '(not checked)')}`)),
-          hnd && hnd.minutes >= 480
-            ? h('li', null, h('strong', null, 'Japan: '), `a weekend from ${rules.originLabel} is not what the Japan resorts are for: the flight alone is about ${clock(hnd.minutes)} each way (an estimate), and any train leg is a number you add yourself. For Japan, use a longer trip ("A week" above, or pick any dates).`)
-            : null,
-        ),
+        h('p', { class: 'small' }, 'Powder scores describe snow quality only. They say nothing about avalanche conditions, lifts or roads.'),
+        japanHint(model),
+        // Road safety stays in the open; only the notes for particular routes fold away.
+        h('p', { class: 'small trip-winter' }, 'Winter driving: chains or winter tyres may be required, passes can be shut, and the drive times above ignore snow, traffic and weekend changeover queues.'),
+        seen.size > 0
+          ? h(
+              'details',
+              { class: 'trip-details' },
+              h('summary', null, 'Road notes for these routes'),
+              h('ul', null, [...seen].map((n) => h('li', null, localiseText(n)))),
+            )
+          : null,
         h('p', { class: 'small' }, STANDING_DISCLAIMER),
-        h('p', { class: 'small' }, `Data: ${[...new Set([...t.attribution, ...(t.originsData?.attribution ?? [])])].join('; ')}. `, t.fix_the_map ? h('a', { href: t.fix_the_map, rel: 'noopener noreferrer', target: '_blank' }, 'Fix the map') : null),
+        routeCredit(),
+        h('p', { class: 'small' }, `Data: ${[...new Set([...t.attribution, ...(t.originsData?.attribution ?? [])])].join('; ')}. `, t.fix_the_map ? h('a', { href: t.fix_the_map, rel: 'noopener noreferrer', target: '_blank' }, 'Fix the map', h('span', { class: 'visually-hidden' }, ' (opens in a new tab)')) : null),
       );
     }
 
     const accuracy = h(
       'div',
       { class: 'trip-accuracy' },
-      h('p', { class: 'small' }, 'Times are ', helpTerm('estimate', 'estimates'), ACCURACY_SHORT.replace(/^Times are estimates/, '')),
-      h('details', { class: 'trip-details' }, h('summary', null, 'How good are these times?'), h('p', { class: 'small' }, ACCURACY_LONG), t.originsData ? h('p', { class: 'small' }, t.originsData.notATimetable) : null),
+      h('p', { class: 'small' }, ACCURACY_SHORT),
+      h('details', { class: 'trip-details' }, h('summary', null, 'How good are these times?'), h('p', { class: 'small' }, ACCURACY_LONG)),
     );
 
-    const handoff = h(
-      'section',
-      { 'aria-labelledby': 'trip-flights' },
-      h('h2', { id: 'trip-flights' }, 'Find the flights'),
-      h('p', null, 'We do not know flight times or prices. Use the windows above when you search.'),
-      h('p', { class: 'small' }, 'These links open each site’s home page. Nothing about your trip is added to them, and there are no affiliate codes.'),
-      h('ul', { class: 'trip-links' }, FLIGHT_SEARCH_SITES.map((s) => h('li', null, h('a', { href: s.href, rel: 'noopener noreferrer', target: '_blank' }, `${s.name} (opens in a new tab)`)))),
-    );
-
-    setChildren(
-      body,
-      h('p', { class: 'lede' }, 'What can you reach in your time, and what does the model say about the snow there?'),
-      h('p', { class: 'trip-caveat trip-season' }, SEASON_CAVEAT),
-      formHost,
-      status,
-      notice,
-      moreHost,
-      accuracy,
-      results,
-      handoff,
-    );
+    setChildren(body, fold, panel, status, notice, results, accuracy);
     fitDates();
     rebuildForm();
-    calc(!fromUrl.any);
+    // A guess is not a choice: it is saved only once you change something.
+    calc(!fromUrl.any && !guessed && unknownCity === null);
 
     // Units and favourites are read from the prefs: repaint when the units change; a star only re-filters.
     unsubscribe = subscribe((p) => {
@@ -661,6 +747,15 @@ export function createTripView(ctx: TripContext): View {
       }
     });
     if (destroyed) unsubscribe();
+  }
+
+  /** A save from the one-city version counts as a chosen city. */
+  function hasOldSave(): boolean {
+    try {
+      return localStorage.getItem(STORAGE_KEY_V1) !== null;
+    } catch {
+      return false;
+    }
   }
 
   return {

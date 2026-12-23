@@ -4,7 +4,7 @@ import { fetchJsonOrNull, type FetchLike } from './load';
 const ID = /^[a-z0-9-]{2,40}$/;
 const IATA = /^[A-Z]{3}$/;
 const START = /^(?:[A-Z]{3}|rail:[a-z0-9-]{2,40})$/;
-const BASES = new Set(['anchor', 'estimate']);
+const BASES = new Set(['anchor', 'estimate', 'recorded']);
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => v !== null && typeof v === 'object' && !Array.isArray(v);

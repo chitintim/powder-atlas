@@ -14,7 +14,7 @@ const file = (p: string): string => readFileSync(resolve(process.cwd(), 'public/
 const json = (body: string) => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
 
 function stubFiles(origins = true) {
-  vi.stubGlobal('fetch', vi.fn(async (u: string) => (String(u).includes('origins.json') ? (origins ? json(file('origins.json')) : new Response('', { status: 404 })) : json(file('transfers.json')))));
+  vi.stubGlobal('fetch', vi.fn(async (u: string) => (String(u).includes('origins.json') ? (origins ? json(file('origins.json')) : new Response('', { status: 404 })) : json(file(String(u).includes('routes.json') ? 'routes.json' : 'transfers.json')))));
 }
 function day(date: string, best_score: number): OutlookDay {
   return { date, kind: 'forecast', best_score, best_cell: { band: 'mid', aspect: 'N' }, class: 'powder', new_snow_24h_cm: 12, headline: 'Fresh snow, about 30 cm.', confidence: 'medium' };
@@ -25,17 +25,18 @@ function store(score: number, dates = ['2026-12-25', '2026-12-26', '2026-12-27',
 }
 async function mount(s: Store | null = store(70), now = NOW) {
   document.body.innerHTML = '<div id="root"></div>';
-  const view = createTripView({ store: s, now: () => now });
+  const view = createTripView({ store: s, now: () => now, timeZone: () => 'Europe/London' });
   document.getElementById('root')?.append(view.el);
   await view.ready;
   return view.el;
 }
-const select = (el: HTMLElement): HTMLSelectElement => el.querySelector('select') as HTMLSelectElement;
+const city = (el: HTMLElement): HTMLInputElement => el.querySelector('input.trip-city') as HTMLInputElement;
+/** Opens the city list and presses one city, as a visitor would. */
 const choose = (el: HTMLElement, id: string): void => {
-  const s = select(el);
-  s.focus();
-  s.value = id;
-  s.dispatchEvent(new Event('change', { bubbles: true }));
+  const input = city(el);
+  input.focus();
+  input.click();
+  (el.querySelector(`[data-origin-id="${id}"]`) as HTMLElement).click();
 };
 const chip = (el: HTMLElement, text: string): HTMLButtonElement => [...el.querySelectorAll<HTMLButtonElement>('button.trip-chip')].find((b) => b.textContent === text) as HTMLButtonElement;
 const summary = (el: HTMLElement): string => el.querySelector('.trip-summary')?.textContent ?? '';
@@ -51,7 +52,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe('trips: honesty', () => {
   it('the accuracy note claims no precision', () => {
     expect(ACCURACY_LONG).toContain('London’s flight times are set by hand');
-    expect(ACCURACY_LONG).toContain('has not been checked');
+    expect(ACCURACY_LONG).toContain('How far off the drive times are has not been checked');
+    expect(ACCURACY_LONG).toContain('over 70 minutes');
     expect(ACCURACY_LONG).not.toMatch(/within (about )?(20 minutes|an hour)/);
   });
   it('the highest-score card carries the caption and the bulletin notice, and nothing says "best pick" or "buffers"', async () => {
@@ -84,6 +86,7 @@ describe('trips: one line that answers every choice', () => {
     const el = await mount();
     const line = el.querySelector('.trip-summary') as HTMLElement;
     expect(line.previousElementSibling?.querySelector('form.trip-form')).not.toBeNull();
+    expect(line.previousElementSibling?.classList.contains('trip-panel')).toBe(true);
     expect(summary(el)).toMatch(/^\d+ resorts fit\. Highest score: Chamonix, Sat 26\.$/);
     const before = summary(el);
     chip(el, '2 h').click();
@@ -130,7 +133,8 @@ describe('trips: keyboard and names', () => {
   it('changing the city keeps focus on the city list', async () => {
     const el = await mount();
     choose(el, 'paris');
-    expect(document.activeElement).toBe(select(el));
+    expect(document.activeElement).toBe(city(el));
+    expect(city(el).value).toBe('Paris');
   });
   it('each Details button names its resort, in both states, and stays open after a repaint', async () => {
     const el = await mount();

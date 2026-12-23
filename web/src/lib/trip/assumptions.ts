@@ -78,7 +78,7 @@ export const JAPAN_CONNECTION_MIN = 150;
 /** Rail hubs in Japan are reached through this airport. */
 export const RAIL_ACCESS_AIRPORT = 'HND';
 
-export type FlightSource = 'you' | 'assumption' | 'anchor' | 'estimate' | 'local';
+export type FlightSource = 'you' | 'assumption' | 'anchor' | 'estimate' | 'recorded' | 'local';
 
 function greatCircleKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const r = Math.PI / 180;
@@ -88,9 +88,14 @@ function greatCircleKm(a: { lat: number; lon: number }, b: { lat: number; lon: n
   return 12742 * Math.asin(Math.sqrt(x));
 }
 
-/** 35 minutes on the ground plus the great-circle distance at 700 km/h. Used only when no assumption is listed. */
+/**
+ * The same rule of thumb the origins builder uses: the smaller of 35 + km at 700 km/h and 50 + km at 830 km/h. (The
+ * extra time between Europe and Japan is added by the builder; here Japan has its own entry below.) Used only when no
+ * assumption is listed.
+ */
 export function estimateFlightMin(from: TransfersAirport, to: TransfersAirport): number {
-  return Math.round(35 + (greatCircleKm(from, to) / 700) * 60);
+  const km = greatCircleKm(from, to);
+  return Math.round(Math.min(35 + (km / 700) * 60, 50 + (km / 830) * 60));
 }
 
 export interface FlightAssumption {
@@ -137,6 +142,7 @@ export function resolveFlight(
 }
 
 function fromPair(pair: FlightPair, t: Pick<TransfersFile, 'originsData'>, rules: Pick<TripRules, 'assumeConnections' | 'connectionExtraMin'>): FlightAssumption {
+  if (pair.basis === 'recorded') return { minutes: pair.min, source: 'recorded', connection: null, extraMin: 0 };
   if (pair.basis === 'anchor') return { minutes: pair.min, source: 'anchor', connection: pair.connectionLikely ? 'included' : null, extraMin: 0 };
   if (!pair.connectionLikely) return { minutes: pair.min, source: 'estimate', connection: null, extraMin: 0 };
   if (rules.assumeConnections === false) return { minutes: pair.min, source: 'estimate', connection: 'off', extraMin: 0 };
@@ -172,12 +178,6 @@ export const FLIGHT_SOURCE_TEXT: Record<FlightSource, string> = {
   assumption: 'assumption, not a schedule',
   anchor: 'our own estimate, not a schedule',
   estimate: 'estimated from the distance, not a schedule',
+  recorded: 'one published flight time, maybe not on your dates',
   local: 'no flight needed',
 };
-
-/** Hand-off sites. Plain home-page links: no query, no affiliate parameters, nothing about the user. */
-export const FLIGHT_SEARCH_SITES: readonly { name: string; href: string }[] = [
-  { name: 'Google Flights', href: 'https://www.google.com/travel/flights' },
-  { name: 'Skyscanner', href: 'https://www.skyscanner.net/' },
-  { name: 'Kayak', href: 'https://www.kayak.co.uk/flights' },
-];
