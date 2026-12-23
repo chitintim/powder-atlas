@@ -6,6 +6,27 @@ import type { SlopeOverlaySpec } from '../lib/slopeOverlay';
 import type { SunPosition } from '../lib/solar';
 import type { RunColourMode } from '../lib/mapPrefs';
 
+/** 'plain': one neutral colour, for when the patches show something other than score. */
+export type MapRunColour = RunColourMode | 'plain';
+
+export interface CameraState {
+  center: [number, number];
+  zoom: number;
+  bearing: number;
+  pitch: number;
+}
+
+export interface MapPoint {
+  lon: number;
+  lat: number;
+  /** A click or tap. */
+  pinned: boolean;
+  /** Ground height in metres, or null when the map cannot say. */
+  elevation?: number | null;
+  runId?: string;
+  lift?: { name: string; aerialway: string };
+}
+
 export type MapStatus =
   | { kind: 'ready' }
   | { kind: 'dem-fallback'; message: string }
@@ -44,8 +65,12 @@ export interface TerrainMapOptions {
   reducedMotion: boolean;
   /** A run was clicked or tapped on the map. */
   onRunClick(id: string): void;
-  /** The pointer moved over the terrain, or tapped it (`pinned`), or left (null). Longitude and latitude of the ground under it. */
-  onPointer?(point: { lon: number; lat: number; pinned: boolean } | null): void;
+  /** The terrain was clicked or tapped. */
+  onPointer?(point: MapPoint | null): void;
+  /** The map turned (and once when it is ready). */
+  onBearing?(bearing: number): void;
+  /** West, south, east, north: the camera stays inside. */
+  maxBounds?: [number, number, number, number];
   onStatus(status: MapStatus): void;
 }
 
@@ -64,10 +89,16 @@ export interface TerrainMapHandle {
   setZoneImage(spec: ZoneImageSpec | null): void;
   /** Powder-map opacity, 0 to 1. */
   setZoneOpacity(opacity: number): void;
-  setRunColour(mode: RunColourMode): void;
+  setRunColour(mode: MapRunColour): void;
   setLayerVisible(layer: 'runs' | 'lifts', visible: boolean): void;
-  /** Look at the resort from a compass side (bearing the camera faces) at a pitch. */
-  setView(bearing: number, pitch: number): void;
+  /** Look at the resort from a compass side (bearing the camera faces) at a pitch, centred on `center` when given. */
+  setView(bearing: number, pitch: number, ms?: number, center?: [number, number]): void;
+  getCamera(): CameraState | null;
+  setCamera(camera: CameraState): void;
+  /** Stop any camera movement where it is. */
+  stopCamera(): void;
+  /** Put a marker on the ground, or remove it. */
+  setMarker(point: [number, number] | null): void;
   resetCamera(): void;
   destroy(): void;
 }

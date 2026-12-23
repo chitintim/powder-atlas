@@ -12,8 +12,8 @@
  */
 import { ASPECTS, BAND_KEYS, type Aspect, type BandKey, type Cell, type ImageCorners } from '../data/types';
 import { BAND_LABELS, readScore } from './classes';
+import { depthStep, mapNoValue, mapRamp, rampColour } from './mapRamp';
 import { scoreStep } from './scoreScale';
-import { UNKNOWN_COLOR } from './terrainRuns';
 import { facing } from './verdict';
 
 export const ZONE_CODE_COUNT = BAND_KEYS.length * ASPECTS.length;
@@ -35,18 +35,27 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** What the patches show: the score, or the modelled powder depth. */
+export type ZoneView = 'score' | 'depth';
+
 /**
  * Colour table for one day: 25 RGBA entries (index = class code; entry 0 is transparent).
- * A code whose cell is missing gets the neutral grey. Colours are the five-step score scale only.
+ * A code whose cell (or whose depth) is missing gets the neutral grey. Colours are the five map steps only.
  */
-export function buildZoneLut(cells: readonly Cell[]): Uint8ClampedArray {
+export function buildZoneLut(cells: readonly Cell[], view: ZoneView = 'score', dark = false): Uint8ClampedArray {
   const lut = new Uint8ClampedArray((ZONE_CODE_COUNT + 1) * 4);
   const byKey = new Map(cells.map((c) => [`${c.band}/${c.aspect}`, c]));
-  const grey = hexToRgb(UNKNOWN_COLOR);
   for (let code = 1; code <= ZONE_CODE_COUNT; code++) {
     const z = decodeZoneCode(code) as { band: BandKey; aspect: Aspect };
     const cell = byKey.get(`${z.band}/${z.aspect}`);
-    const [r, g, b] = cell ? hexToRgb(scoreStep(cell.score).fill) : grey;
+    let colour = mapNoValue(dark);
+    // A patch the model could not judge is grey, never a step of the scale.
+    if (cell && cell.class !== 'unknown') {
+      const step = view === 'depth' ? depthStep(cell.powder_depth_cm) : -1;
+      if (view === 'score') colour = rampColour(cell.score, dark);
+      else if (step >= 0) colour = mapRamp(dark)[step] as string;
+    }
+    const [r, g, b] = hexToRgb(colour);
     lut.set([r, g, b, 255], code * 4);
   }
   return lut;
@@ -87,6 +96,41 @@ export function zoneCodeAt(rgba: Uint8ClampedArray, width: number, height: numbe
 
 const mercY = (lat: number): number => Math.log(Math.tan(Math.PI / 4 + (Math.max(-85, Math.min(85, lat)) * Math.PI) / 360));
 const mercX = (lon: number): number => (lon * Math.PI) / 180;
+
+/** How much of the coloured ground is one height and facing, and where its middle is. */
+export interface ZonePatch extends ZoneHit {
+  /** Share of all classified pixels, 0 to 1. */
+  share: number;
+  center: [number, number];
+}
+
+/** Every height and facing that has any ground in the image. Terrain only: no scores. */
+export function zoneTerrain(raster: ZoneRasterData): ZonePatch[] {
+  const { rgba, width, height, corners } = raster;
+  const sums = Array.from({ length: ZONE_CODE_COUNT + 1 }, () => ({ n: 0, x: 0, y: 0 }));
+  let total = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const code = zoneCodeAt(rgba, width, height, x, y);
+      if (code === 0) continue;
+      const at = sums[code] as { n: number; x: number; y: number };
+      at.n += 1;
+      at.x += x + 0.5;
+      at.y += y + 0.5;
+      total += 1;
+    }
+  }
+  const [tl, tr, , bl] = corners;
+  const top = mercY(tl[1]);
+  const bottom = mercY(bl[1]);
+  return sums.flatMap((s, code) => {
+    if (s.n === 0) return [];
+    const lon = tl[0] + (s.x / s.n / width) * (tr[0] - tl[0]);
+    const merc = top + (s.y / s.n / height) * (bottom - top);
+    const lat = (Math.atan(Math.sinh(merc)) * 180) / Math.PI;
+    return [{ ...(decodeZoneCode(code) as ZoneHit), share: s.n / total, center: [lon, lat] as [number, number] }];
+  });
+}
 
 /**
  * Pixel (column, row) of a longitude and latitude in an image whose corners are

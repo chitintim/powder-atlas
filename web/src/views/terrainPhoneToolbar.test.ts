@@ -31,7 +31,7 @@ const SLOPE: SlopeIndex = {
 const ZONES: ZoneIndex = { resorts: { kiroro: { png: 'zones/kiroro.png', width: 4, height: 2, corners: CORNERS, band_thresholds_m: { base_mid: 700, mid_top: 1000 }, ground_resolution_m: 14 } } };
 
 function handle(): TerrainMapHandle {
-  return { setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy: vi.fn() };
+  return { getCamera: vi.fn(() => ({ center: [0, 0] as [number, number], zoom: 13, bearing: 10, pitch: 50 })), setCamera: vi.fn(), stopCamera: vi.fn(), setMarker: vi.fn(), setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy: vi.fn() };
 }
 
 async function open(fullscreen: boolean): Promise<TerrainSection> {
@@ -70,29 +70,20 @@ const panel = (s: TerrainSection) => toolbar(s).querySelector('.map-more') as HT
 const controlsOutside = (s: TerrainSection) => [...toolbar(s).querySelectorAll('button, input, select')].filter((c) => !panel(s).contains(c));
 
 describe('the 3D map toolbar on a phone', () => {
-  it('shows at most four controls: colour, full screen, hide 3D, more options', async () => {
+  it('keeps the day, the time, the powder view and two buttons in view; the rest is folded', async () => {
     const s = await open(true);
     const out = controlsOutside(s);
-    expect(out).toHaveLength(4);
-    expect(out.map((c) => c.tagName)).toEqual(['SELECT', 'BUTTON', 'BUTTON', 'BUTTON']);
-    expect(out.some((c) => c.classList.contains('fullscreen-toggle'))).toBe(true);
-    expect(out.some((c) => c.classList.contains('hide-3d'))).toBe(true);
-    expect(out.some((c) => c.classList.contains('map-more-toggle'))).toBe(true);
+    const has = (sel: string) => out.filter((c) => c.matches(sel)).length;
+    for (const sel of ['.sun-range', '.map-prev', '.map-next', '.map-tour', '.map-more-toggle', '[data-map-view="score"]', '[data-map-view="depth"]']) expect(has(sel), sel).toBe(1);
+    for (const sel of ['.powder-toggle', '.runs-toggle', '.lifts-toggle', '.run-colour', '.zone-opacity', '[data-view]', '.fullscreen-toggle', '.hide-3d', '.slope-toggle']) expect(has(sel), sel).toBe(0);
   });
 
-  it('has three without the Fullscreen API (most phones), never more than four', async () => {
-    const s = await open(false);
-    expect(controlsOutside(s)).toHaveLength(3);
-  });
-
-  it('puts layers, opacity, viewpoints and reset in the closed disclosure', async () => {
+  it('puts colour, slope, opacity, viewpoints, full screen and hide in the closed disclosure', async () => {
     const s = await open(true);
-    const inside = [...panel(s).querySelectorAll('button, input, select')];
-    for (const sel of ['.powder-toggle', '.slope-toggle', '.runs-toggle', '.lifts-toggle', '.zone-opacity', '[data-view="north"]', '[data-view="top"]', '[data-view="reset"]']) {
-      expect(panel(s).querySelector(sel.replace(/^\.(powder|runs|lifts)-toggle$/, 'input.$1-toggle')) ?? panel(s).querySelector(sel), sel).not.toBeNull();
+    for (const sel of ['select.run-colour', 'input.slope-toggle', 'input.zone-opacity', '[data-view="north"]', '[data-view="top"]', '[data-view="reset"]', '.fullscreen-toggle', '.hide-3d']) {
+      expect(panel(s).querySelector(sel), sel).not.toBeNull();
     }
-    expect(inside.length).toBeGreaterThanOrEqual(10);
-    expect(toolbar(s).querySelector('input.sun-range')).toBeNull();
+    expect(panel(s).hidden).toBe(true);
   });
 
   it('the disclosure is a real toggle: aria-expanded, aria-controls, hidden, label', async () => {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Cell, ImageCorners } from '../data/types';
 import { validateZoneIndex } from '../data/validate';
 import { readScore } from './classes';
-import { SCORE_STEPS, scoreStep } from './scoreScale';
-import { UNKNOWN_COLOR } from './terrainRuns';
+import { scoreStep } from './scoreScale';
+import { MAP_NO_VALUE, MAP_RAMP } from './mapRamp';
 import { buildZoneLut, decodeZoneCode, pixelAt, recolourZones, zoneAt, zoneCode, zoneCodeAt, zoneReadout } from './zones';
 
 const cell = (band: Cell['band'], aspect: Cell['aspect'], score: number, cls: Cell['class'] = 'settled_powder'): Cell => ({
@@ -45,18 +45,18 @@ describe('colour table', () => {
     expect(lut).toHaveLength(25 * 4);
     expect([...lut.slice(0, 4)]).toEqual([0, 0, 0, 0]);
     const topNE = zoneCode('top', 'NE') * 4;
-    expect([...lut.slice(topNE, topNE + 4)]).toEqual([...rgbOf(SCORE_STEPS[4]!.fill), 255]);
+    expect([...lut.slice(topNE, topNE + 4)]).toEqual([...rgbOf(MAP_RAMP[4]!), 255]);
     const baseN = 1 * 4;
-    expect([...lut.slice(baseN, baseN + 4)]).toEqual([...rgbOf(SCORE_STEPS[0]!.fill), 255]);
+    expect([...lut.slice(baseN, baseN + 4)]).toEqual([...rgbOf(MAP_RAMP[0]!), 255]);
   });
   it('gives a code with no cell the neutral grey', () => {
     const lut = buildZoneLut([cell('top', 'NE', 85)]);
     const k = zoneCode('mid', 'S') * 4;
-    expect([...lut.slice(k, k + 4)]).toEqual([...rgbOf(UNKNOWN_COLOR), 255]);
+    expect([...lut.slice(k, k + 4)]).toEqual([...rgbOf(MAP_NO_VALUE), 255]);
   });
   it('uses only the blue score scale: no red, orange or black among the five colours', () => {
-    for (const s of SCORE_STEPS) {
-      const [r, , b] = rgbOf(s.fill) as [number, number, number];
+    for (const fill of MAP_RAMP) {
+      const [r, , b] = rgbOf(fill) as [number, number, number];
       expect(b).toBeGreaterThanOrEqual(r);
     }
   });
@@ -78,9 +78,9 @@ describe('recolourZones', () => {
   it('colours classified pixels and makes everything else transparent, in one pass over the same-length array', () => {
     const out = recolourZones(img, lut);
     expect(out).toHaveLength(img.length);
-    expect([...out.slice(0, 4)]).toEqual([...rgbOf(SCORE_STEPS[3]!.fill), 255]);
+    expect([...out.slice(0, 4)]).toEqual([...rgbOf(MAP_RAMP[3]!), 255]);
     for (const i of [1, 2, 3, 4, 5]) expect([...out.slice(i * 4, i * 4 + 4)]).toEqual([0, 0, 0, 0]);
-    expect([...out.slice(24, 28)]).toEqual([...rgbOf(SCORE_STEPS[0]!.fill), 255]);
+    expect([...out.slice(24, 28)]).toEqual([...rgbOf(MAP_RAMP[0]!), 255]);
   });
   it('reuses a buffer when given one, and overwrites every pixel of it', () => {
     const buf = new Uint8ClampedArray(img.length).fill(9);

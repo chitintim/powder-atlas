@@ -5,7 +5,7 @@ import type { CreateTerrainMap, LoadZoneRaster, TerrainMapHandle, TerrainMapOpti
 import { scoreStep } from '../lib/scoreScale';
 import { zoneCode } from '../lib/zones';
 import { PREFS_KEY } from '../lib/mapPrefs';
-import { EXIT_FULLSCREEN_LABEL, FULLSCREEN_LABEL, READOUT_HINT, ZONE_FAILED, ZONE_UNAVAILABLE, createTerrainSection, type TerrainDeps, type TerrainSection, type TerrainResortInfo } from './terrainSection';
+import { EXIT_FULLSCREEN_LABEL, FULLSCREEN_LABEL, READOUT_HINT, UNCOLOURED_TEXT, ZONE_FAILED, ZONE_UNAVAILABLE, createTerrainSection, type TerrainDeps, type TerrainSection, type TerrainResortInfo } from './terrainSection';
 
 const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
@@ -44,7 +44,7 @@ interface Fake {
 }
 function fakeMap(): Fake {
   const handle = {
-    setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setZoneOpacity: vi.fn(),
+    getCamera: vi.fn(() => ({ center: [0, 0] as [number, number], zoom: 13, bearing: 10, pitch: 50 })), setCamera: vi.fn(), stopCamera: vi.fn(), setMarker: vi.fn(), setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setZoneOpacity: vi.fn(),
     setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy: vi.fn(),
   } as unknown as Fake['handle'];
   let opts: TerrainMapOptions | null = null;
@@ -139,7 +139,7 @@ describe('the map block and its toolbar', () => {
     await t.open();
     const stage = q<HTMLElement>(t.s, '.powder-map > .map-stage') as HTMLElement;
     expect(stage).not.toBeNull();
-    expect(stage.querySelector(':scope > .terrain-map')).not.toBeNull();
+    expect(stage.querySelector(':scope > .map-frame > .terrain-map')).not.toBeNull();
     expect(stage.querySelectorAll(':scope > .map-toolbar')).toHaveLength(1);
     expect(stage.querySelector('.map-legend')).not.toBeNull();
     const about = q<HTMLElement>(t.s, '.map-about') as HTMLElement;
@@ -187,13 +187,13 @@ describe('the map block and its toolbar', () => {
     expect(t.fake.handle.resetCamera).toHaveBeenCalledTimes(1);
   });
 
-  it('has one sun slider, in the Sun and shade panel, and it moves the light on the map', async () => {
+  it('has one sun slider, directly under the map once it is open, and it moves the light on the map', async () => {
     const t = await setup({ date: '2026-12-02' });
+    expect(t.s.el.querySelector('input.sun-range')?.closest('.sun-panel')).not.toBeNull();
     await t.open();
     const sliders = [...t.s.el.querySelectorAll<HTMLInputElement>('input.sun-range')];
     expect(sliders).toHaveLength(1);
-    expect(toolbar(t.s).querySelector('input.sun-range')).toBeNull();
-    expect(sliders[0]?.closest('.sun-panel')).not.toBeNull();
+    expect(sliders[0]?.closest('.map-time')).not.toBeNull();
     const bar = sliders[0] as HTMLInputElement;
     bar.value = '720';
     bar.dispatchEvent(new Event('input', { bubbles: true }));
@@ -344,7 +344,7 @@ describe('powder-map layer', () => {
     const t = await setup();
     await t.open();
     const op = q<HTMLInputElement>(t.s, 'input.zone-opacity') as HTMLInputElement;
-    expect(op.value).toBe('0.6');
+    expect(op.value).toBe('0.75');
     op.value = '0.9';
     op.dispatchEvent(new Event('input', { bubbles: true }));
     expect(t.fake.handle.setZoneOpacity).toHaveBeenLastCalledWith(0.9);
@@ -352,47 +352,58 @@ describe('powder-map layer', () => {
 });
 
 describe('reading a patch', () => {
-  it('shows the band, facing, score and class under the pointer, and can select that cell in the rose', async () => {
+  it('a tap gives the height, facing, score and modelled powder, a marker, and a link to the rose', async () => {
     const t = await setup();
     await t.open();
     const readout = q<HTMLElement>(t.s, '.map-readout') as HTMLElement;
     expect(readout.hidden).toBe(false);
     expect(readout.textContent).toContain(READOUT_HINT);
-    expect((q(t.s, '.map-readout button') as HTMLElement).hidden).toBe(true);
+    expect(readout.querySelector('a[href="#where-heading"]')).not.toBeNull();
+    expect(readout.querySelector('button')).toBeNull();
     // left half of the image (top band, north-east), inside the corners
-    t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: false });
+    t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: true, elevation: 1043 });
     const cell = dayOf('2026-11-30').find((c) => c.band === 'top' && c.aspect === 'NE') as Cell;
-    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(new RegExp(`^Upper mountain, north-east-facing — score ${cell.score}, `));
-    const btn = q<HTMLButtonElement>(t.s, '.map-readout button') as HTMLButtonElement;
-    expect(btn.hidden).toBe(false);
-    btn.click();
+    const main = () => q(t.s, '.map-readout-text')?.textContent ?? '';
+    expect(main()).toMatch(new RegExp(`^Upper mountain, north-east facing, about 1,040\\u00a0m\\. Score ${cell.score}, `));
+    expect(main()).toMatch(/modelled powder|Modelled powder/);
+    expect(readout.textContent).toContain('not the exact spot');
+    expect(t.fake.handle.setMarker).toHaveBeenLastCalledWith([140.99, 43.07]);
+    (q(t.s, '.map-to-rose') as HTMLElement).click();
     expect(t.onSelectCell).toHaveBeenCalledWith({ band: 'top', aspect: 'NE' });
     // right half
-    t.fake.options().onPointer?.({ lon: 141.03, lat: 43.05, pinned: true });
-    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(/^Lower mountain, west-facing — score \d+/);
-    // outside, null and unclassified pixels leave the last patch in place
-    t.fake.options().onPointer?.({ lon: 100, lat: 10, pinned: false });
-    t.fake.options().onPointer?.(null);
-    t.fake.options().onPointer?.({ lon: 141.035, lat: 43.075, pinned: false });
-    expect(q(t.s, '.map-readout-text')?.textContent).toMatch(/^Lower mountain, west-facing/);
+    t.fake.options().onPointer?.({ lon: 141.03, lat: 43.05, pinned: true, elevation: null });
+    expect(main()).toMatch(/^Lower mountain, west facing\. Score \d+/);
+    // uncoloured ground says why there is nothing to read
+    t.fake.options().onPointer?.({ lon: 141.035, lat: 43.075, pinned: true, elevation: 500 });
+    expect(main()).toBe(UNCOLOURED_TEXT);
+    (q(t.s, '.map-card-close') as HTMLElement).click();
+    expect(main()).toContain(READOUT_HINT);
+    expect(t.fake.handle.setMarker).toHaveBeenLastCalledWith(null);
   });
 
-  it('follows the day: the score in the readout changes with setDay', async () => {
+  it('follows the day: the score in the card changes with setDay', async () => {
     const t = await setup();
     await t.open();
-    t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: false });
-    const before = q(t.s, '.map-readout-text')?.textContent;
+    t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: true });
     t.s.setDay(dayOf('2026-12-04'), '2026-12-04');
     const c = dayOf('2026-12-04').find((x) => x.band === 'top' && x.aspect === 'NE') as Cell;
-    expect(q(t.s, '.map-readout-text')?.textContent).toContain(`score ${c.score}`);
-    expect(before).toContain('Upper mountain, north-east-facing');
+    expect(q(t.s, '.map-readout-text')?.textContent).toContain(`Score ${c.score}`);
   });
 
-  it('has no select button when the page gave no way to select a cell', async () => {
+  it('has no circle chart button when the page gave no way to select a cell', async () => {
     const t = await setup({ noSelect: true });
     await t.open();
-    t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: false });
-    expect((q(t.s, '.map-readout button') as HTMLElement).hidden).toBe(true);
+    t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: true });
+    expect(q(t.s, '.map-to-rose')).toBeNull();
+  });
+
+  it('names a tapped lift with its type and never says whether it is running', async () => {
+    const t = await setup();
+    await t.open();
+    t.fake.options().onPointer?.({ lon: 100, lat: 10, pinned: true, lift: { name: 'Asari', aerialway: 'gondola' } });
+    const card = q(t.s, '.map-readout') as HTMLElement;
+    expect(card.textContent).toContain('Gondola: Asari');
+    expect(card.textContent).not.toMatch(/\bopen\b|closed|running/i);
   });
 });
 
@@ -403,7 +414,7 @@ describe('runs: colour mode, layers and legend', () => {
     expect(t.fake.options().runColour).toBe('score');
     const legend = q(t.s, '.map-legend')?.textContent ?? '';
     for (const w of ['poor', 'fair', 'good', 'very good', 'exceptional']) expect(legend).toContain(w);
-    expect(legend).toContain('Lift');
+    expect(legend).toContain('Chairlift');
   });
 
   it('by difficulty in Japan: green, red, black, in words; remembered across reloads', async () => {
@@ -453,7 +464,7 @@ describe('runs: colour mode, layers and legend', () => {
     lifts.dispatchEvent(new Event('change', { bubbles: true }));
     expect(t.fake.handle.setLayerVisible).toHaveBeenLastCalledWith('lifts', false);
     const legend = q(t.s, '.map-legend')?.textContent ?? '';
-    expect(legend).not.toContain('Lift');
+    expect(legend).not.toMatch(/lift/i);
     expect(legend).not.toContain('grey dashed');
     expect(JSON.parse(localStorage.getItem(PREFS_KEY) as string)).toMatchObject({ runs: false, lifts: false });
     const again = await setup();

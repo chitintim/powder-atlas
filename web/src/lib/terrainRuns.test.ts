@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAP_RAMP } from './mapRamp';
 import type { Aspect, BandKey, Cell, RunFeature, RunProperties } from '../data/types';
 import { sampleResort, sampleTerrain } from '../testing/sampleFixtures';
 import { SCORE_STEPS } from './scoreScale';
@@ -62,7 +63,7 @@ describe('score step join', () => {
   it('the colour expression matches the score scale and ends in the unknown grey', () => {
     const e = stepColorExpression();
     expect(e.slice(0, 2)).toEqual(['match', ['get', 'step']]);
-    expect(e.slice(2, -1)).toEqual(SCORE_STEPS.flatMap((s, i) => [i, s.fill]));
+    expect(e.slice(2, -1)).toEqual(SCORE_STEPS.flatMap((_, i) => [i, MAP_RAMP[i]]));
     expect(e.at(-1)).toBe(UNKNOWN_COLOR);
   });
   it('re-joining with another day changes the steps without touching the runs', () => {
@@ -188,6 +189,6 @@ describe('detail panel model', () => {
 describe('lifts', () => {
   it('turns null names into empty strings for the label layer', () => {
     const fc = liftCollection([{ type: 'Feature', geometry: { type: 'LineString', coordinates: [[1, 1], [2, 2]] }, properties: { id: 'l', name: null, aerialway: null } }]);
-    expect(fc.features[0]?.properties).toEqual({ id: 'l', name: '', aerialway: '' });
+    expect(fc.features[0]?.properties).toEqual({ id: 'l', name: '', aerialway: '', kind: 'other' });
   });
 });
