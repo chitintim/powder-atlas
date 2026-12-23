@@ -6,6 +6,10 @@ import { buildHash } from '../lib/router';
 import { NO_ENSEMBLE_TEXT, PAST_DAY_TEXT } from '../lib/ensemble';
 import { createEnsembleSection, powderSentence, renderEnsembleBody, tenths } from './ensembleSection';
 
+// The resort page is its own chunk. Load it up front: its first import can take longer than the few ticks below, which
+// made the first test here fail now and then.
+import './resort';
+
 vi.mock('../map/homeMap', () => {
   throw new Error('no WebGL in tests');
 });
@@ -47,8 +51,13 @@ describe('ensemble block on the resort page', () => {
     expect(b.textContent).toContain('51 forecast runs from ECMWF, about 25 km grid');
     expect(b.textContent).toContain('The score describes the snow surface from one detailed model run. This block shows how much the weather itself could differ.');
     const caveat = b.querySelector('.ensemble-caveat') as HTMLElement;
-    expect(caveat.textContent).toBe(file.notes[0]);
-    expect(caveat.closest('[title], [hidden], details')).toBeNull();
+    // Plain words beside the figures, with the file's own note kept word for word with the numbers.
+    expect(caveat.textContent).toContain('a share of those 51 runs, not a true chance');
+    expect(caveat.textContent).toContain('big snowfalls are often under-forecast');
+    expect(caveat.closest('[title], [hidden]')).toBeNull();
+    // The only fold it sits in is the section itself.
+    expect(caveat.closest('details')?.classList.contains('ensemble-fold')).toBe(true);
+    expect(b.querySelector('details.ensemble-more .ensemble-note')?.textContent).toBe(file.notes[0]);
   });
   it('is placed after the avalanche section and before "Why this score"', async () => {
     const root = await mount('#/resort/kiroro');
@@ -169,6 +178,7 @@ describe('wording, order and freshness of the block', () => {
     const table = body.querySelector('table') as HTMLElement;
     expect(caveat.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     caveat.remove();
+    body.querySelector('.ensemble-note')?.remove();
     expect(body.textContent).not.toMatch(/\b(chance|probabilit\w*|plausible)\b/i);
   });
   it('shows when the run was fetched, from fetched_at, at view time, and warns when it is over 18 hours old', () => {
@@ -181,6 +191,14 @@ describe('wording, order and freshness of the block', () => {
     const old = renderEnsembleBody(f, today, fetched + 30 * 3_600_000);
     expect(old.querySelector('.ensemble-fresh')?.textContent).toBe('Forecast runs fetched 30 hours ago.');
     expect(old.querySelector('.ensemble-stale')?.textContent).toMatch(/30 hours old/);
+  });
+  it('the closed summary carries its caveat when fresh, and gives no share when the runs are old', async () => {
+    const f = sampleProbability('kiroro');
+    f.fetched_at = new Date(NOW - 3_600_000).toISOString();
+    const summary = async () => block(await mount('#/resort/kiroro', sampleStore({ probability: async () => f }))).querySelector('summary .fold-sub')?.textContent ?? '';
+    expect(await summary()).toMatch(/powder day.*\(a share of 51 runs, not a true chance\)\.$/i);
+    f.fetched_at = new Date(NOW - 30 * 3_600_000).toISOString();
+    expect(await summary()).toBe('Forecast runs: out of date.');
   });
   it('on the page the age follows the app clock', async () => {
     const f = sampleProbability('kiroro');

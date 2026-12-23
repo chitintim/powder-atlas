@@ -2,12 +2,12 @@
 import type { Cell, Day } from '../data/types';
 import { localDateAt } from './days';
 import { dayParts } from './format';
-import { SURE_WORDS } from './verdict';
+import { sureWords } from './compare';
 
 export interface MapFrame {
   date: string;
   cells: readonly Cell[];
-  /** "Fri 25 Dec: forecast, fairly sure" */
+  /** "Fri 25 Dec: forecast, fairly confident" */
   label: string;
 }
 
@@ -15,7 +15,7 @@ export function mapFrames(days: readonly Pick<Day, 'date' | 'cells' | 'confidenc
   const today = localDateAt(timezone, now);
   return days.map((d) => {
     const when = dayParts(d.date).long;
-    const label = d.date < today ? `${when}: past day, an archived forecast` : `${when}: ${d.date === today ? 'today, ' : ''}forecast, ${SURE_WORDS[d.confidence]}`;
+    const label = d.date < today ? `${when}: past day, an archived forecast` : `${when}: ${d.date === today ? 'today, ' : ''}forecast, ${sureWords(d.confidence) ?? 'confidence not available'}`;
     return { date: d.date, cells: d.cells, label };
   });
 }

@@ -145,7 +145,7 @@ def test_gap_inside_the_snow_forces_low_confidence_and_a_sentence() -> None:
     f = _storm()
     br, res = _run_with_gap(f, 80, 85, [SNAP])
     cell = score_cell("mid", br.snapshots[SNAP][0])
-    assert cell.why[0].startswith("Weather data were missing for 5 hours")
+    assert cell.why[0].startswith("Weather data are missing for 5 hours")
     fc = make_forecast()
     r = bandmet.resort_meteorology(fc, (1200.0, 1800.0, 2500.0))
     h = 150
@@ -159,7 +159,7 @@ def test_gap_in_a_cell_without_snow_counts_the_whole_window() -> None:
     c = br.snapshots[SNAP][0]
     assert c.n_cohorts == 0 and c.data_gap_hours == 3
     why = score_cell("mid", c).why
-    assert why[0] == "Weather data were missing for 3 hours, so snow may have been missed."
+    assert why[0] == "Weather data are missing for 3 hours, so the model may be missing snow."
 
 
 def test_old_gap_does_not_matter_but_a_gap_since_the_oldest_cohort_does() -> None:
@@ -195,7 +195,7 @@ def test_gap_hours_before_the_snapshot_window_still_lower_confidence_via_the_cel
     by_date = {d.date: d for d in r.doc.days}
     # storm 2027-01-10 04:00 to 2027-01-11 09:00 UTC; the day of 2027-01-13 is 2 days later
     assert by_date["2027-01-13"].confidence == "low"
-    assert any("Weather data were missing" in " ".join(c.why) for c in by_date["2027-01-13"].cells)
+    assert any("Weather data are missing" in " ".join(c.why) for c in by_date["2027-01-13"].cells)
 
 
 # --------------------------------------------------------------- 3 wet snowfall and crusts

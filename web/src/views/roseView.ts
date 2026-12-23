@@ -43,7 +43,7 @@ export function createRose(opts: RoseOptions): Rose {
     class: 'rose',
     viewBox: `0 0 ${ROSE_SIZE} ${ROSE_SIZE}`,
     role: 'group',
-    'aria-label': 'Circle chart of 24 spots, each a height and a facing. Inner ring lower mountain, middle ring mid mountain, outer ring upper mountain. North is at the top. Use the arrow keys to move between spots. The height and facing buttons above the chart pick the same spots with larger targets.',
+    'aria-label': 'Circle chart of 24 spots, each a height and a facing. Inner ring lower mountain, middle ring mid mountain, outer ring upper mountain. North is at the top. Use the arrow keys to move between spots. The height and facing buttons below the chart pick the same spots with larger targets.',
   });
 
   for (const band of BAND_KEYS) {
@@ -139,7 +139,7 @@ export function createRose(opts: RoseOptions): Rose {
     h(
       'figcaption',
       { class: 'rose-caption' },
-      'Each wedge is one spot: a height and a facing (the way the slope points). The number is the score from 0 to 100. Darker blue is better.',
+      'Letters show which way the slope faces. Darker is better.',
       rings,
     ),
   );

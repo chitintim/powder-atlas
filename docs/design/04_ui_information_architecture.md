@@ -1,6 +1,6 @@
 # UI information architecture
 
-Status: updated 2026-11-30 to match the built pages. Field names come from `00_contract_v0.md`; avalanche
+Status: updated 2026-11-30 to match the built pages; page orders and the trip route updated 2026-12-23. Field names come from `00_contract_v0.md`; avalanche
 wording from `06_safety_and_risk.md`; score and classes from
 `02_powder_quality_model.md`. Vanilla TypeScript, MapLibre GL JS 6, hash routing
 (decision D2).
@@ -12,36 +12,33 @@ wording from `06_safety_and_risk.md`; score and classes from
 | `#/` | Map, ranked list, day strip, region filter | `day=YYYY-MM-DD`, `region=french-alps\|hokkaido\|tohoku\|niigata-nagano` |
 | `#/resort/{id}` | One resort | `day`, `band=base\|mid\|top`, `aspect=N\|NE\|...` |
 | `#/about` | Method in plain words, limits, sources and licences, disclaimer, privacy; sections for the ensemble block, the weather context and the trip planner | none |
-| `#/trip` | Trip planner (beta), loaded lazily; `07_trip_planner.md` | none (rules kept in `localStorage`) |
+| `#/trip` | Trip planner, loaded lazily; `07_trip_planner.md` | `from`, `leave`, `back`, `drive`, `door`, `days`, `conn` (rules also kept in `localStorage`) |
+
+The full route list, including Week ahead, Compare, Best days and More, is in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 An unknown id shows the "not found" state (§9) with a link to `#/`.
 
-Home: region chips (four regions plus All); the Utah benchmarks (`benchmark-us`)
-sit under a "Benchmarks" chip, "used to check the model" (assumption). The day
-strip has 10 days: past days muted and labelled "Past, model estimate", today
-marked in text, forecast days with a confidence mark (past days show none).
-One map marker per resort shows `best_score`, with a 1.5 px dark outline
-(`#10202E`) so the lightest fill meets 3 to 1 on any basemap; a tap opens a
-card with a link. A resort whose best cell has no fresh snow shows "No fresh
-snow in the last days" instead of a score band. The ranked list sorts by
-`best_score` for the day, ties by `new_snow_72h_cm`, then by name, and is the
-main view on small screens. A row may carry a small tag "Powder-day chance: 30 %"
-from the ensemble file (mid band, shown only when it is 5 % or more, a legend
-explains it, and the list is never sorted by it). With no ensemble file nothing
-changes. Every day headline and list row ends with "Read the
-avalanche bulletin first." and the live bulletin link where one exists, or "We
-have no avalanche bulletin source for this area." The line is the same for
-every score. Every page ends with the attribution strings and a link to `#/about`.
+Home: a day strip opened on today, then one control line: a region select (four regions plus All; My resorts
+when something is starred; the Utah benchmarks are "used to check the model") and List / Week ahead / Map. The top
+three resorts are the answer card and are not repeated; rows 4 to 12 follow, then "Show all 36". A row gives name,
+region, the score as a tile with its word, new snow and one short line. A legend line, "Powder score, 0 to 100. Darker
+is better.", appears where scores first appear. The notice "Read the avalanche bulletin first." appears once on each
+page that ranks resorts, with a line that each resort page links to the official bulletin where one exists or says we
+have no source. It is the same for every score. Week ahead has one compact row per resort with small day tiles; on a
+phone the first 12, then "Show all".
 
-Resort, top to bottom: header (name, local name, region, data age); a one-line
-avalanche notice linking to the full panel, kept high so it is never buried
-(research 07 §7 item 10); day strip; headline and confidence; the weather
-context block "The weather behind it" (up to 3 plain sentences, "Background
-only. These lines do not change the score."); aspect–elevation rose with the
-why panel beside it (below on mobile); the 3D resort map (right after the rose, so
-the rose says which cells are good and the map shows where they are); the rose as a
-table; band summary; the ensemble block "Chance of fresh snow (ensemble)"; hourly
-timeline; full avalanche panel; provenance.
+Resort, top to bottom: notices about old data or a date that is not there (above the score); header (name, local name,
+region, Save, Share, Compare); score tile and word; new snow, modelled powder and ground depth; verdict and "Forecast:
+confident / fairly confident / uncertain"; the avalanche notice linking to the full section; the week strip; section
+links; the day hour by hour; where on the mountain (rose, folded away when the scores differ by less than 3 points; table
+and "Snow by height" closed; one height at a time on a phone); what might spoil the skiing; the 3D resort map; the full
+avalanche section, **always open**; then closed sections: fresh snow across the forecast runs (its summary line says
+the figure is a share of runs, not a true chance, and says so when the runs are old), why this score, resort facts and
+links, and data and limits. A "Was this right?" link to a GitHub issue sits at the foot.
+
+Trips: after the first choice the city, dates and filters fold to one summary line. A searchable city picker (76 cities
+and 8 "already there" starts), a first guess from the browser's time zone. The first 8 results, then "Show more"; each
+result has a closed Flights block and a Details button. Caveats are said once per page.
 
 ## 2. Score scale and labels
 
@@ -58,6 +55,8 @@ timeline; full avalanche panel; provenance.
   proposed values; re-check by script in CI. Neighbouring steps differ by only
   1.3 to 2.3 to 1, so a score always appears as number plus label ("78 Very
   good"), never colour alone.
+- New snow is always the model's figure for mid mountain for the 24 hours to 09:00 resort time that day, marked
+  "forecast" until that 09:00 has passed (`web/src/lib/snowLabel.ts`).
 - Caption wherever a score leads: "Powder quality for skiing. Not a safety
   rating. Not lift status." Scores are integers; one or two points mean nothing.
   A cell of class `unknown` shows "No fresh snow data" and no score or band
@@ -70,7 +69,7 @@ timeline; full avalanche panel; provenance.
 
 | Component | Shows | Fields |
 |---|---|---|
-| Map marker, list row | score and label; name, region, best cell ("Top, north"), class label, new snow 24 h (mid), headline, data age | `index.resorts[].outlook[day]`: `best_score`, `best_cell`, `class`, `new_snow_24h_cm`, `headline`; `name`, `region`, lat, lon |
+| Map marker, list row | score tile and word; name, region, new snow 24 h to 09:00 (mid), one line with the class, run share and confidence; data age for the page | `index.resorts[].outlook[day]`: `best_score`, `best_cell`, `class`, `new_snow_24h_cm`, `headline`; `name`, `region`, lat, lon |
 | Day strip | date, kind, confidence mark | `outlook[].date`, `kind`, `confidence`; on the resort page also `days[].kind`, `confidence` and a tick "snow in lift hours" from `refill_lift_hours_cm` |
 | Rose | 24 cells: 3 rings (bands) × 8 sectors (directions) | `days[].cells[]`: `band`, `aspect`, `score`, `class`, `flags` |
 | Why panel | selected cell: score, class, flags, why sentences, six component bars, loose-snow depth, surface density | `score`, `class`, `flags`, `why[]`, `components`, `powder_depth_cm`, `powder_depth_low_cm`, `powder_depth_high_cm`, `surface_density_kg_m3` |
@@ -175,8 +174,7 @@ text): text contrast 4.5 to 1 or more, graphics and focus outlines 3 to 1.
 - Single column. The day strip scrolls sideways with visible edges and keyboard
   access; the date is also in the heading. Home: list first, map panel about 40
   percent high that expands, List / Map switch at narrow widths.
-- Resort: sections stack in the order of §1; the band table becomes cards below
-  480 px; the hourly timeline scrolls in its own labelled box with a table
+- Resort: sections stack in the order of §1; the band table shows one height at a time on a phone; the hourly timeline scrolls in its own labelled box with a table
   fallback; touch targets 44 px or more; nothing hover-only.
 - 3D needs WebGL2 (research 06 §D1) and phone speed is unmeasured: limit pitch,
   cap pixel ratio, open the 3D section collapsed.
@@ -239,8 +237,8 @@ research 01 §9 item 4); lift, run or grooming status; crowds or track-out; any
 avalanche rating, problem icon or EAWS pictogram of ours (licence unconfirmed,
 research 05 §A); route suggestions in avalanche terrain; a single "go skiing"
 verdict; ads, trackers, sign-in, comments, user
-reports; flight prices or real flight times (the trip planner shows only
-road times and assumed flight windows, `07_trip_planner.md`). The ensemble
+reports; flight prices or timetables (the trip planner shows road times, assumed flight windows,
+rough flight times, listed nonstop routes and outside search links, `07_trip_planner.md`). The ensemble
 shares are shown, always labelled as not calibrated, and never merged into the
 score. Open for the
 owners: Utah benchmarks in public, French and Japanese text (research 07 §7

@@ -47,12 +47,20 @@ export const GLOSSARY = {
     text: 'The model sees deep, light snow with few drawbacks for skiing quality. It says nothing about avalanche conditions.',
   },
   'new-snow': {
-    label: 'New snow',
-    text: 'Snow that fell in the last 24 hours up to 09:00 local time, as the weather model sees it. It is a forecast, so treat it as a rough guide.',
+    label: 'New snow (by 09:00)',
+    text: "The model's figure for mid mountain, for the 24 hours to 09:00 resort time that day. Nobody measured it. Before 09:00 it is still a forecast.",
+  },
+  'modelled-powder': {
+    label: 'Modelled powder',
+    text: 'How deep the model thinks the soft snow on top is, including snow from earlier days. It is worked out, not measured, and can disagree with the figure for snow on the ground.',
+  },
+  'ground-snow': {
+    label: 'Snow on the ground',
+    text: 'All the snow lying there, old and new, from a bulletin or a weather model. It is not the same as new snow or powder, and does not prove that the ground is covered.',
   },
   'how-sure': {
-    label: 'How sure',
-    text: 'Not very, fairly or pretty sure, about the weather forecast only. It drops further ahead, when two weather models disagree or data is missing. It is not a percentage chance. The powder score itself has never been checked against how skiing felt.',
+    label: 'Forecast certainty',
+    text: 'Confident, fairly confident or uncertain, about the weather forecast only. It drops further ahead, when two weather models disagree or data is missing. It is not a percentage chance. The powder score itself has never been checked against how skiing felt.',
   },
   'score-parts': {
     label: 'The six parts',
@@ -88,7 +96,7 @@ export const GLOSSARY = {
   },
   'forecast-runs': {
     label: '51 forecast runs',
-    text: 'We ask the weather model 51 times, each time starting from slightly different conditions. If 4 in 10 runs give a powder day, we say 4 in 10. It shows how much the forecast could change, and so read it as a rough guide, not a calibrated chance.',
+    text: 'We ask the weather model 51 times, each time starting from slightly different conditions. If 4 in 10 runs give a powder day, we say 4 in 10. It shows how much the forecast could change. It is a rough guide, not a true chance.',
   },
   'rain-line': {
     label: 'Rain line',

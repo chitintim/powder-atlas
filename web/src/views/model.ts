@@ -7,6 +7,7 @@ import type { FetchLike } from '../data/load';
 import { anchorWords, chartGeometry, CHART_H, CHART_W, type ChartGeometry } from '../lib/modelChart';
 import { localiseText } from '../lib/units';
 import { h, s } from '../ui/dom';
+import { loadFailed } from '../ui/noData';
 import { jumpLink } from '../ui/jump';
 import { helpTerm } from '../ui/help';
 import { REPO_URL } from './about';
@@ -341,20 +342,29 @@ function openAt(root: HTMLElement, id: string): void {
 
 export function createModelView(opts: ModelViewOptions = {}): View {
   const holder = h('div', { class: 'model prose' }, pageHead(), h('p', { role: 'status' }, 'Loading the model description…'));
+  /** What is on screen now: the placeholder, then the page or the error. */
+  let current: HTMLElement = holder;
   let destroyed = false;
   const swap = (el: HTMLElement): void => {
     if (destroyed) return;
-    const hadFocus = holder.contains(document.activeElement) || document.activeElement === document.body;
-    holder.replaceWith(el);
+    const hadFocus = current.contains(document.activeElement) || document.activeElement === document.body;
+    current.replaceWith(el);
+    current = el;
     if (!hadFocus) return;
-    if (opts.section && el.querySelector(`#${SECTION_IDS[opts.section]}`)) openAt(el, SECTION_IDS[opts.section]);
-    else el.querySelector<HTMLElement>('#page-heading')?.focus({ preventScroll: true });
+    if (opts.section && current.querySelector(`#${SECTION_IDS[opts.section]}`)) openAt(current, SECTION_IDS[opts.section]);
+    else current.querySelector<HTMLElement>('#page-heading')?.focus({ preventScroll: true });
   };
-  const ready = (opts.allowSample === undefined ? loadModel(opts.fetchFn) : loadModel(opts.fetchFn, opts.allowSample))
-    .then((loaded) => swap(loaded ? renderModel(loaded.model, loaded.sample) : renderModelMissing()))
-    .catch((e: unknown) => {
-      const detail = e instanceof DataValidationError ? `The model description is malformed. ${e.message}` : 'The model description could not load. Check your connection and reload.';
-      swap(h('div', { class: 'model prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, MODEL_TITLE), h('p', { role: 'alert', class: 'error' }, detail)));
-    });
+  const load = (): Promise<void> =>
+    (opts.allowSample === undefined ? loadModel(opts.fetchFn) : loadModel(opts.fetchFn, opts.allowSample))
+      .then((loaded) => swap(loaded ? renderModel(loaded.model, loaded.sample) : renderModelMissing()))
+      .catch((e: unknown) => {
+        const detail = e instanceof DataValidationError ? `The model description is malformed. ${e.message}` : 'The model description could not load. Check your connection.';
+        const retry = (): void => {
+          current.querySelector<HTMLElement>('#page-heading')?.focus({ preventScroll: true });
+          void load();
+        };
+        swap(h('div', { class: 'model prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, MODEL_TITLE), loadFailed(detail, retry)));
+      });
+  const ready = load();
   return { el: holder, title: MODEL_TITLE, ready, destroy: () => { destroyed = true; } };
 }

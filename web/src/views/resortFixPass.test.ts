@@ -116,11 +116,13 @@ describe('today comes from the clock', () => {
     const on = root.querySelector('.day-strip [aria-checked="true"]');
     expect(on?.getAttribute('data-kind')).toBe('forecast');
     expect(root.querySelector('.day-strip')?.textContent).not.toContain('Today');
-    expect(root.querySelector('.stat-row')?.textContent).toContain('forecast');
+    expect(root.querySelector('.resort-depths')?.textContent).toContain('forecast');
   });
   it('says when a shared date is no longer there', async () => {
     const { root } = await mount(ctx(), '2030-01-01');
-    expect(root.querySelector('.resort-date-gone')?.textContent).toBe(DATE_GONE_TEXT);
+    expect(root.querySelector('.resort-date-gone')?.textContent).toBe(`${DATE_GONE_TEXT} today.`);
+    // Above the hero, not below the week strip.
+    expect(root.querySelector('.resort-alerts .resort-date-gone')).not.toBeNull();
   });
 });
 
@@ -128,7 +130,7 @@ describe('the week strip starts in the first screen (structure and CSS, not meas
   it('the hero holds only the short things, in order, and the strip is the first thing after it', async () => {
     const { root } = await mount();
     const hero = root.querySelector('.resort-hero') as HTMLElement;
-    expect([...hero.children].map((n) => n.classList[0])).toEqual(['', 'resort-actions', 'resort-share-status', 'stat-row', 'day-headline', 'resort-sure', 'av-notice', 'visually-hidden'].map((c) => c || undefined));
+    expect([...hero.children].map((n) => n.classList[0])).toEqual(['', 'resort-actions', 'resort-share-status', 'resort-glance', 'day-headline', 'resort-sure', 'av-notice', 'visually-hidden'].map((c) => c || undefined));
     expect(hero.querySelector('.eyebrow, .meta, .age-line')).toBeNull();
     expect(root.querySelector('.crumbs .eyebrow')).not.toBeNull();
     expect(root.querySelector('.resort-body')?.firstElementChild?.classList.contains('resort-week')).toBe(true);
@@ -146,13 +148,13 @@ describe('access', () => {
   it('announces a chosen day in one short line', async () => {
     const { root } = await mount();
     (root.querySelector('[role=radio][data-day="2026-12-04"]') as HTMLElement).click();
-    expect(root.querySelector('.resort-day-status')?.textContent).toMatch(/^Fri 4: score \d+, [a-z ]+, \d+\scm new snow\.$/);
+    expect(root.querySelector('.resort-day-status')?.textContent).toMatch(/^Fri 4: score \d+, [a-z ]+, (\d+\scm new|No new snow) by 09:00, forecast\.$/);
     expect(root.querySelector('.day-detail-summary')?.hasAttribute('aria-live')).toBe(false);
   });
   it('the rose has a two-tone ring, dashed on focus, and names the buttons that do the same job', () => {
     const rose = createRose({ cells: [cell()], elevations: { base: 1, mid: 2, top: 3 }, selected: { band: 'mid', aspect: 'S' }, onSelect: () => undefined });
     document.body.append(rose.el);
-    expect(rose.el.querySelector('svg')?.getAttribute('aria-label')).toContain('buttons above the chart pick the same spots');
+    expect(rose.el.querySelector('svg')?.getAttribute('aria-label')).toContain('buttons below the chart pick the same spots');
     (rose.el.querySelector('.rose-cell') as SVGElement).dispatchEvent(new Event('focusin', { bubbles: true }));
     expect(rose.el.querySelector('.rose-selection-inner.is-focus')?.getAttribute('d')).toBe(rose.el.querySelector('.rose-selection')?.getAttribute('d'));
     expect(css('resort')).toMatch(/\.rose-selection-inner\.is-focus\s*\{[^}]*stroke-dasharray/);

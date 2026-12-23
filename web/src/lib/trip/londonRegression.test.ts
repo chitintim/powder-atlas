@@ -2,6 +2,10 @@
  * Regression guard for the origins refactor: with London as the origin, the engine and the ranking give the same
  * answers as before many origins existed. The expected values below were recorded from the single-origin engine
  * (real transfers.json, four rule sets) BEFORE the refactor. They hold with and without logistics/origins.json.
+ *
+ * The 2026-12-23 change (new flight-time formula, listed nonstops, recorded block times) changes NO London result:
+ * every London pair to every gateway is a hand-set anchor, and anchors win over both rules. So none of the values
+ * below moved.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -130,6 +134,17 @@ describe('London is unchanged by many origins', () => {
       }
     }
     expect(Object.keys(LONDON_FLIGHT_ASSUMPTIONS).every((gw) => ORIGINS.flights['LHR']?.[gw]?.min === LONDON_FLIGHT_ASSUMPTIONS[gw])).toBe(true);
+  });
+
+  it('the new formula, listed nonstops and recorded times leave every hand-set anchor as it was', () => {
+    for (const from of ['LHR', 'LGW', 'STN', 'LTN', 'LCY', 'SEN']) {
+      const rows = Object.entries(ORIGINS.flights[from] ?? {});
+      expect(rows).toHaveLength(20);
+      for (const [gw, pair] of rows) {
+        expect(pair.basis, `${from} ${gw}`).toBe('anchor');
+        expect(pair.min).toBe(LONDON_FLIGHT_ASSUMPTIONS[gw] ?? 990);
+      }
+    }
   });
 
   it('switching the change-of-plane assumption off never moves a London anchor', () => {

@@ -33,18 +33,54 @@ resort?" for the trip planner (`docs/design/07_trip_planner.md`). The shape is d
 - Map data © OpenStreetMap contributors (ODbL). The file is a derived database and stays under the
   ODbL. Show the credits in `attribution` and a link to `fix_the_map` where the numbers appear.
 
-## origins.json (departure cities, added 2026-12-21)
+## origins.json (departure cities)
 
-`origins.json` sits next to `transfers.json` and never changes it. It lists departure cities and
-the estimated flight time from each origin airport to each gateway in `transfers.json`. Rebuild
-with `uv run python -m powder_atlas.logistics.origins` (`--offline` uses the cached OurAirports
-subset). Input: `registry/origins.json`. No routing, flight or price service is called.
+`origins.json` sits next to `transfers.json` and never changes it. It lists 76 departure cities to fly
+from and 8 places you may already be, and a flight time from each origin airport to each gateway in
+`transfers.json`. Rebuild it and `routes.json` with `uv run python -m powder_atlas.logistics.origins`
+(`--offline` uses the cached OurAirports subset). Inputs: `registry/origins.json` and
+`registry/routes.json`. No routing, flight or price service is called.
 
-- Air origins: great-circle distance (km) and an estimated block time per airport and gateway.
-  The estimate is a rule of thumb from distance; London's old hand-set numbers are kept as
-  "anchors". It is not a timetable and does not say a nonstop flight exists.
-- `connection_likely` is a simple rule of thumb (see `assumptions.connection`), not schedule data.
-- "Already there" origins start at a gateway or Honshu rail hub that has road rows in
-  `transfers.json`; those rows are the whole journey.
-- Airport name, coordinates and country: OurAirports (public domain). Time zones are hand-set
-  per city.
+Each pair is `[km, minutes, basis, change assumed]`. The minutes are one of three things:
+
+- `anchor`: hand-set (London only, to every gateway). Anchors always win.
+- `recorded`: the time of one published nonstop flight (schedule news pages, listed in
+  `registry/routes.json`). It may be another season or the other direction's twin, and is applied to each airport of the
+  departure city.
+- `estimate`: the smaller of `35 + 60 * km / 700` and `50 + 60 * km / 830` minutes, plus 90 minutes
+  between Japan and the EU, EEA, UK and Switzerland. On a sample of 149 published flights it was typically
+  about 25 minutes out, one in ten over 70 minutes, the worst over 2 hours. The formula's constants were
+  fitted on those same flights, so that error is not an independent test. `registry/routes.json` holds
+  20 recorded times, 19 of them on rows the build uses. A test compares the formula with all 20: mean
+  22 minutes out, worst 69.
+
+The change-of-plane flag is a rule of thumb (see `assumptions.connection`). It is switched off where a
+nonstop is listed and not flagged. "Already there" origins start at a gateway or Honshu rail hub that
+has road rows in `transfers.json`; those rows are the whole journey.
+
+Airport name, coordinates and country: OurAirports (public domain). Time zones are hand-set per city.
+
+## routes.json (listed nonstops)
+
+`pairs[origin][gateway]` is `[season, airlines, check, note]`, `hubs[origin][gateway group]` the places
+people typically change. The routes were read on 2026-12-23 (`read_on`) from the "Airlines and
+destinations" tables of English Wikipedia airport articles (CC BY-SA 4.0, addresses in `sources`).
+They were not audited against airline timetables. They were then processed: charters and cargo
+left out, some tag and fifth-freedom legs left out of airline lists, routes starting after 27 March 2027 left out, at
+most five airlines kept. `check` marks routes flagged for checking, which may be suspended. A route
+marked seasonal but of unconfirmed season (`seasonal-unconfirmed`), a `check` route, and one whose only
+airline has not started yet are not treated as nonstops. Of 355 rows, 304 count as nonstops; 35 are
+flagged `check` and 16 are `seasonal-unconfirmed`. Prices and timetables are not known. Tokyo Haneda
+and Narita count as one city. Rows found to be summer-only are removed. The hubs are our judgement and
+were not checked against a timetable.
+
+**Licence:** this one file is adapted from Wikipedia and is shared under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credit: "Route list adapted from
+Wikipedia airport articles, CC BY-SA 4.0", with the links in `sources`.
+
+## What we do not know
+
+Prices, timetables, days of the week, whether a flight runs on your dates, whether two flights connect,
+visas and entry rules, and whether a resort or its lifts are open. The planner's Google Flights and
+Skyscanner links are plain searches with the trip's dates, with no affiliate or tracking parameters.
+Neither link format is documented by its site, so either could change.

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest';
-import { SCORE_STEPS, contrastRatio } from '../lib/scoreScale';
+import { SCORE_STEPS, contrastRatio, tileNeedsEdge } from '../lib/scoreScale';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const read = (name: string): string => readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -114,6 +114,113 @@ describe.each(themes)('%s tokens', (name, t) => {
   it('declares at most 14 colour tokens (excluding the score scale, shadows and derived tints)', () => {
     const own = Object.entries(t).filter(([k, v]) => k.startsWith('--color-') && /^#|^rgba\(/.test(v));
     expect(own.length).toBeLessThanOrEqual(14);
+  });
+});
+
+/*
+ * Telling colours apart. The measure is CIEDE2000 (Sharma, Wu and Dalal, "The CIEDE2000 color-difference formula",
+ * Color Research & Application 30, 2005). Dichromacy is simulated with the severity 1.0 matrices of Machado,
+ * Oliveira and Fernandes, "A physiologically-based model for simulation of color vision deficiency",
+ * IEEE TVCG 15(6), 2009, applied to linear RGB.
+ */
+const VISIONS: Record<string, number[][]> = {
+  normal: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  protanopia: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+  deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+  tritanopia: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]],
+};
+const linear = (v: number): number => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+function lab(colourHex: string, m: number[][]): Rgb {
+  const c = hex(colourHex).map(linear);
+  const [r, g, b] = m.map((row) => Math.min(1, Math.max(0, row.reduce((sum, k, i) => sum + k * (c[i] as number), 0)))) as Rgb;
+  const f = (t: number): number => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+function deltaE2000([l1, a1, b1]: Rgb, [l2, a2, b2]: Rgb): number {
+  const rad = Math.PI / 180;
+  const g = (c: number): number => Math.sqrt(c ** 7 / (c ** 7 + 25 ** 7));
+  const gain = 1 + 0.5 * (1 - g((Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2));
+  const x1 = gain * a1;
+  const x2 = gain * a2;
+  const c1 = Math.hypot(x1, b1);
+  const c2 = Math.hypot(x2, b2);
+  const hue = (a: number, b: number): number => (a === 0 && b === 0 ? 0 : (Math.atan2(b, a) / rad + 360) % 360);
+  const h1 = hue(x1, b1);
+  const h2 = hue(x2, b2);
+  let dh = c1 * c2 === 0 ? 0 : h2 - h1;
+  if (dh > 180) dh -= 360;
+  else if (dh < -180) dh += 360;
+  let hm = h1 + h2;
+  if (c1 * c2 !== 0) {
+    if (Math.abs(h1 - h2) > 180) hm += hm < 360 ? 360 : -360;
+    hm /= 2;
+  }
+  const lm = (l1 + l2) / 2;
+  const cm = (c1 + c2) / 2;
+  const t = 1 - 0.17 * Math.cos((hm - 30) * rad) + 0.24 * Math.cos(2 * hm * rad) + 0.32 * Math.cos((3 * hm + 6) * rad) - 0.2 * Math.cos((4 * hm - 63) * rad);
+  const dL = (l2 - l1) / (1 + (0.015 * (lm - 50) ** 2) / Math.sqrt(20 + (lm - 50) ** 2));
+  const dC = (c2 - c1) / (1 + 0.045 * cm);
+  const dH = (2 * Math.sqrt(c1 * c2) * Math.sin((dh * rad) / 2)) / (1 + 0.015 * cm * t);
+  const rt = -Math.sin(60 * Math.exp(-(((hm - 275) / 25) ** 2)) * rad) * 2 * g(cm);
+  return Math.sqrt(dL * dL + dC * dC + dH * dH + rt * dC * dH);
+}
+
+/*
+ * Thresholds. A difference of about 2 is what people can just see side by side.
+ * - Accent, wind and rain (lines, links, bars) from each other, and the score steps from each other: at least 8,
+ *   four times that, under every kind of vision, because nothing but colour may separate neighbours in a chart.
+ * - Accent, wind or rain from a score step: at least 10 with normal vision. Under simulated dichromacy at least
+ *   3.5: still visible, and enough only because a score tile always prints its number and is never used as a line.
+ */
+const SEPARATE = 8;
+const FROM_A_TILE = 10;
+const FROM_A_TILE_SIMULATED = 3.5;
+
+describe.each(themes)('%s colours are told apart', (name, t) => {
+  const marks = ['--color-accent', '--color-wind', '--color-rain'].map((k) => [k, colour(t, k)] as const);
+  const steps = SCORE_STEPS.map((st) => [st.id, st.fill] as const);
+  it.each(Object.entries(VISIONS))('%s', (vision, m) => {
+    const apart = (a: readonly [string, string], b: readonly [string, string], min: number): void => {
+      expect(deltaE2000(lab(a[1], m), lab(b[1], m)), `${name} ${vision} ${a[0]} / ${b[0]}`).toBeGreaterThanOrEqual(min);
+    };
+    for (const group of [marks, steps]) group.forEach((a, i) => group.slice(i + 1).forEach((b) => apart(a, b, SEPARATE)));
+    for (const a of marks) for (const b of steps) apart(a, b, vision === 'normal' ? FROM_A_TILE : FROM_A_TILE_SIMULATED);
+  });
+});
+
+describe('the difference measure', () => {
+  it('matches published CIEDE2000 test pairs', () => {
+    expect(deltaE2000([50, 2.6772, -79.7751], [50, 0, -82.7485])).toBeCloseTo(2.0425, 3);
+    expect(deltaE2000([50, 2.5, 0], [73, 25, -18])).toBeCloseTo(27.1492, 3);
+  });
+});
+
+describe.each(themes)('%s score tiles on a card', (name, t) => {
+  it('every step has a boundary of at least 3:1: its own fill, or the control-border edge', () => {
+    const card = colour(t, '--color-surface');
+    const edge = colour(t, '--color-control-border');
+    const table = SCORE_STEPS.map((st) => {
+      const boundary = tileNeedsEdge(st, card) ? edge : st.fill;
+      const r = contrastRatio(boundary, card);
+      expect(r, st.id).toBeGreaterThanOrEqual(3);
+      return `${name} tile ${st.id.padEnd(12)} fill ${contrastRatio(st.fill, card).toFixed(2)}  boundary ${r.toFixed(2)}${boundary === edge ? ' (edge)' : ''}`;
+    });
+    console.info(`\n${table.join('\n')}`);
+    expect(SCORE_STEPS.filter((st) => tileNeedsEdge(st, card)).map((st) => st.id)).toEqual(name === 'light' ? ['poor', 'fair', 'good'] : ['exceptional']);
+  });
+  it('darker is better: each step is darker than the one before, and ink on the accent reads', () => {
+    for (let i = 1; i < SCORE_STEPS.length; i++) {
+      expect(lab((SCORE_STEPS[i] as (typeof SCORE_STEPS)[number]).fill, VISIONS.normal as number[][])[0]).toBeLessThan(
+        lab((SCORE_STEPS[i - 1] as (typeof SCORE_STEPS)[number]).fill, VISIONS.normal as number[][])[0],
+      );
+    }
+    expect(contrastRatio(colour(t, '--color-accent-contrast'), colour(t, '--color-accent'))).toBeGreaterThanOrEqual(4.5);
   });
 });
 

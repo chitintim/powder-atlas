@@ -133,7 +133,7 @@ describe('focus stays put', () => {
     ['#/best', 'button.fav-btn[data-resort-id]'],
     ['#/best', 'button.best-pick[data-pick="week"]'],
     ['#/compare?r=kiroro,hakuba', 'button.fav-btn[data-resort-id="hakuba"]'],
-    ['#/', '.rank-list button.fav-btn[data-resort-id="kiroro"]'],
+    ['#/', '.home button.fav-btn[data-resort-id="kiroro"]'],
   ];
   it.each(cases)('%s: pressing %s keeps focus on it', async (hash, sel) => {
     const { root } = await mount(hash);
@@ -148,7 +148,7 @@ describe('focus stays put', () => {
   it('un-starring under My resorts moves focus to the list heading, not the page body', async () => {
     setPrefs({ favourites: ['kiroro', 'hakuba'] });
     const { root } = await mount('#/?region=my');
-    press(q(root, '.rank-list .fav-btn[data-resort-id="kiroro"]'));
+    press(q(root, '.home .fav-btn[data-resort-id="kiroro"]'));
     expect((document.activeElement as HTMLElement).id).toBe('list-heading');
   });
   it('the Map switch puts the map in place of the list and moves to it', async () => {

@@ -1,10 +1,11 @@
 import '../styles/compare.css';
 import type { IndexResort } from '../data/types';
-import { SCORE_CAPTION, readScore, regionLabel } from '../lib/classes';
+import { SCORE_CAPTION, regionLabel, readScore } from '../lib/classes';
 import { QUIET_BELOW } from '../lib/bestOf';
 import { dataInstant } from '../lib/dataAge';
 import {
   MAX_COMPARE,
+  MODELLED_NOTE,
   addCompareId,
   compareOn,
   dayLabel,
@@ -23,10 +24,11 @@ import { getPrefs, subscribe } from '../lib/prefs';
 import { buildHash } from '../lib/router';
 import { scoreLabel } from '../lib/scoreScale';
 import { todayOf, todaysOf } from '../lib/days';
+import { NEW_SNOW_NOTE, isStillForecast, newSnowText } from '../lib/snowLabel';
 import { fmtSnow, localiseText } from '../lib/units';
 import { createFavButton } from '../ui/favButton';
 import { createRadioGroup } from '../ui/radioGroup';
-import { scoreChip } from '../ui/scoreChip';
+import { scoreChip, scoreLegendLine, scoreTile } from '../ui/scoreChip';
 import { createSearchBox } from '../ui/searchBox';
 import { h, setChildren } from '../ui/dom';
 import { noticeLink } from './avalancheSection';
@@ -81,6 +83,10 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
   const dayNote = h('p', { class: 'cmp-note muted' });
   const body = h('div', { class: 'cmp-body' });
   let dayGroup: ReturnType<typeof createRadioGroup> | null = null;
+
+  /** The one new-snow wording, on the page's clock and this resort's time zone. */
+  const snowText = (resort: IndexResort, day: { date: string; new_snow_24h_cm: number | null }): string =>
+    newSnowText(day.new_snow_24h_cm, { forecast: isStillForecast(day.date, resort.timezone, new Date((ctx.now ?? Date.now)())) });
 
   const chosen = (): IndexResort[] => ids.flatMap((id) => (byId.get(id) ? [byId.get(id) as IndexResort] : []));
 
@@ -192,7 +198,14 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
     }
     const sure = sureWords(day.confidence);
     const reading = readScore(day.class, scoreLabel(day.best_score), day.new_snow_24h_cm);
-    const word = reading.kind === 'unknown' ? 'No score' : reading.text;
+    const tile =
+      reading.kind === 'unknown'
+        ? scoreTile(null, { wordText: 'no score' })
+        : reading.kind === 'dry'
+          ? scoreTile(day.best_score, { wordText: 'no fresh snow' })
+          : scoreTile(day.best_score, { word: true });
+    // The score word sits with the tile; the line beside it says what kind of snow.
+    const word = reading.kind === 'unknown' ? 'No score' : reading.kind === 'dry' ? reading.text : reading.className;
     // Only today and later are recommended.
     const winner = entry.winner && day.kind !== 'past';
     const quiet = day.best_score < QUIET_BELOW ? ', on a quiet day' : '';
@@ -204,15 +217,15 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
       winner ? h('p', { class: 'cmp-winner' }, `${tie ? 'Joint highest score' : 'Highest score'} for ${dayLabel(chosenDate)}${quiet}`) : null,
       day.kind === 'past' ? h('p', { class: 'cmp-note muted cmp-gone' }, 'This day has already gone here. It shows an archived forecast.') : null,
       resort.status === 'stale' ? h('p', { class: 'cmp-stale' }, h('span', { class: 'tag tag-stale' }, 'Old data')) : null,
-      h('div', { class: 'cmp-score' }, scoreChip(reading.kind === 'unknown' ? null : day.best_score, 'score-chip score-chip-lg'), h('span', { class: 'cmp-word' }, word)),
+      h('div', { class: 'cmp-score' }, tile, h('span', { class: 'cmp-word' }, word)),
       h(
         'dl',
         { class: 'cmp-facts' },
         h('dt', null, 'New snow'),
-        h('dd', null, fmtSnow(day.new_snow_24h_cm)),
-        h('dt', null, 'Best spot'),
+        h('dd', null, snowText(resort, day)),
+        h('dt', null, 'Best'),
         h('dd', null, placeWords(resort, day.best_cell)),
-        h('dt', null, 'How sure'),
+        h('dt', null, 'Forecast'),
         h('dd', null, sure ?? 'not given'),
       ),
       h('p', { class: 'cmp-reason' }, localiseText(day.headline)),
@@ -259,6 +272,7 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
     if (day) {
       parts.push(
         h('h2', { class: 'cmp-heading' }, `${dayLabelLong(chosenDate)}`),
+        h('div', { class: 'cmp-figures' }, h('p', null, NEW_SNOW_NOTE), h('p', null, MODELLED_NOTE)),
         h('ul', { class: 'cmp-cards' }, day.entries.map((e) => card(e, day.tie, chosenDate))),
       );
     }
@@ -282,7 +296,7 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
         row.cells.map((c) => {
           const cls = c.date === chosenDate ? 'is-selected' : '';
           if (!c.day) return h('td', { class: cls }, h('span', { class: 'cmp-gap', 'aria-hidden': 'true' }, '–'), h('span', { class: 'visually-hidden' }, `No forecast for ${dayLabel(c.date)}`));
-          const text = `${row.resort.name}, ${dayLabel(c.date)}: score ${Math.round(c.day.best_score)}, ${scoreLabel(c.day.best_score)}, new snow ${fmtSnow(c.day.new_snow_24h_cm)}${c.winner ? ', highest score of these resorts' : ''}${c.day.kind === 'past' ? ', already happened' : ''}`;
+          const text = `${row.resort.name}, ${dayLabel(c.date)}: score ${Math.round(c.day.best_score)}, ${scoreLabel(c.day.best_score)}, ${snowText(row.resort, c.day).replace(/^N/, 'n')}${c.winner ? ', highest score of these resorts' : ''}${c.day.kind === 'past' ? ', already happened' : ''}`;
           return h(
             'td',
             { class: `${cls}${c.winner ? ' is-winner' : ''}`.trim() },
@@ -300,8 +314,7 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
     return h(
       'section',
       { class: 'cmp-week', 'aria-labelledby': 'cmp-week-h' },
-      h('h2', { id: 'cmp-week-h', class: 'cmp-heading' }, 'The week, day by day'),
-      h('p', { class: 'cmp-note muted' }, 'Each resort’s days are its own local dates. A column is one calendar date, matched against every resort’s own days.'),
+      h('h2', { id: 'cmp-week-h', class: 'cmp-heading' }, 'Week ahead'),
       h(
         'div',
         { class: 'table-wrap cmp-table-wrap' },
@@ -321,7 +334,7 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
           ? `${dayLabelLong(date)} has already gone. These are archived forecasts, not measurements.`
           : date !== null && latest !== undefined && date < latest
             ? `${dayLabelLong(date)} has already gone at some of these resorts (it is ${dayLabel(latest)} in ${placesOn(latest)}). Those are not marked highest.`
-            : 'Each resort’s days are its own local dates. The chosen date is matched against each resort’s own days.';
+            : 'Dates are local to each resort.';
   }
 
   function paint(): void {
@@ -340,6 +353,7 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
       h('h1', { id: 'page-heading', tabindex: '-1' }, COMPARE_TITLE),
       h('p', { class: 'lede' }, 'Pick two to four resorts and see which scores highest on a day, then how the week looks.'),
       h('p', { class: 'score-caption' }, SCORE_CAPTION),
+      scoreLegendLine(),
       h('p', { class: 'home-notice av-notice' }, noticeLink(), ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
       age.line,
     ),

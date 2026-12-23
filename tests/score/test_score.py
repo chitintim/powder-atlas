@@ -182,7 +182,7 @@ def test_why_ex1_and_ex4_exact_sentences() -> None:
     assert c4.why == [
         "Only about 4 cm of loose snow on top.",
         "That new snow lies on a hard rain crust: expect to feel it.",
-        "Rain fell on the snowpack in the last day.",
+        "The model has rain on the snow in the 24 hours to 09:00 that day.",
         "The rain-snow line is close to this height.",
         "Light snow (about 90 kg/m³).",
     ]
@@ -192,7 +192,7 @@ def test_why_limiting_factor_first_and_glosses() -> None:
     c = run_example(3)["W"]
     assert c.why[0].startswith("Only about 6 cm")  # depth (0.35) is the lowest component
     text = " ".join(run_example(3)["E"].why)
-    assert "Wind-drifted snow has collected here" in text
+    assert "This slope holds wind-drifted snow" in text
 
 
 def test_why_always_2_to_5_short_sentences_and_clean() -> None:
@@ -227,7 +227,7 @@ def test_headline_tiers_and_tense() -> None:
     assert day_headline([good], "past", "high").startswith(
         "The best snow was on north-facing slopes, upper mountain"
     )
-    assert day_headline([good], "forecast", "low").startswith("Uncertain: the best snow")
+    assert day_headline([good], "forecast", "low").startswith("Uncertain forecast. The best snow")
     mixed = _cell({}, powder_depth_cm=12.0, surface_density_kg_m3=110.0)
     assert 30 <= mixed.score < 60
     assert day_headline([mixed], "today", "medium").startswith(
@@ -236,11 +236,11 @@ def test_headline_tiers_and_tense() -> None:
     poor = _cell({}, powder_depth_cm=4.0, under="rain", r=0.1, surface_density_kg_m3=90.0)
     assert poor.score < 30
     assert day_headline([poor], "today", "medium") == (
-        "No good powder: rain crust under about 4 cm of new snow."
+        "No good powder: rain crust under about 4 cm of loose snow on the upper mountain."
     )
     dust = _cell({}, powder_depth_cm=2.0, under="rain", r=0.1, surface_density_kg_m3=90.0)
     assert day_headline([dust], "today", "medium") == (
-        "No good powder: rain crust under a dusting of new snow."
+        "No good powder: rain crust under a dusting of loose snow on the upper mountain."
     )
     none = _cell(
         {}, n_cohorts=0, powder_depth_cm=0.0, surface_density_kg_m3=None, pk_cm=None, r=0.0

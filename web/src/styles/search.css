@@ -29,7 +29,8 @@
 .search-empty { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; margin: var(--sp-1) 0 0; padding: var(--sp-3) var(--sp-4); background: var(--color-surface); border: 1px solid var(--color-control-border); border-radius: var(--r-control); color: var(--color-muted); }
 
 .fav-btn {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); padding: 0;
+  /* Capped so that large text does not make the star cover the resort's name. */
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: min(var(--tap), 48px); height: min(var(--tap), 48px); padding: 0;
   border: 0; border-radius: var(--r-control); background: transparent; color: var(--color-muted); font: inherit; font-size: var(--fs-lg); line-height: 1; cursor: pointer;
   transition: background-color var(--ease), color var(--ease);
 }

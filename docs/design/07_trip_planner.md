@@ -1,7 +1,7 @@
 # Trip planner: "can I get there?"
 
 Status: first version built as a beta page (`#/trip`), 2026-11-30 (decision D12). The
-design below is the plan; section 0 says which parts exist. Facts come from
+design below is the plan; section 0 says which parts exist and section 13 what changed on 2026-12-23. Facts come from
 research 09. Nothing here needs a key, an account or a payment.
 
 ## 0. Built, assumed, and still to decide
@@ -14,15 +14,15 @@ research 09. Nothing here needs a key, an account or a payment.
 - A `#/trip` page that runs in the browser. Rules and your own numbers are kept in
   `localStorage` only; nothing is sent.
 - `web/public/logistics/transfers.json` (committed): 26 airports (OurAirports),
-  4 Honshu rail hubs, 6 London origin airports, and for every one of the 36 resorts
+  4 Honshu rail hubs, 6 London origin airports (departure cities are in `origins.json`, section 13), and for every one of the 36 resorts
   the gateways with car minutes and km from the FOSSGIS OSRM router, free-flow. 57 rows carry
   a `check` note (a winter-closed pass, a re-timed last mile, a long snap to the road).
   Routes marked as closed in winter are left out by default.
 - Ranking of the resorts that fit by the mean powder score over the ski days (with the
   ensemble powder-day chance beside it), and a list of those that do not fit with the
   minutes they fail by. A day outside the forecast has no score.
-- Flight-search hand-offs as plain home-page links (Google Flights, Skyscanner, Kayak): no
-  airports, dates or parameters in them.
+- Since 2026-12-23 (section 13): 76 departure cities, a table of listed nonstops, and
+  Google Flights and Skyscanner searches with the airports and dates filled in.
 
 **Assumed, and not verified** (every one is shown on the page as an assumption and can be
 edited): elapsed flight times from London (about 100 min to Geneva, 105 Chambéry, 100 Lyon,
@@ -33,10 +33,10 @@ airports are estimated from distance); all the buffers (60 to the airport, 90 be
 to 16:30; a 240 minute drive cap; two ski days at least. The winter notes on routes and the
 tyre, chains and driving-permit remarks are unverified.
 
-**Not built**: cost lines (flights, car hire, fuel, tolls); `week` mode for Japan; rail
-times (a person must type them; missing means the rail hub is not counted); deep links
-with airports and dates; UK CAA frequency hints; any key-based or scraped flight data
-(excluded); a maximum door-to-resort time.
+**Not built**: cost lines and prices of any kind (flights, car hire, fuel, tolls); timetables;
+`week` mode for Japan; rail times (a person must type them; missing means the rail hub is not
+counted); UK CAA frequency hints; any key-based or scraped flight data (excluded); a maximum
+door-to-resort time.
 
 **Differences between the plan and the code.** The page uses 100 minutes for London to Geneva (section 7 uses 115, and its test keeps 115), a 4 hour sleep default (section 3 has 6), and a 240 minute drive cap (section 3 has 180). Section 7 stays as the worked example.
 
@@ -237,7 +237,7 @@ Return GVA to LHR: depart 22:28 Sunday to 05:20 Monday CET. Up to 15.0 lift hour
 
 ## 8. Cost, deep links, privacy
 
-Built: none of the cost lines; the links are plain home-page links with no parameters; privacy
+Built: none of the cost lines; the outbound links are described in section 13; privacy
 as described (localStorage in try and catch, no analytics, no identifier).
 
 Never show a number that looks like a live fare (research 09 §D). Flights:
@@ -277,7 +277,7 @@ an identifier (research 09 §F).
 ## 10. Phased build plan
 
 Status: phase 1 is done except the cost data (the engine and the logistics file exist, with tests, and the
-section 7 example is a test case); phase 2 is done with plain links instead of deep links; phase 3 is not started.
+section 7 example is a test case); phase 2 is done, with prefilled search links since 2026-12-23; phase 3 is not started.
 
 1. **Data and engine, no UI.** Script the two tables (research 09 §C.2). Pure
    functions with unit tests; §7 is the first fixture. Done when tests
@@ -305,6 +305,9 @@ section 7 example is a test case); phase 2 is done with plain links instead of d
 8. Is the page ready to be called more than a beta? Not until questions 2, 4 and 5 are answered with real timetables.
 
 ## 12. Origins model (2026-12-21)
+
+History: the city list, the flight-time formula, the change-of-plane rule and the file sizes below were replaced on
+2026-12-23 (section 13). The anchors are unchanged.
 
 The planner used to know one start, London. The data now carries many departure cities in a
 second committed file, `web/public/logistics/origins.json`, built by
@@ -344,3 +347,62 @@ Japan allowance). No schedule data is used: a pair flagged `false` may still nee
 pair flagged `true` may have a nonstop. The file never claims a nonstop exists.
 
 **Sizes.** `transfers.json` 45,849 bytes (unchanged); `origins.json` about 42 kB (minified).
+
+## 13. Departure cities, listed routes and search links (2026-12-23)
+
+**Cities.** `registry/origins.json` holds 76 departure cities to fly from and 8 "already there" starting points. Built
+into `web/public/logistics/origins.json` by `python -m powder_atlas.logistics.origins`. Airport names, coordinates and
+countries come from OurAirports; time zones are hand-set per city. The page has a searchable picker. On a first visit
+with no city in the link or saved, it guesses one from the browser's time zone, says "Guessing {city} from your clock",
+and saves nothing until the visitor changes something. Nothing is looked up or sent.
+
+**Flight time.** For a city and gateway pair, the first of these that applies:
+
+1. a hand-set anchor (London only, unchanged);
+2. a recorded block time: one published nonstop flight, from a row of `registry/routes.json` that is usable (below).
+   It may be another season or the other direction's twin, and it is applied to every airport of the departure city.
+   There are 20 recorded times in the table, 19 of them on usable rows (from AeroRoutes, Mainly Miles and Air New
+   Zealand pages, listed in each row);
+3. the estimate `min(35 + 60*d/700, 50 + 60*d/830)` minutes, `d` = great-circle km, plus 90 minutes when one end is
+   in Japan (country `JP`) and the other in `europe_countries`: AT, BE, CH, CZ, DE, DK, ES, FI, FR, GB, GR, IE, IT,
+   NL, NO, PL, PT, SE. Turkey is not included. Code: `block_minutes` in `logistics/origins.py`.
+
+**How far out the formula is.** On 149 published directed flights (75 airport pairs) read from AeroRoutes schedule
+reports: mean error 32 minutes, median 24, 9 in 10 within 71, worst 138. The formula was fitted on that sample, so
+this is not an independent test. The 90 minute detour rests on only 7 Europe to East Asia pairs, and reflects today's
+routes round closed airspace (rule of thumb; it can change). Wind is not modelled. The page says "about".
+
+**Listed nonstops.** `registry/routes.json` was read on 2026-12-23 from the "Airlines and destinations" tables of
+English Wikipedia airport articles (CC BY-SA 4.0), then processed: charters and cargo left out, some tag and
+fifth-freedom legs left out of airline lists, routes starting after 27 March 2027 left out, summer-only rows removed.
+Airports' own pages were not cross-checked and the table was **not audited against timetables**. "Seasonal" in a table
+does not say which season; such rows are stored as `seasonal-unconfirmed` or, where judged to be ski flights,
+`winter`. `python -m powder_atlas.logistics.origins` writes the compact `web/public/logistics/routes.json`.
+
+| Row | What the page says | Effect on the estimate |
+|---|---|---|
+| usable: not flagged, season known, already flying | "Nonstop flights are listed for this winter (read 23 Dec 2026)", the airlines, "may not fly every day" | no change-of-plane allowance; a recorded time replaces the estimate |
+| `check` (may be suspended: many Gulf and some China to Japan rows) | "A nonstop ... is listed but may be suspended, check first" | none: the allowance stays |
+| `seasonal-unconfirmed` | "listed as seasonal, check the dates. It may not run this winter." | none |
+| only airline has not started by the day you fly | "listed to start on {date}" | none (the build judges this at the read date) |
+| no row | "No nonstop is listed", with the usual changing places where recorded (our judgement, not checked against a timetable) | allowance by the rule of thumb in `assumptions.connection` |
+
+Tokyo Haneda and Narita count as one city for listings. A listing is never a claim that a flight runs on the dates.
+
+**Search links** (checked by hand in a browser on 2026-12-23 by reading the filled form only; neither format is
+documented by its site, so either can change). One adult, economy, no affiliate or tracking parameters,
+`rel="noopener noreferrer"`, new tab, opened only by a click.
+
+- Google Flights: `https://www.google.com/travel/flights?q=Flights from {from} to {GATEWAY} on {YYYY-MM-DD} through {YYYY-MM-DD}&hl=en` (or `one way`)
+- Skyscanner: `https://www.skyscanner.net/transport/flights/{from}/{gateway}/{YYMMDD}/{YYMMDD}/?adultsv2=1&cabinclass=economy&rtn=1`
+
+`{from}` is London's city code (`LON`, `lond`), otherwise the city's main airport. The dates are the days you fly,
+taken from the plan's take-off windows, not the "be home by" date. Kayak, Momondo and Trip.com are not linked: their
+terms forbid deep links (read by text search, not a legal read).
+
+**Still not built:** rail times, prices, timetables, days of the week, whether two flights connect, visa and entry
+rules. The route table does not change which resorts are reachable, except through the change-of-plane allowance
+and recorded times. How far off the drive times are has not been checked.
+
+**Sizes.** `origins.json` about 97 kB, `routes.json` about 28 kB, `transfers.json` about 46 kB.
+

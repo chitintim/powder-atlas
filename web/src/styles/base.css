@@ -10,6 +10,8 @@ body {
   color: var(--color-text);
   font: var(--fw-regular) var(--fs-md) / var(--lh-body) var(--font-sans);
   font-variant-numeric: lining-nums tabular-nums;
+  /* Large text: a long word or address breaks rather than widening the page. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -20,10 +22,11 @@ h1, h2, h3, h4 { margin: 0 0 var(--sp-2); font-weight: var(--fw-strong); line-he
 h1 { font-size: var(--fs-xl); }
 h2 { font-size: var(--fs-lg); }
 h3 { font-size: var(--fs-md); }
-h4, .sub { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-medium); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--color-muted); }
+h4, .sub { margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: 0; color: var(--color-muted); }
 h1:focus { outline: none; }
 p { margin: 0 0 var(--sp-2); }
 a { color: var(--color-accent); text-underline-offset: 0.2em; transition: color var(--ease); }
+main a { overflow-wrap: anywhere; }
 ul, ol { margin: 0 0 var(--sp-2); padding-left: var(--sp-5); }
 strong { font-weight: var(--fw-strong); }
 small, .small { font-size: var(--fs-sm); color: var(--color-muted); }
@@ -57,7 +60,7 @@ small, .small { font-size: var(--fs-sm); color: var(--color-muted); }
 }
 .site-header { height: var(--header-h); }
 .header-in { display: flex; align-items: center; gap: var(--sp-3); height: 100%; }
-.brand { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); color: var(--color-text); text-decoration: none; flex: none; }
+.brand { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); color: var(--color-text); text-decoration: none; flex: 0 1 auto; min-width: 0; line-height: var(--lh-head); }
 /* The same four destinations sit in the tab bar on a phone (tabbar.css), so the header copy is hidden there. */
 .site-nav { display: none; gap: var(--sp-5); min-width: 0; white-space: nowrap; }
 .site-nav a {

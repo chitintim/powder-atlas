@@ -98,6 +98,12 @@ jobs:
         continue-on-error: true
         run: uv run python -m powder_atlas.probability.run
 
+      # Gathers one small all-resorts file from what the two steps above wrote.
+      # No network. Optional for the site, like the ensemble block.
+      - name: Build the all-resorts summary
+        continue-on-error: true
+        run: uv run python -m powder_atlas.summary
+
       - name: Check the data before building the site
         run: |
           uv run python -c "
@@ -123,6 +129,13 @@ jobs:
               for f in (root / 'avalanche').glob('*.json') if f.name != 'index.json'
           )
           print('avalanche file status:', dict(av))
+          summary = root / 'summary.json'
+          if summary.is_file():
+              rs = json.loads(summary.read_text())['resorts'].values()
+              found = sum(r['storms']['status'] == 'found' for r in rs)
+              print(f'summary.json: {len(rs)} resorts, {found} with a snowy spell')
+          else:
+              print('summary.json: absent (the site works without it)')
           "
 
       - uses: actions/setup-node@v7

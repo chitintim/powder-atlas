@@ -1,18 +1,18 @@
 import '../styles/best.css';
-import { SCORE_CAPTION, readScore, regionLabel } from '../lib/classes';
+import { SCORE_CAPTION, regionLabel, readScore } from '../lib/classes';
 import { QUIET_BELOW } from '../lib/bestOf';
 import { dataInstant } from '../lib/dataAge';
 import { MY_RESORTS_ID, inRegion, presentRegions, regionChipOptions } from '../lib/regions';
 import { checkRange, horizonOf, quickPicks, rankDays, rangeLength, type BestDayEntry, type Range } from '../lib/bestDays';
-import { dayLabel, dayLabelLong, placeWords, sureWords } from '../lib/compare';
+import { MODELLED_NOTE, dayLabel, dayLabelLong, placeWords, sureWords } from '../lib/compare';
+import { NEW_SNOW_NOTE, isStillForecast, newSnowText } from '../lib/snowLabel';
 import { getPrefs, subscribe } from '../lib/prefs';
 import { buildHash } from '../lib/router';
 import { scoreLabel } from '../lib/scoreScale';
 import { commonToday, isIsoDate } from '../lib/shareDate';
-import { fmtSnow } from '../lib/units';
 import { createFavButton } from '../ui/favButton';
 import { createRadioGroup } from '../ui/radioGroup';
-import { scoreChip } from '../ui/scoreChip';
+import { scoreLegendLine, scoreTile } from '../ui/scoreChip';
 import { h, nextId, setChildren } from '../ui/dom';
 import { noticeLink } from './avalancheSection';
 import { renderDataAge } from './dataAge';
@@ -67,6 +67,7 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
   const summary = h('p', { class: 'best-summary', role: 'status', 'aria-live': 'polite' });
   const list = h('ol', { class: 'best-list' });
   const moreHost = h('div', { class: 'best-more' });
+  const figureNotes = h('div', { class: 'best-figures' }, h('p', null, NEW_SNOW_NOTE), h('p', null, MODELLED_NOTE));
 
   function writeUrl(): void {
     ctx.replaceHash(buildHash({ name: 'best', from, to, region }));
@@ -140,13 +141,16 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
     const link = h(
       'a',
       { class: 'best-link', href: buildHash({ name: 'resort', id: resort.id, day: null, date: day.date }) },
-      h('span', { class: 'visually-hidden' }, 'Powder score '),
-      scoreChip(reading.kind === 'unknown' ? null : day.best_score, 'score-chip score-chip-lg'),
+      reading.kind === 'unknown'
+        ? scoreTile(null, { wordText: 'no score' })
+        : reading.kind === 'dry'
+          ? scoreTile(day.best_score, { wordText: 'no fresh snow' })
+          : scoreTile(day.best_score, { word: true }),
       h(
         'span',
         { class: 'best-text' },
         h('span', { class: 'best-title' }, h('span', { class: 'best-rank' }, `${rank}. `), `${dayLabel(day.date)} at ${resort.name}`),
-        h('span', { class: 'best-line' }, `${reading.kind === 'unknown' ? 'No score' : reading.text.replace(/\.$/, '')}. ${fmtSnow(day.new_snow_24h_cm)} new snow${sure ? `, ${sure}` : ''}.`),
+        h('span', { class: 'best-line' }, `${reading.kind === 'unknown' ? 'No score' : reading.kind === 'dry' ? reading.text.replace(/\.$/, '') : reading.className}. ${newSnowText(day.new_snow_24h_cm, { forecast: isStillForecast(day.date, resort.timezone, new Date((ctx.now ?? Date.now)())) })}.${sure ? ` Forecast: ${sure}.` : ''}`),
         h('span', { class: 'best-spot' }, `Best: ${placeWords(resort, day.best_cell)}`),
         resort.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'Old data') : null,
       ),
@@ -156,6 +160,7 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
 
   function paintResults(): void {
     const check = checkRange(from, to, horizon);
+    figureNotes.hidden = true;
     setChildren(notes, check.notes.map((n) => h('p', { class: 'best-note' }, n)));
     const range: Range | null = check.range;
     if (range === null) {
@@ -173,6 +178,7 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
       return;
     }
     const top = entries.slice(0, shown);
+    figureNotes.hidden = false;
     const quiet = (top[0]?.day.best_score ?? 0) < QUIET_BELOW ? ' It is a quiet spell: no score reaches 40.' : '';
     summary.textContent = `${entries.length} results for ${span} (${rangeLength(range)} ${rangeLength(range) === 1 ? 'day' : 'days'}). ${top.length === entries.length ? 'Showing all of them.' : `Showing the highest ${top.length}.`}${quiet}`;
     setChildren(
@@ -219,6 +225,7 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
       h('h1', { id: 'page-heading', tabindex: '-1' }, BEST_TITLE),
       h('p', { class: 'lede' }, 'Tell us when you can ski. We rank every resort and day in those dates, highest score first.'),
       h('p', { class: 'score-caption' }, SCORE_CAPTION),
+      scoreLegendLine(),
       h('p', { class: 'home-notice av-notice' }, noticeLink(), ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
       age.line,
     ),
@@ -238,6 +245,7 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
     ),
     notes,
     summary,
+    figureNotes,
     list,
     moreHost,
   );

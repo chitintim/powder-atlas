@@ -102,3 +102,18 @@ export function roseNeighbour(key: string, from: RoseCoord): RoseCoord | null {
   }
   return { band: BAND_KEYS[nb] as BandKey, aspect: ASPECTS[na] as Aspect };
 }
+
+/** Under this many points between the best and worst spot, the chart has nothing to say. */
+export const EVEN_SPREAD = 3;
+
+/** The lowest and highest score when every spot is about the same, else null. Spots with no data never count as even. */
+export function evenScores(cells: readonly { score: number; class: string }[]): { low: number; high: number } | null {
+  if (cells.length === 0 || cells.some((c) => c.class === 'unknown')) return null;
+  const scores = cells.map((c) => c.score);
+  const [low, high] = [Math.min(...scores), Math.max(...scores)];
+  return high - low < EVEN_SPREAD ? { low, high } : null;
+}
+
+export function evenText(e: { low: number; high: number }): string {
+  return `About the same on every side and height: ${e.low === e.high ? e.low : `${e.low} to ${e.high}`}.`;
+}

@@ -1,16 +1,52 @@
 /* Resort page: hero, sticky bar, rose, why panel. Tokens only. */
-.stat .score-chip { height: var(--sp-6); min-width: var(--sp-6); }
-.stat-value .stat-class { font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--color-text); }
+/* hero: the score, then the three snow depths, each on its own labelled line */
+.resort-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-2); }
+.resort-score-sub { font-size: var(--fs-sm); color: var(--color-muted); }
+.resort-depths { margin: 0; max-width: var(--prose); }
+.resort-depths div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); padding: var(--sp-1) 0; border-top: 1px solid var(--color-hairline); }
+.resort-depths dt { font-size: var(--fs-sm); color: var(--color-muted); }
+.resort-depths dd { margin: 0; font-weight: var(--fw-medium); }
+.resort-doubt { margin: var(--sp-1) 0 0; }
+.resort-doubt a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+/* The week strip: two short lines a day. */
+.resort-week .day-btn { display: flex; flex-direction: column; justify-content: center; gap: 0; }
+.resort-week .day-date { font-size: var(--fs-xs); }
+
+/* Sections that start closed: a heading and one line about what is inside. */
+.fold { border-top: 1px solid var(--color-hairline); }
+.fold > summary h2 { display: inline; margin: 0; }
+.fold > summary:focus-visible { outline-offset: -2px; }
+.fold-sub { display: block; font-weight: var(--fw-regular); color: var(--color-muted); }
+.block:has(.fold) { margin-bottom: var(--sp-3); }
+.resort-feedback { margin: 0 0 var(--sp-2); }
+/* Lists with a class of their own are missed by the shared line-length rule. */
+.resort-notes, .resort-prov .attrib, .resort-prov ul { max-width: var(--prose); }
+
+/* resort facts and links */
+.fact-source, .fact-attr { color: var(--color-muted); }
+.fact-list { margin: 0 0 var(--sp-3); }
+.fact-list div { padding: var(--sp-1) 0; }
+.fact-list dt { font-size: var(--fs-sm); color: var(--color-muted); }
+.fact-list dd { margin: 0; font-weight: var(--fw-medium); }
+.fact-bars { list-style: none; margin: 0 0 var(--sp-3); padding: 0; max-width: var(--prose); }
+.fact-bars li { display: grid; grid-template-columns: minmax(0, 7rem) minmax(2rem, 1fr) minmax(0, 3rem); align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); }
+.fact-bar-name { overflow-wrap: anywhere; }
+.fact-bar-val { text-align: right; }
+.fact-links { list-style: none; margin: 0 0 var(--sp-2); padding: 0; }
+.fact-lang { color: var(--color-muted); }
 .hero-link { margin: 0; font-size: var(--fs-sm); }
 .hero-link a { display: inline-flex; align-items: center; min-height: var(--tap); }
-.resort-body > .stale-banner, .resort-body > .note { margin-bottom: var(--sp-4); }
+.resort-alerts > * { margin-bottom: var(--sp-3); }
+.resort-alerts:empty { display: none; }
+.resort-snow-note { margin: var(--sp-1) 0 0; max-width: var(--prose); color: var(--color-muted); }
 
 /* The week strip: sticky on every screen width, so changing the day never needs a scroll back up. */
 .subbar { display: flex; flex-direction: column; gap: var(--sp-2); padding-block: var(--sp-2); margin-bottom: var(--sp-3); min-width: 0; }
 .subbar .controls { margin: 0; }
 .subbar .day-strip-wrap { flex: 1 1 100%; }
 .subbar .day-btn { min-height: var(--sp-7); }
-:root.has-subbar { --scroll-offset: calc(var(--header-h) + var(--sp-8) + var(--sp-2)); }
+:root.has-subbar { --scroll-offset: calc(var(--header-h) + var(--sp-8) + var(--sp-4)); }
 .subbar {
   position: sticky; top: var(--header-h); z-index: 30;
   margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
@@ -19,9 +55,9 @@
   border-bottom: 1px solid var(--color-hairline);
 }
 /* The jump chips wrap instead of scrolling, so the day strip is the only sideways scroller on the page. */
-.resort-chips { margin-bottom: var(--sp-5); }
-.subbar-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.subbar-chips .chip-link { flex: none; min-height: var(--tap); }
+.resort-chips { margin-bottom: var(--sp-3); }
+.subbar-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.subbar-chips .chip-link { flex: none; min-height: var(--tap); min-width: var(--tap); justify-content: center; padding: 0 var(--sp-2); font-size: var(--fs-xs); }
 
 /* hero: kept short, so the week strip starts in the first screen of a phone */
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
@@ -32,8 +68,6 @@
 .resort-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
 .resort-share-status { margin: 0 0 var(--sp-2); min-height: 0; }
 .resort-share-status:empty { display: none; }
-.resort-hero .stat-row { gap: var(--sp-2); margin: 0; }
-.resort-hero .stat { gap: 0; padding: var(--sp-2) var(--sp-3); }
 .resort-hero .resort-verdict { font-size: var(--fs-md); margin: var(--sp-2) 0 var(--sp-1); }
 .resort-sure { margin: 0; max-width: var(--prose); font-size: var(--fs-sm); }
 .resort-facts { margin-bottom: var(--sp-4); }
@@ -50,11 +84,26 @@
   background: transparent; border: 1px solid var(--color-control-border); border-radius: var(--r-pill); cursor: pointer;
 }
 .resort-pick:hover { background: var(--color-tint-strong); }
-.resort-pick[aria-pressed='true'] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-contrast); }
+.resort-pick[aria-pressed='true'] { background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); border-color: var(--color-accent); color: var(--color-accent); font-weight: var(--fw-strong); }
 .resort-pick-facing { flex-direction: column; gap: 0; padding: 0 var(--sp-2); line-height: var(--lh-head); }
 .resort-pick-score { font-size: var(--fs-xs); font-weight: var(--fw-strong); }
 .resort-selected { margin: 0 0 var(--sp-3); font-weight: var(--fw-medium); }
+.resort-even { margin: 0 0 var(--sp-2); font-weight: var(--fw-medium); }
+.band-pick { margin-bottom: var(--sp-2); }
+@media (max-width: 44.99rem) {
+  .band-summary[data-show='top'] .summary-table [data-col]:not([data-col='top']),
+  .band-summary[data-show='mid'] .summary-table [data-col]:not([data-col='mid']),
+  .band-summary[data-show='base'] .summary-table [data-col]:not([data-col='base']) { display: none; }
+  .summary-table .row-help { display: none; }
+  /* The meta line under the week strip already gives the three heights. */
+  .rose-rings { display: none; }
+}
+@media (min-width: 45rem) {
+  .band-pick { display: none; }
+}
 .resort-table-details { margin: var(--sp-3) 0; }
+.resort-height-fold > summary h3 { display: inline; margin: 0; font-size: var(--fs-md); }
+.summary-table th, .summary-table td { padding: var(--sp-1) var(--sp-2); }
 
 /* spoilers, why, data */
 .resort-spoiler-list { margin: 0 0 var(--sp-3); padding-left: var(--sp-5); max-width: var(--prose); }
@@ -63,6 +112,7 @@
 .resort-spoilers-note, .resort-spoilers-rules, .resort-spoilers-scope { color: var(--color-muted); max-width: var(--prose); }
 .resort-spoilers-scope a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .resort-why-lead { margin: 0 0 var(--sp-2); }
+.resort-context .context-title { display: none; }
 .resort-ground { margin: var(--sp-4) 0; }
 .resort-ground-list { margin: 0 0 var(--sp-2); padding-left: var(--sp-5); }
 
@@ -84,14 +134,16 @@
 .rose-selection { fill: none; stroke: var(--color-text); stroke-width: 5; pointer-events: none; }
 .rose-selection-inner { fill: none; stroke: var(--color-surface); stroke-width: 2; pointer-events: none; }
 .rose-selection-inner.is-focus { stroke-dasharray: 6 3; }
+.rose-selection.is-focus { stroke: var(--color-accent); }
 .rose-caption { font-size: var(--fs-sm); color: var(--color-muted); margin-top: var(--sp-3); }
 .rose-rings { margin-top: var(--sp-1); }
 .why-panel { overflow-wrap: anywhere; }
+.why-model-link { display: inline-flex; align-items: center; min-height: var(--tap); }
 .why-title { margin-bottom: var(--sp-3); }
 .why-score { display: flex; gap: var(--sp-4); align-items: center; margin-bottom: var(--sp-4); }
 .why-class { display: flex; flex-direction: column; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-3); }
-.stats dt { font-size: var(--fs-xs); font-weight: var(--fw-medium); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--color-muted); }
+.stats dt { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--color-muted); }
 .stats dd { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); letter-spacing: var(--track-head); }
 .why-list { margin-bottom: var(--sp-3); }
 .components { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: grid; gap: var(--sp-3); }

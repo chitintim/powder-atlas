@@ -1,8 +1,8 @@
 # First tasks
 
-Twenty-one starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
+Twenty-four starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold, and 17 to 21 about the interface released on 22 December. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold, 17 to 21 about the interface released on 22 December, and 22 to 24 about what changed on 23 December. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
@@ -260,13 +260,13 @@ the validator and the types in one pull request.
 **Why.** The trip planner computes flight windows from assumptions: elapsed flight times, airport buffers, a 1.25 winter-drive factor, four hours of sleep. It
 does not know any flight. Whether the windows it prints hold for a real weekend is unverified.
 
-**Read first.** [07_trip_planner.md](design/07_trip_planner.md) (the built and not-built split, §7 for the worked example, §12 for departure cities),
+**Read first.** [07_trip_planner.md](design/07_trip_planner.md) (the built and not-built split, §7 for the worked example, §13 for departure cities, routes and links),
 `web/src/lib/trip/assumptions.ts`, `web/public/logistics/README.md`.
 
 **Do.** Open the planner with the London to Geneva weekend rules. On a real timetable (airline and airport sites, read by eye; no scraping, no keys), check: the elapsed time
 LHR to GVA (and the other London airports); the last Friday departures and the first Monday arrivals; the earliest Monday departure that gets you home by 08:00;
 the Geneva to resort drive for three resorts against a map app, in winter. List which routes carry a winter note and what each really means (passes, snow
-tyres or chains). Check the three link formats in a real browser.
+tyres or chains). Check the two search link formats (Google Flights, Skyscanner) in a real browser: they are not documented by their sites (last checked 2026-12-23 by reading the filled form only).
 
 **Done when.** A short note (or a pull request on `assumptions.ts` and the planner text) with what matched, what did not, and which defaults you would change. Mark anything you could not
 confirm as unverified.
@@ -319,9 +319,9 @@ confirm as unverified.
 
 ## 17. Read the site on a real phone (an afternoon)
 
-**Why.** Nobody has judged the look of the new interface by eye, or tried it on a real phone.
+**Why.** Nobody has judged the look of the interface by eye, or tried it on a real phone. The pages were changed again on 2026-12-23 and checked only by reading the page in an emulated browser.
 
-**Do.** After the release is published, open the live site on your phone. Do four things: find the best snow for Saturday, check one resort, plan a trip from your city, change units. Then repeat on a laptop. Note anything cramped, hidden, confusing or ugly, and anything odd with the tab bar, date pickers, the map and dark mode.
+**Do.** After the release is published, open the live site on your phone. Do four things: find the best snow for Saturday, check one resort, plan a trip from your city (type in the city box with the phone keyboard open: can you see the list?), open the 3D map and the home map, share a resort, change units. Then repeat on a laptop. Note anything cramped, hidden, confusing or ugly, and anything odd with the tab bar, date pickers, the map and dark mode.
 
 **Files.** Fixes mostly live in `web/src/styles/` and `web/src/views/`. Reading needs none.
 
@@ -339,15 +339,15 @@ confirm as unverified.
 
 ---
 
-## 19. Verify flight-time anchors for more departure cities (a weekend, by hand, no scraping)
+## 19. Verify flight times for more departure cities (a weekend, by hand, no scraping)
 
-**Why.** Only London's flight times are hand-set. The other 28 cities use a formula on distance that nobody has checked against a timetable.
+**Why.** Partly done on 2026-12-23: 19 listed routes now carry one published flight time each, and the distance formula was fitted to 149 published flights. Only London has hand-set anchors, the formula has not been tested on an independent sample, and the recorded times are single flights, some from another season.
 
-**Files.** `registry/origins.json` (`anchors`), `src/powder_atlas/logistics/origins.py`, `web/public/logistics/origins.json` (rebuild with `uv run python -m powder_atlas.logistics.origins`), `tests/logistics/test_logistics_origins.py`.
+**Files.** `registry/origins.json` (`anchors`), `registry/routes.json` (`block_min`), `src/powder_atlas/logistics/origins.py`, `tests/logistics/test_logistics_origins.py`. Rebuild with `uv run python -m powder_atlas.logistics.origins`.
 
-**Do.** For two or three cities you know, read elapsed times and whether a change is needed on airline or airport sites by eye. Compare with the estimates. Do not copy timetables or fares into the repo.
+**Do.** For two or three cities you know, read elapsed times in both directions and whether a change is needed on airline or airport sites by eye. Compare with what the page says. Do not copy timetables or fares into the repo.
 
-**Done when.** New anchors with the date and how you read them, or a note saying the estimates held, and the tests pass.
+**Done when.** Corrected rows or new anchors with the date and how you read them, or a note saying the estimates held, and the tests pass.
 
 ---
 
@@ -370,3 +370,42 @@ confirm as unverified.
 **Files.** `web/src/lib/units.ts`, `lib/prefs.ts`, `ui/prefsControl.ts`, `views/tripResults.ts`, and their tests.
 
 **Done when.** Trip distances follow the setting, stored preferences still load, and the web checks pass.
+
+---
+
+## 22. Audit ten listed routes against airline timetables (an afternoon, by hand, no scraping)
+
+**Why.** `registry/routes.json` was read from Wikipedia airport pages on 2026-12-23 and has not been audited against any timetable. "Seasonal" there does not say which season.
+
+**Files.** `registry/routes.json`, `tests/logistics/test_logistics_routes.py`; rebuild with `uv run python -m powder_atlas.logistics.origins`.
+
+**Do.** Pick ten rows, including some `winter`, some `seasonal-unconfirmed` and some `check` rows. On the airline's own site, by eye, see whether the flight runs between late December and March, and on which days. Fix or delete wrong rows. Do not copy timetables into the repo.
+
+**Done when.** A table of the ten rows with what you found and the date, and any fixes with tests passing.
+
+**Pitfalls.** Charter, tag and fifth-freedom flights can look like ordinary ones. An old listing is not proof a flight stopped: say "unconfirmed".
+
+---
+
+## 23. Check the official links for one region (an afternoon, no code needed)
+
+**Why.** The resort links were collected by hand and checked by HTTP status only on 2026-12-23. Nobody has read the pages to confirm each shows what its label says. Two sites refused the check.
+
+**Files.** `registry/links.json`; rebuild with `uv run python -m powder_atlas.meta`.
+
+**Do.** For one region, open every link. Is it the right resort, the operator's own site, and the thing named (snow report, lift times, webcams, piste map)? Is there an English page?
+
+**Done when.** Fixed or removed links, `checked_on` updated, tests passing. A list of what was wrong.
+
+---
+
+## 24. Large text and a screen reader (an afternoon)
+
+**Why.** Text at 200% was checked by measuring boxes only, and no screen reader has been used on the site.
+
+**Do.** On a phone with large system text, and with VoiceOver or TalkBack, do the four things in task 17. Note anything cut off, overlapping, unnamed, read twice or in a confusing order.
+
+**Files.** Fixes mostly live in `web/src/styles/` and `web/src/views/`.
+
+**Done when.** A list with page, device, settings and what happened.
+

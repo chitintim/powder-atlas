@@ -1,22 +1,23 @@
 import type { OutlookDay, ProbabilityIndex } from '../data/types';
-import { SCORE_CAPTION, readScore, regionLabel, sureText } from '../lib/classes';
+import { SCORE_CAPTION, regionLabel, readScore } from '../lib/classes';
+import { MODELLED_NOTE, sureWords } from '../lib/compare';
 import { dataInstant } from '../lib/dataAge';
-import { buildAnswer, rankResorts, type RankedResort } from '../lib/bestOf';
-import { capitalise, dataOffsets, formatOffset, offsetPhrase, offsetWord, outlookAt } from '../lib/days';
-import { indexDay, runShare } from '../lib/ensemble';
+import { FIRST_ROWS, buildAnswer, dayLabel, rankResorts, type RankedResort } from '../lib/bestOf';
+import { capitalise, dataOffsets, formatOffset, offsetWord, outlookAt } from '../lib/days';
+import { currentShares, indexDay, runShare } from '../lib/ensemble';
 import { dayParts } from '../lib/format';
 import { getPrefs, setPrefs, subscribe } from '../lib/prefs';
 import { MY_RESORTS_ID, inRegion, presentRegions, regionChipOptions, validRegion } from '../lib/regions';
 import { buildHash } from '../lib/router';
 import { SCORE_STEPS, scoreStep, stepRange } from '../lib/scoreScale';
 import { addDays, commonToday, daysBetween } from '../lib/shareDate';
-import { fmtSnow, localiseText } from '../lib/units';
+import { NEW_SNOW_NOTE, isStillForecast, newSnowText } from '../lib/snowLabel';
+import { localiseText } from '../lib/units';
 import { h, setChildren } from '../ui/dom';
 import { helpTerm } from '../ui/help';
 import { createDayStrip } from '../ui/dayStrip';
 import { createFavButton } from '../ui/favButton';
-import { createRadioGroup } from '../ui/radioGroup';
-import { scoreChip } from '../ui/scoreChip';
+import { scoreLegendLine, scoreTile } from '../ui/scoreChip';
 import { keepFocus } from '../ui/keepFocus';
 import { noticeLink } from './avalancheSection';
 import { renderDataAge } from './dataAge';
@@ -31,12 +32,15 @@ export type { RankedResort };
 export const NO_DATA_TEXT = 'No data for this day. Pick another day.';
 export const DAY_GONE_TEXT = 'That day is no longer in the forecast.';
 export const HOME_TITLE = 'Best snow';
+export const NO_FAVS_TEXT = 'You have no resorts in My resorts yet, so all resorts are listed. Tap the star on a resort to add it.';
 
 export function createHomeView(ctx: ViewContext, initial: { region: string | null; day: number | null; date?: string | null }): View {
   const { store, session } = ctx;
   const regions = presentRegions(store.index.resorts.map((r) => r.region));
   const favs = (): readonly string[] => getPrefs().favourites;
   session.region = initial.region ?? session.region;
+  // "My resorts" asked for (a link, or the last visit) with nothing starred: say why everything is listed.
+  const noFavs = session.region === MY_RESORTS_ID && favs().length === 0;
   session.region = validRegion(session.region, regions, favs().length > 0);
   // The date most of the listed resorts call today (their own time zones): the strip's weekday names, the heading and
   // the shared link's date all count from it, so a list of Japanese resorts is dated by Japan's clock.
@@ -59,6 +63,10 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   const heading = h('h1', { id: 'page-heading', tabindex: '-1' }, HOME_TITLE);
   const listHeading = h('h2', { id: 'list-heading', class: 'home-list-title' });
   const list = h('ol', { class: 'rank-list', 'aria-labelledby': 'list-heading' });
+  // "Show all" stays open while the visitor changes day or region.
+  let showAll = false;
+  let total = 0;
+  const moreBtn = h('button', { type: 'button', class: 'btn btn-quiet home-show-all', 'data-value': 'all', hidden: true, onClick: () => revealAll() });
   const mapEl = h('div', { class: 'map', id: 'map' });
   const status = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
   let firstPaint = true;
@@ -71,30 +79,35 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   const answerHeading = h('h2', { id: 'answer-heading', class: 'home-answer-title' });
   const answerNote = h('p', { class: 'home-answer-note', hidden: true });
   const answerList = h('ol', { class: 'home-answer-list' });
-  const answer = h('section', { class: 'home-answer', 'aria-labelledby': 'answer-heading' }, answerHeading, answerNote, answerList, h('p', { class: 'score-caption' }, SCORE_CAPTION));
+  const answerCaption = h('p', { class: 'score-caption' }, SCORE_CAPTION);
+  // What the figures and the sentences are, said once, beside the first of them.
+  const figureNotes = h('div', { class: 'home-figures' }, h('p', null, NEW_SNOW_NOTE), h('p', null, MODELLED_NOTE));
+  const answer = h('section', { class: 'home-answer', 'aria-labelledby': 'answer-heading' }, answerHeading, answerNote, answerList, figureNotes, answerCaption);
+  // The caption under the list is only needed when there is no card above it to carry it.
+  const legendCaption = h('p', { class: 'score-caption' }, SCORE_CAPTION);
+  const favNote = h('p', { class: 'note', hidden: !noFavs }, NO_FAVS_TEXT);
 
   function selectedDate(): string | null {
     return todayDate ? addDays(todayDate, session.day) : null;
   }
 
-  const chipsHost = h('div', { class: 'home-chips' });
-  function renderChips(): void {
-    const group = createRadioGroup({
-      label: 'Region',
-      variant: 'chips',
-      options: regionChipOptions(regions, favs().length > 0, regionLabel),
-      selected: session.region ?? '',
-      onChange(value) {
-        session.region = value || null;
-        setPrefs({ lastRegion: session.region });
-        redate();
-        renderList();
-        map?.setVisible(visible, true);
-        pushHash();
-      },
-    });
-    setChildren(chipsHost, group.el);
+  // The region choice is a plain select: it shares one line with the view switch on a phone.
+  const regionSelect = h('select', { id: 'home-region', class: 'select home-region' });
+  const regionHost = h('div', { class: 'home-region-host' }, h('label', { class: 'home-region-label', for: 'home-region' }, 'Region'), regionSelect);
+  function renderRegions(): void {
+    const options = regionChipOptions(regions, favs().length > 0, regionLabel);
+    setChildren(regionSelect, options.map((o) => h('option', { value: o.value }, o.value ? o.label : 'All regions')));
+    regionSelect.value = session.region ?? '';
   }
+  regionSelect.addEventListener('change', () => {
+    session.region = regionSelect.value || null;
+    setPrefs({ lastRegion: session.region });
+    favNote.hidden = true;
+    redate();
+    renderList();
+    map?.setVisible(visible, true);
+    pushHash();
+  });
 
   const weekHref = (): string => buildHash({ name: 'outlook', region: session.region, sort: null, past: null, date: selectedDate() });
   let view: 'list' | 'map' = 'list';
@@ -124,62 +137,96 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     return inRegion(r, session.region, favs());
   }
 
-  /** Marker -> list: mark the list item of the resort under the pointer or focus. */
+  /** Marker -> list: mark the list item of the resort under the pointer or focus (answer card or ranked list). */
   function markItem(id: string | null): void {
-    list.querySelectorAll('.rank-item').forEach((li) => li.classList.toggle('is-linked', id !== null && (li as HTMLElement).dataset.resortId === id));
+    el.querySelectorAll('.rank-item').forEach((li) => li.classList.toggle('is-linked', id !== null && (li as HTMLElement).dataset.resortId === id));
   }
 
   /** List -> marker: hover or keyboard focus on an item highlights its marker. */
   function linkedId(ev: Event): string | null {
     return (ev.target as Element | null)?.closest<HTMLElement>('.rank-item')?.dataset.resortId ?? null;
   }
-  for (const type of ['focusin', 'mouseover']) list.addEventListener(type, (ev) => map?.highlight(linkedId(ev)));
-  for (const type of ['focusout', 'mouseout']) list.addEventListener(type, () => map?.highlight(null));
+  for (const host of [answerList, list]) {
+    for (const type of ['focusin', 'mouseover']) host.addEventListener(type, (ev) => map?.highlight(linkedId(ev)));
+    for (const type of ['focusout', 'mouseout']) host.addEventListener(type, () => map?.highlight(null));
+  }
 
   function resortHref(id: string, outlook: OutlookDay | null): string {
     const date = outlook?.date ?? selectedDate();
     return buildHash({ name: 'resort', id, day: date ? null : session.day, date });
   }
 
-  /** "12 cm new snow", "new snow unknown". */
-  function snowText(o: OutlookDay): string {
-    return o.new_snow_24h_cm === null ? 'new snow unknown' : `${fmtSnow(o.new_snow_24h_cm)} new snow`;
+  /**
+   * One ranked resort. `place` is its rank in the answer card (1 to 3) or null for a row of the list; the first of
+   * the card gives its reason, the other two stay short.
+   */
+  function row({ resort, outlook }: RankedResort, place: number | null): HTMLElement {
+    const href = resortHref(resort.id, outlook);
+    const cls = `rank-item${place === null ? '' : ` home-answer-item${place === 1 ? ' is-first' : ''}`}`;
+    const stale = resort.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'Old data') : null;
+    const star = h('span', { class: 'rank-fav' }, createFavButton(resort.id, resort.name));
+    const number = place === null ? null : h('span', { class: 'home-answer-rank', 'aria-hidden': 'true' }, String(place));
+    const name = h('span', { class: 'rank-name' }, resort.name);
+    const region = h('span', { class: 'rank-region' }, regionLabel(resort.region));
+    if (!outlook) {
+      return h(
+        'li',
+        { class: `${cls} is-nodata`, 'data-resort-id': resort.id },
+        h('a', { href, class: 'rank-link' }, h('span', { class: 'rank-top' }, scoreTile(null), h('span', { class: 'rank-main' }, name, region, h('span', { class: 'rank-meta' }, NO_DATA_TEXT), stale))),
+        star,
+      );
+    }
+    const reading = readScore(outlook.class, scoreStep(outlook.best_score).label, outlook.new_snow_24h_cm);
+    // A dry or unknown reading gets no scale word: it must never sound like praise.
+    const tile =
+      reading.kind === 'unknown'
+        ? scoreTile(null, { wordText: 'no score' })
+        : reading.kind === 'dry'
+          ? scoreTile(outlook.best_score, { size: place === 1 ? 'lg' : 'md', wordText: 'no fresh snow' })
+          : scoreTile(outlook.best_score, { size: place === 1 ? 'lg' : 'md', word: true });
+    const sure = sureWords(outlook.confidence);
+    const pd = probIndex ? indexDay(probIndex, resort.id, outlook.date) : null;
+    const share = pd ? runShare(pd.p_powder_day, pd.display_p_powder_day) : null;
+    // Every row carries the resort's own date; "there" marks a resort whose day is not the one on the strip.
+    const picked = selectedDate();
+    const local = `${dayParts(outlook.date).long}${picked !== null && outlook.date !== picked ? ' there' : ''}`;
+    const reason = place === null || place === 1 ? h('span', { class: `rank-headline${place === 1 ? ' home-answer-reason' : ''}` }, localiseText(outlook.headline)) : null;
+    return h(
+      'li',
+      { class: cls, 'data-resort-id': resort.id },
+      h(
+        'a',
+        { href, class: 'rank-link' },
+        h('span', { class: 'rank-top' }, number, tile, h('span', { class: 'rank-main' }, name, region, h('span', { class: 'rank-meta' }, newSnowText(outlook.new_snow_24h_cm, { forecast: isStillForecast(outlook.date, resort.timezone, new Date((ctx.now ?? Date.now)())) })))),
+        reason,
+        h(
+          'span',
+          { class: `rank-line${place === null ? '' : ' home-answer-line'}` },
+          h('span', { class: 'rank-class' }, reading.kind === 'dry' ? reading.text : reading.className),
+          share && share.tenths >= 3 ? h('span', { class: 'rank-ensemble' }, share.short) : null,
+          sure ? h('span', { class: 'rank-sure' }, `Forecast: ${sure}`) : null,
+          h('span', { class: 'rank-date' }, local),
+          stale,
+        ),
+      ),
+      star,
+    );
   }
 
-  function renderAnswer(ranked: readonly RankedResort[]): void {
+  /** The answer card takes the top three; returns how many rows it took (none on a past day). */
+  function renderAnswer(ranked: readonly RankedResort[]): number {
     // Only today and later are recommended; a past day has the list alone.
     answer.hidden = session.day < 0;
+    // "Updated ..." sits at the foot of the card, or on its own when there is no card.
+    if (answer.hidden) answer.after(age.line);
+    else answer.append(age.line);
     const a = buildAnswer(ranked, session.day, todayDate, session.region);
     setChildren(answerHeading, a.heading);
     answerNote.hidden = a.note === null;
     setChildren(answerNote, a.note);
-    setChildren(
-      answerList,
-      a.picks.map(({ resort, outlook }, i) => {
-        if (!outlook) return null;
-        const reading = readScore(outlook.class, scoreStep(outlook.best_score).label, outlook.new_snow_24h_cm);
-        return h(
-          'li',
-          { class: 'home-answer-item', 'data-resort-id': resort.id },
-          h(
-            'a',
-            { class: 'home-answer-link', href: resortHref(resort.id, outlook) },
-            h('span', { class: 'home-answer-rank', 'aria-hidden': 'true' }, String(i + 1)),
-            h('span', { class: 'visually-hidden' }, 'Powder score '),
-            scoreChip(reading.kind === 'unknown' ? null : outlook.best_score, 'score-chip score-chip-lg'),
-            h(
-              'span',
-              { class: 'home-answer-main' },
-              h('span', { class: 'home-answer-name' }, resort.name),
-              // A resort whose own day differs from the one in the heading says which day it means.
-              h('span', { class: 'home-answer-line' }, outlook.date !== selectedDate() ? `${dayParts(outlook.date).long} there · ` : '', reading.text, ' · ', snowText(outlook)),
-            ),
-            // The top pick alone gives its reason, in full; the ranked rows below give everyone's.
-            i === 0 ? h('span', { class: 'home-answer-reason' }, localiseText(outlook.headline)) : null,
-          ),
-        );
-      }),
-    );
+    const picks = answer.hidden ? [] : a.picks;
+    setChildren(answerList, picks.map((p, i) => row(p, i + 1)));
+    return picks.length;
   }
 
   function renderList(quiet = false): void {
@@ -189,67 +236,39 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   function paintList(quiet: boolean): void {
     const offset = session.day;
     const ranked = rankResorts(store.index.resorts, offset, session.region, favs());
-    setChildren(listHeading, `Resorts ranked for ${offsetPhrase(offset)}`);
+    // "today", "tomorrow", "yesterday"; further out the date itself ("Sat 26").
+    setChildren(listHeading, `Resorts ranked for ${Math.abs(offset) > 1 ? dayLabel(offset, todayDate) : offsetWord(offset)}`);
     // Announce a change the visitor made (day or region), not the first paint.
     setChildren(status, firstPaint || quiet ? null : `${listHeading.textContent ?? ''}${session.region ? `, ${regionLabel(session.region)}` : ''}.`);
     firstPaint = false;
-    renderAnswer(ranked);
+    const taken = renderAnswer(ranked);
+    // With no card (a past day) the notes head the list instead.
+    if (answer.hidden) list.before(figureNotes);
+    else answerList.after(figureNotes);
+    figureNotes.hidden = !ranked.some((r) => r.outlook !== null);
+    legendCaption.hidden = !answer.hidden;
+    total = ranked.length;
+    const rest = ranked.slice(taken);
+    const shown = showAll ? rest : rest.slice(0, FIRST_ROWS - taken);
+    // With everything in the card there is no second list to head.
+    listHeading.classList.toggle('visually-hidden', taken > 0 && rest.length === 0);
+    list.setAttribute('start', String(taken + 1));
+    moreBtn.hidden = shown.length === rest.length;
+    setChildren(moreBtn, `Show all ${total}`);
     if (ranked.length === 0) {
       setChildren(list, h('li', { class: 'empty' }, session.region === MY_RESORTS_ID ? 'Star a resort and it will show up here.' : 'No resorts here. Choose All.'));
       return;
     }
-    const picked = selectedDate();
-    setChildren(
-      list,
-      ranked.map(({ resort, outlook }) => {
-        const href = resortHref(resort.id, outlook);
-        const stale = resort.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'Old data') : null;
-        const star = h('span', { class: 'rank-fav' }, createFavButton(resort.id, resort.name));
-        const name = h('span', { class: 'rank-name' }, resort.name, h('span', { class: 'rank-region' }, regionLabel(resort.region)));
-        if (!outlook) {
-          return h(
-            'li',
-            { class: 'rank-item is-nodata', 'data-resort-id': resort.id },
-            h('a', { href, class: 'rank-link' }, scoreChip(null, 'score-chip score-chip-lg'), h('span', { class: 'rank-main' }, name, h('span', { class: 'rank-meta' }, NO_DATA_TEXT), stale)),
-            star,
-          );
-        }
-        const step = scoreStep(outlook.best_score);
-        const reading = readScore(outlook.class, step.label, outlook.new_snow_24h_cm);
-        const sure = sureText(outlook.confidence);
-        const pd = probIndex ? indexDay(probIndex, resort.id, outlook.date) : null;
-        const share = pd ? runShare(pd.p_powder_day, pd.display_p_powder_day) : null;
-        // Every row carries the resort's own date; "there" marks a resort whose day is not the one on the strip.
-        const local = `${dayParts(outlook.date).long}${picked !== null && outlook.date !== picked ? ' there' : ''}`;
-        return h(
-          'li',
-          { class: 'rank-item', 'data-resort-id': resort.id },
-          h(
-            'a',
-            { href, class: 'rank-link' },
-            h('span', { class: 'visually-hidden' }, 'Powder score '),
-            scoreChip(reading.kind === 'unknown' ? null : outlook.best_score, 'score-chip score-chip-lg'),
-            h(
-              'span',
-              { class: 'rank-main' },
-              name,
-              h('span', { class: 'rank-headline' }, localiseText(outlook.headline)),
-              h(
-                'span',
-                { class: 'rank-line' },
-                h('span', { class: 'rank-class' }, reading.text),
-                h('span', { class: 'rank-meta' }, snowText(outlook)),
-                share && share.tenths >= 3 ? h('span', { class: 'rank-ensemble' }, share.short) : null,
-                sure ? h('span', { class: 'rank-sure', title: `How sure: ${sure.replace(/ sure$/, '').toLowerCase()}` }, sure) : null,
-                h('span', { class: 'rank-date' }, local),
-                stale,
-              ),
-            ),
-          ),
-          star,
-        );
-      }),
-    );
+    setChildren(list, shown.map((r) => row(r, null)));
+  }
+
+  /** Reveals the rest in place and moves to the first of the new rows. */
+  function revealAll(): void {
+    const before = list.children.length;
+    showAll = true;
+    renderList(true);
+    list.children[before]?.querySelector<HTMLElement>('a')?.focus();
+    status.textContent = `Showing all ${total} resorts.`;
   }
 
   const stripHost = h('div', { class: 'controls' });
@@ -259,6 +278,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     if (next === todayDate) return;
     todayDate = next;
     paintStrip();
+    openOnToday();
   }
   const paintStrip = (): void => setChildren(stripHost, createDayStrip({
     items: offsets.map((o) => {
@@ -274,7 +294,7 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
       };
     }),
     selected: formatOffset(session.day),
-    label: 'Day, counted from each resort’s own local today',
+    label: 'Day. Dates are local to each resort.',
     onSelect(key) {
       session.day = Number(key);
       renderList();
@@ -282,6 +302,20 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
       pushHash();
     },
   }).el);
+
+  /** Past days are a scroll back: the strip opens with Today first, unless the chosen day would then be out of sight. */
+  function openOnToday(): void {
+    if (typeof requestAnimationFrame !== 'function') return;
+    // Runs after the strip's own centring, which was asked for first.
+    requestAnimationFrame(() => {
+      const group = stripHost.querySelector<HTMLElement>('.day-strip');
+      const today = group?.querySelector<HTMLElement>('[data-day="0"]');
+      const chosen = group?.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (!group || !today || !chosen || session.day < 0) return;
+      if (chosen.offsetLeft + chosen.offsetWidth - today.offsetLeft > group.clientWidth) return;
+      group.scrollLeft = today.offsetLeft - 4;
+    });
+  }
 
   const legend = h(
     'ul',
@@ -294,12 +328,12 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
   );
 
   // Explains the "powder day in N of 10 runs" tag on a row; shown once the shares have arrived.
-  const tagLegend = h('p', { class: 'ensemble-legend small', hidden: true }, helpTerm('forecast-runs', 'Powder day in 4 of 10 runs'), ' is the share of forecast runs with a powder day on the mid mountain, a raw share that is not calibrated. A row shows it from 3 in 10. It is not part of the score and the list is not sorted by it.');
+  const tagLegend = h('p', { class: 'ensemble-legend small', hidden: true }, helpTerm('forecast-runs', '“Powder day in 4 of 10 runs”'), ' means 4 in 10 versions of the forecast bring a powder day. A rough guide, not a true chance. It is not part of the score and the list is not sorted by it.');
 
   const age = renderDataAge(dataInstant(store.index), (ctx.now ?? Date.now)());
   setChildren(
     mapPane,
-    h('h2', { id: 'map-heading', class: 'visually-hidden', tabindex: '-1' }, 'Map of the resorts'),
+    h('h2', { id: 'map-heading', class: 'home-map-title', tabindex: '-1' }, 'Map of the resorts'),
     h(
       'div',
       { class: 'map-body', id: 'map-body' },
@@ -318,12 +352,13 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
       heading,
       h('p', { class: 'home-notice av-notice' }, noticeLink(), ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
     ),
-    h('div', { class: 'home-controls' }, stripHost, chipsHost, switcher.el),
+    h('div', { class: 'home-controls' }, stripHost, h('div', { class: 'home-line' }, regionHost, switcher.el)),
     ...(age.notice ? [age.notice] : []),
     gone ? h('p', { class: 'note' }, DAY_GONE_TEXT) : null,
+    favNote,
     store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
+    scoreLegendLine(),
     answer,
-    age.line,
     h(
       'div',
       { class: 'home-grid' },
@@ -334,7 +369,8 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
         listHeading,
         status,
         list,
-        h('div', { class: 'home-legend' }, legend, h('p', { class: 'score-caption' }, SCORE_CAPTION)),
+        moreBtn,
+        h('div', { class: 'home-legend' }, legend, legendCaption),
         tagLegend,
         h('ul', { class: 'home-also', 'aria-label': 'Other ways to choose' }, h('li', null, h('a', { href: '#/best' }, 'Best days for my dates')), h('li', null, h('a', { href: '#/compare' }, 'Compare resorts'))),
         h(
@@ -342,14 +378,15 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
           { class: 'hero-details' },
           h('summary', null, 'About these rankings'),
           h('p', { class: 'lede' }, 'Each resort shows its best score for your day. It looks at how much soft snow there is, how light it is, wind, crust and the base. Pick a resort for the reasons.'),
-          h('p', { class: 'small' }, 'Days count from each resort’s own local today, so the date can differ between Japan and France.'),
+          h('p', { class: 'small' }, 'Dates are local to each resort, so they can differ between Japan and France.'),
         ),
       ),
     ),
   );
 
   paintStrip();
-  renderChips();
+  openOnToday();
+  renderRegions();
   renderList();
 
   // Starring a resort changes the "My resorts" chip and, on that filter, the list. The stars repaint themselves,
@@ -368,19 +405,26 @@ export function createHomeView(ctx: ViewContext, initial: { region: string | nul
     const hadAny = favKey !== '';
     favKey = key;
     if (session.region === MY_RESORTS_ID) {
-      if (p.favourites.length === 0) session.region = null;
+      if (p.favourites.length === 0) {
+        session.region = null;
+        favNote.hidden = false;
+      }
       redate();
       keepFocus(el, () => {
-        renderChips();
+        renderRegions();
         renderList(true);
       }, () => listHeading);
       map?.setVisible(visible, true);
       pushHash();
-    } else if (hadAny !== (p.favourites.length > 0)) keepFocus(el, renderChips, () => listHeading);
+    } else if (hadAny !== (p.favourites.length > 0)) {
+      favNote.hidden = true;
+      renderRegions();
+    }
   });
 
   // The ensemble shares arrive later and are optional: with no file, nothing changes.
-  void store.getProbabilityIndex().then((p) => {
+  void store.getProbabilityIndex().then((raw) => {
+    const p = currentShares(raw, (ctx.now ?? Date.now)());
     if (destroyed || !p) return;
     probIndex = p;
     tagLegend.hidden = false;

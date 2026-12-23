@@ -82,7 +82,7 @@ def test_ex3_masses_and_wind_asymmetry() -> None:
     assert {"wind_scoured", "wind_affected"} <= set(res["W"].flags)
     assert {"wind_loaded", "wind_affected"} <= set(res["E"].flags)
     text = " ".join(res["E"].why)
-    assert "Wind-drifted snow has collected here" in text
+    assert "This slope holds wind-drifted snow" in text
 
 
 def test_ex4_rain_crust_underneath() -> None:
@@ -105,5 +105,5 @@ def test_ex6_old_cold_powder_settles_slowly_in_the_cold() -> None:
     c = run_example(6)["N"]
     assert c.snap.hours_since_snow == pytest.approx(100.0)
     assert "thin_cover_unknown" in c.flags
-    assert "This snow fell 4 days ago and has settled." in c.why
+    assert "This is settled snow, about 4 days old by 09:00 that day." in c.why
     assert c.snap.surface_density_kg_m3 < 150  # tau grows in the cold (was 166 with a fixed 200 h)

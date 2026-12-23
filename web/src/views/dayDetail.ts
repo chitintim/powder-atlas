@@ -1,8 +1,9 @@
 import { BAND_KEYS, type BandKey, type ResortFile } from '../data/types';
-import { buildSteps, BAND_ORDER_TOP_DOWN, BAND_WORDS, dayWindow, daysCovered, OVERNIGHT_HOURS, round50, stepRange, stepRangeSpoken, summariseDay, WINDOW_HOURS, WINDOW_START_HOUR, windowSeries, type HourStep, type StepHours } from '../lib/hourly';
+import { buildSteps, mergeDry, BAND_ORDER_TOP_DOWN, BAND_WORDS, dayWindow, daysCovered, OVERNIGHT_HOURS, round50, stepRange, stepRangeSpoken, summariseDay, WINDOW_HOURS, WINDOW_START_HOUR, windowSeries, type HourStep, type ListStep, type StepHours } from '../lib/hourly';
 import { compass16, dayParts } from '../lib/format';
 import { getPrefs, subscribe } from '../lib/prefs';
 import { addDays } from '../lib/shareDate';
+import { isStillForecast } from '../lib/snowLabel';
 import { linePath } from '../lib/timeline';
 import { fmtLength, fmtMm, fmtSnow, fmtTemp, fmtWind, unitLabels } from '../lib/units';
 import { clear, h, s } from '../ui/dom';
@@ -47,7 +48,7 @@ const cloudText = (st: HourStep): string => (st.cloudPct === null ? '–' : `${M
  * "The day, hour by hour" for one resort file: it follows the day strip through `setDay`.
  * The day is the data's own: the 24 hours to the 09:00 snapshot plus the lift hours to 16:00 (see `lib/hourly.ts`).
  */
-export function createDayDetail(file: ResortFile, opts: { now?: () => number } = {}): DayDetail {
+export function createDayDetail(file: ResortFile, opts: { now?: () => number; timeZone?: string } = {}): DayDetail {
   const now = opts.now ?? (() => Date.now());
   let date: string | null = null;
   let band: BandKey = 'mid';
@@ -63,7 +64,7 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number } =
   const body = h('div', { class: 'hr-body' });
 
   const picker = createRadioGroup({
-    label: 'Show temperature, wind and snow for',
+    label: 'Height',
     options: BAND_PICK.map((b) => ({ value: b.key, label: b.label })),
     selected: band,
     onChange(v) {
@@ -71,8 +72,6 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number } =
       render();
     },
   });
-  const bandHeights = h('p', { class: 'small hr-heights' });
-
   const stepBtn = h('button', { type: 'button', class: 'hr-toggle', 'aria-pressed': 'false' }, 'Show every hour');
   stepBtn.addEventListener('click', () => {
     step = step === 3 ? 1 : 3;
@@ -96,13 +95,10 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number } =
   }
 
   body.append(
-    h('div', { class: 'hr-controls' }, picker.el, stepBtn),
-    bandHeights,
+    h('div', { class: 'hr-controls' }, picker.el),
     h('h3', { class: 'hr-sub' }, 'Freezing level and the mountain'),
     chartHost,
-    h('h3', { class: 'hr-sub' }, 'Step by step'),
-    rowsHost,
-    tableDetails,
+    h('details', { class: 'hr-details hr-list-fold' }, h('summary', null, 'Show the hours as a list'), stepBtn, rowsHost, tableDetails),
   );
 
   const el = h(
@@ -188,6 +184,18 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number } =
     return b;
   }
 
+  function dryRow(st: ListStep, isNow: boolean): HTMLElement {
+    const { label, tempLo, tempHi } = st.dry!;
+    const temp = tempLo === null ? '–' : fmtTemp(tempLo) === fmtTemp(tempHi) ? fmtTemp(tempLo) : `${fmtTemp(tempLo)} to ${fmtTemp(tempHi)}`;
+    return h(
+      'li',
+      { class: `hr-step hr-dry${st.lift ? ' hr-lift' : ''}${isNow ? ' hr-now' : ''}`, 'aria-current': isNow ? 'time' : null },
+      h('span', { class: 'hr-time' }, h('span', { 'aria-hidden': 'true' }, stepRange(st)), h('span', { class: 'visually-hidden' }, `${st.dayBefore ? 'The day before, ' : ''}${stepRangeSpoken(st)}`), isNow ? h('span', { class: 'hr-now-tag' }, 'Now') : null),
+      h('span', { class: 'hr-prec-text hr-dry-text' }, label),
+      h('span', { class: 'hr-meta' }, `${temp} · wind up to ${windText(st)}`),
+    );
+  }
+
   function row(st: HourStep, maxSnow: number, maxRain: number, isNow: boolean): HTMLElement {
     const snowPct = st.snowCm && st.snowCm >= 0.05 ? Math.max(4, (st.snowCm / maxSnow) * 100) : 0;
     const rainPct = st.rainMm && st.rainMm >= 0.1 ? Math.max(4, (st.rainMm / maxRain) * 100) : 0;
@@ -212,7 +220,13 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number } =
     const nowAt = nowStep(steps, d);
     const night = h('ul', { class: 'hr-list', 'aria-label': 'Before the lifts open' });
     const day = h('ul', { class: 'hr-list', 'aria-label': 'Lift hours' });
-    steps.forEach((st, i) => (st.lift ? day : night).append(row(st, maxSnow, maxRain, i === nowAt)));
+    // Every hour, when asked for, means every hour: only the 3-hour list folds dry runs together.
+    const rows: ListStep[] = step === 3 ? mergeDry(steps) : steps;
+    const nowStepN = steps[nowAt];
+    rows.forEach((st) => {
+      const isNow = nowStepN !== undefined && nowStepN.startOffset >= st.startOffset && nowStepN.startOffset < st.endOffset;
+      (st.lift ? day : night).append(st.dry ? dryRow(st, isNow) : row(st, maxSnow, maxRain, isNow));
+    });
     return h(
       'div',
       null,
@@ -267,12 +281,13 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number } =
     }
     body.hidden = false;
     const kind = day.kind;
-    setSummary(summariseDay(file.hourly, date, file.bands, { kind, band }) ?? '');
+    const forecast = opts.timeZone ? isStillForecast(date, opts.timeZone, new Date(now())) : kind === 'forecast';
+    const dailyNewSnowCm = band === 'mid' ? (day.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm ?? null) : null;
+    setSummary(summariseDay(file.hourly, date, file.bands, { kind, band, forecast, dailyNewSnowCm }) ?? '');
     note.textContent =
       kind === 'past'
         ? 'This is a past day: it shows archived forecasts, not measurements. Hours are local.'
-        : 'All numbers are model estimates, rounded. Hours are local. Snow is shown for the height you pick; the 24 hours to 09:00 match the new-snow number above.';
-    bandHeights.textContent = `${BAND_PICK.map((b) => `${BAND_WORDS[b.key]} ${fmtLength(elev(b.key))}`).join(', ')}.`.replace(/^./, (c) => c.toUpperCase());
+        : 'Model estimates, rounded, in local hours, for the height you pick.';
     stepBtn.setAttribute('aria-pressed', String(step === 1));
     clear(chartHost);
     const chart = buildChart(date);

@@ -7,6 +7,7 @@ technical word, never "NaN" or "None".
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC
 
@@ -188,6 +189,25 @@ def _density_sentence(rho: float, p: ModelParams) -> str:
     return f"{word.capitalize()} snow (about {r} kg/m³)."
 
 
+# How much more one amount must be than another before the text quotes them as different.
+CLEARLY_MORE_CM = 5
+CLEARLY_MORE_RATIO = 1.5
+
+
+def _clearly_more(a: int, b: int) -> bool:
+    return a - b >= CLEARLY_MORE_CM and a >= CLEARLY_MORE_RATIO * b
+
+
+def _old_snow(s: CellSnapshot) -> bool:
+    """True if nothing has fallen here in the last 24 hours."""
+    return math.isfinite(s.hours_since_snow) and s.hours_since_snow >= 24
+
+
+def _on_top_sentence(s: CellSnapshot, start: str) -> str:
+    tail = ", from earlier falls" if _old_snow(s) else ""
+    return f"{start} {_cm(s.powder_depth_cm)} cm of loose snow on top{tail}."
+
+
 def _depth_limit_sentence(s: CellSnapshot) -> str:
     d = _cm(s.powder_depth_cm)
     under = {
@@ -198,18 +218,20 @@ def _depth_limit_sentence(s: CellSnapshot) -> str:
     }.get(s.top or "none")
     if d < 1:
         return f"No loose snow sits {under}." if under else "There is almost no loose snow on top."
-    return f"Only about {d} cm of loose snow {under or 'on top'}."
+    if under:
+        return f"Only about {d} cm of loose snow {under}."
+    return _on_top_sentence(s, "Only about")
 
 
 def _surface_sentence(s: CellSnapshot) -> str:
     return {
-        "sun": "A thin sun crust sits on top: the sun melted the surface and it froze again.",
+        "sun": "A thin sun crust sits on top: a sun-melted surface, frozen again.",
         "melt_freeze": "A melt-freeze crust (snow that thawed, then froze hard) is on top.",
-        "rain": "A hard rain crust is on top: rain soaked the snow, then it froze.",
+        "rain": "A hard rain crust is on top: rain-soaked snow, frozen hard.",
         "wet": "The surface is wet and heavy.",
     }.get(
         s.top or "none",
-        "The sun has warmed this slope, so the surface is getting heavy.",
+        "Sun on this slope is warming the snow, so the surface is getting heavy.",
     )
 
 
@@ -226,15 +248,15 @@ FLAGS_WITHOUT_OWN_SENTENCE = {
 
 def _flag_sentence(flag: str, s: CellSnapshot) -> str | None:
     if flag == "wind_scoured":
-        return "Wind has stripped snow from this slope; expect a firm, thin cover."
+        return "This is a wind-stripped slope: expect a firm, thin cover."
     if flag == "wind_loaded":
-        return "Wind-drifted snow has collected here: a hard, packed layer is on top."
+        return "This slope holds wind-drifted snow: a hard, packed layer is on top."
     if flag == "rain_on_snow":
-        return "Rain fell on the snowpack in the last day."
+        return "The model has rain on the snow in the 24 hours to 09:00 that day."
     if flag == "rain_snow_line_near":
         return "The rain-snow line is close to this height."
     if flag == "right_side_up":
-        return "The snow got lighter as the storm went on, so skis stay on top more easily."
+        return "Lighter snow sits on top of heavier snow, so skis stay on top more easily."
     if flag == "thin_cover_unknown":
         d = _cm(s.powder_depth_cm)
         if d < 1:
@@ -251,10 +273,17 @@ def _gap_sentence(s: CellSnapshot, has_snow: bool) -> str:
     unit = "hour" if n == 1 else "hours"
     if has_snow:
         return (
-            f"Weather data were missing for {n} {unit} while this snow built up, "
+            f"Weather data are missing for {n} {unit} of this snow's build-up, "
             "so treat it with care."
         )
-    return f"Weather data were missing for {n} {unit}, so snow may have been missed."
+    return f"Weather data are missing for {n} {unit}, so the model may be missing snow."
+
+
+def _no_snow_span(s: CellSnapshot) -> str:
+    """The time the weather data cover, ending at 09:00 on the day shown."""
+    n = max(1, s.window_h // 24)
+    span = f"{n} days" if n > 1 else "24 hours"
+    return f"in the {span} to 09:00 that day"
 
 
 def why_sentences(
@@ -266,12 +295,7 @@ def why_sentences(
 ) -> list[str]:
     """2 to 5 short sentences, most limiting factor first (spec 8.1)."""
     if s.n_cohorts == 0:
-        n = max(1, s.window_h // 24)
-        out = [
-            "No snow in the weather data for the last day."
-            if n == 1
-            else f"No snow in the weather data for the last {n} days."
-        ]
+        out = [f"No snow in the weather data {_no_snow_span(s)}."]
         if s.data_gap_hours > 0:
             out.insert(0, _gap_sentence(s, False))
         # A crust and "grass or rocks" never go together: the gate wins.
@@ -314,7 +338,7 @@ def why_sentences(
         elif key == "wind":
             if s.w10 >= 0.05:
                 out.append(
-                    f"Wind has packed or moved the snow here ({int(round(100 * s.w10))} % of "
+                    f"Wind-packed or wind-moved snow here ({int(round(100 * s.w10))} % of "
                     "the top 10 cm)."
                 )
         elif key == "surface":
@@ -327,17 +351,17 @@ def why_sentences(
             )
         elif key == "underneath":
             if s.under in _UNDER_NAME:
-                out.append(f"That new snow lies on a {_UNDER_NAME[s.under]}: expect to feel it.")
+                which = "loose" if _old_snow(s) else "new"
+                out.append(
+                    f"That {which} snow lies on a {_UNDER_NAME[s.under]}: expect to feel it."
+                )
             elif s.base_gate:
                 out.append(gate_sentence(s, p))
                 gate_said = True
     if cls == "settled_powder" and s.hours_since_snow != float("inf"):
         n = int(s.hours_since_snow // 24)
-        out.append(
-            f"This snow fell {n} days ago and has settled."
-            if n != 1
-            else "This snow fell 1 day ago and has settled."
-        )
+        age = "less than a day" if n < 1 else "about 1 day" if n == 1 else f"about {n} days"
+        out.append(f"This is settled snow, {age} old by 09:00 that day.")
     n_flag = 0
     for f in (
         "wind_scoured",
@@ -359,7 +383,7 @@ def why_sentences(
                 out.append(sent)
                 n_flag += 1
     if not used["depth"] and c.depth >= p.why_asset:
-        out.append(f"About {_cm(s.powder_depth_cm)} cm of loose snow on top.")
+        out.append(_on_top_sentence(s, "About"))
         used["depth"] = True
     if not used["density"] and c.density >= p.why_asset and s.surface_density_kg_m3 is not None:
         out.append(_density_sentence(s.surface_density_kg_m3, p))
@@ -373,7 +397,7 @@ def why_sentences(
         out.append(f"It is cold ({int(round(s.t24_c))} °C), so the snow stays dry.")
     if len(out) < 3:
         if not used["depth"] and s.powder_depth_cm >= 1:
-            out.append(f"About {_cm(s.powder_depth_cm)} cm of loose snow on top.")
+            out.append(_on_top_sentence(s, "About"))
         if len(out) < 3 and s.surface_density_kg_m3 is not None and not used["density"]:
             out.append(_density_sentence(s.surface_density_kg_m3, p))
     if len(out) < 2:
@@ -385,20 +409,31 @@ def why_sentences(
 # headline
 
 
-def _limiting_phrase(cell: ScoredCell, p: ModelParams) -> str | None:
+def _height_words(band: str) -> str:
+    """Names the height of a new-snow amount. Empty at mid mountain, the height of the figure
+    the website labels beside the headline."""
+    return "" if band == "mid" else f" on the {BAND_LABEL[band]}"
+
+
+def _limiting_phrase(cell: ScoredCell, p: ModelParams, new_cm: int | None = None) -> str | None:
     s, c = cell.snap, cell.comp
     if s.n_cohorts == 0:
-        n = max(1, s.window_h // 24)
-        return (
-            f"no snow in the weather data for the last {n} days"
-            if n > 1
-            else "no snow in the weather data for the last day"
-        )
+        return f"no snow in the weather data {_no_snow_span(s)}"
     if s.under in ("rain", "melt_freeze", "sun") and c.depth < p.why_limit:
         # An amount, not an adjective: "a dusting" only for a few cm (review finding 5).
-        if s.powder_depth_cm <= p.dusting_max_cm:
-            return f"{_UNDER_SHORT[s.under]} under a dusting of new snow"
-        return f"{_UNDER_SHORT[s.under]} under about {_cm(s.powder_depth_cm)} cm of new snow"
+        d = _cm(s.powder_depth_cm)
+        # The amount is all the loose snow, so it is "new" only if the day's new snow covers it.
+        if new_cm is None:
+            which = "loose"
+        elif new_cm < 1:
+            which = "older"
+        elif d > new_cm:
+            which = "recent"
+        else:
+            which = "new"
+        amount = "a dusting" if s.powder_depth_cm <= p.dusting_max_cm else f"about {d} cm"
+        height = _height_words(cell.band)
+        return f"{_UNDER_SHORT[s.under]} under {amount} of {which} snow{height}"
     cands = sorted((v, k) for k, v in c.as_dict().items() if v < 0.9)
     for _, k in cands:
         ph = _component_phrase(k, cell)
@@ -441,21 +476,84 @@ def best_cell(cells: list[ScoredCell]) -> ScoredCell:
     )
 
 
-def day_headline(
-    cells: list[ScoredCell], kind: str, confidence: str, p: ModelParams = DEFAULT_PARAMS
+def _good_text(
+    where: str, d: int, kind_word: str, new_cm: int | None, past: bool, height: str = ""
 ) -> str:
-    """One plain sentence for the day, from the best cell (spec 8.2)."""
+    """The good-day headline. ``new_cm`` is the displayed new snow in the 24 hours to 09:00 at
+    the best spot's height (None if unknown); ``height`` is ``_height_words`` for that height."""
+    verb = "was" if past else "is"
+    powder = f"{kind_word} powder"
+    if new_cm is None:
+        return f"The best snow {verb} on {where}: about {d} cm of {powder}."
+    if new_cm < 1:
+        has = "had" if past else "still has"
+        return f"No new snow{height}. The model {has} about {d} cm of {powder} on {where}."
+    lead = f"About {new_cm} cm of new snow{height}"
+    if _clearly_more(d, new_cm):
+        amounts = f"{lead}, about {d} cm of {powder} in all"
+    elif _clearly_more(new_cm, d):
+        amounts = f"{lead}, about {d} cm still {powder}"
+    else:
+        amounts = f"{lead}, {powder}"
+    # Naming the height makes one sentence too long, so it becomes two.
+    join = ". The" if height else "; the"
+    return f"{amounts}{join} best {verb} on {where}."
+
+
+def _mixed_text(
+    where: str, d: int, cls: str, new_cm: int | None, past: bool, height: str = ""
+) -> str:
+    """The mixed-day headline; same arguments as ``_good_text``."""
+    verb = "was" if past else "is"
+    phrase = CLASS_PHRASE[cls]
+    lead = ""
+    amount = f"about {d} cm" if d >= 1 else "almost no loose snow"
+    if new_cm is not None and new_cm < 1:
+        lead = f"No new snow{height}. "
+        if d >= 1:
+            amount = f"about {d} cm in the model"
+        if cls == "dust_on_crust":
+            phrase = "thin snow on a crust"
+    elif new_cm is not None:
+        lead = f"About {new_cm} cm of new snow{height}. "
+        if d >= 1:
+            if _clearly_more(d, new_cm):
+                amount = f"about {d} cm in all"
+            elif _clearly_more(new_cm, d):
+                amount = f"about {d} cm still loose"
+            else:
+                amount = ""
+    detail = f"{amount}, {phrase}" if amount else phrase
+    return f"Mixed day. {lead}The best snow {verb} on {where} ({detail})."
+
+
+def day_headline(
+    cells: list[ScoredCell],
+    kind: str,
+    confidence: str,
+    p: ModelParams = DEFAULT_PARAMS,
+    *,
+    new_snow_24h_cm: Mapping[str, float | None] | None = None,
+) -> str:
+    """One or two plain sentences for the day, from the best cell (spec 8.2).
+
+    ``new_snow_24h_cm`` maps each height to its new snow in the 24 hours to 09:00, so the text
+    can say whether the powder it quotes is fresh. The height is named unless it is mid
+    mountain. A missing value makes no claim either way.
+    """
     b = best_cell(cells)
     past = kind == "past"
     where = f"{ASPECT_LABEL[b.aspect]}-facing slopes, {BAND_LABEL[b.band]}"
     d = _cm(b.snap.powder_depth_cm)
+    raw = (new_snow_24h_cm or {}).get(b.band)
+    new_cm = None if raw is None or not math.isfinite(raw) else _cm(raw, p)
+    height = _height_words(b.band)
     if b.score >= p.headline_good:
         rho = b.snap.surface_density_kg_m3 or 0.0
         kind_word = density_word(rho, p)
         if kind_word == "very light":
             kind_word = "light"  # the headline keeps one word for everything up to 100 kg/m3
-        verb = "was" if past else "is"
-        text = f"The best snow {verb} on {where}: about {d} cm of {kind_word} powder."
+        text = _good_text(where, d, kind_word, new_cm, past, height)
         caveat = None
         for k in ("wind", "surface", "layering", "underneath"):
             if getattr(b.comp, k) < p.headline_caveat_below:
@@ -465,14 +563,12 @@ def day_headline(
         if caveat:
             text += f" Also in the model: {caveat}."
     elif b.score >= p.headline_mixed:
-        verb = "was" if past else "is"
-        amount = f"about {d} cm" if d >= 1 else "almost no loose snow"
-        text = f"Mixed day. The best snow {verb} on {where} ({amount}, {CLASS_PHRASE[b.cls]})."
+        text = _mixed_text(where, d, b.cls, new_cm, past, height)
     else:
-        ph = _limiting_phrase(b, p) or "thin or heavy snow"
+        ph = _limiting_phrase(b, p, new_cm) or "thin or heavy snow"
         text = f"No good powder: {ph}."
     if confidence == "low":
-        text = "Uncertain: " + text[0].lower() + text[1:]
+        text = f"Uncertain forecast. {text}"
     return text
 
 

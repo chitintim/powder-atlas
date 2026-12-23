@@ -199,10 +199,10 @@ def test_every_headline_agrees_with_its_numbers_over_a_grid() -> None:
 @pytest.mark.parametrize(
     ("depth", "want"),
     [
-        (2.0, "No good powder: rain crust under a dusting of new snow."),
-        (3.0, "No good powder: rain crust under a dusting of new snow."),
-        (3.4, "No good powder: rain crust under about 3 cm of new snow."),
-        (17.0, "No good powder: rain crust under about 17 cm of new snow."),
+        (2.0, "No good powder: rain crust under a dusting of loose snow."),
+        (3.0, "No good powder: rain crust under a dusting of loose snow."),
+        (3.4, "No good powder: rain crust under about 3 cm of loose snow."),
+        (17.0, "No good powder: rain crust under about 17 cm of loose snow."),
     ],
 )
 def test_headline_dusting_is_only_for_a_few_cm(depth: float, want: str) -> None:
@@ -215,6 +215,124 @@ def test_headline_dusting_is_only_for_a_few_cm(depth: float, want: str) -> None:
 def test_review_reproduction_17_cm_is_not_a_dusting() -> None:
     s = snap(powder_depth_cm=17.0, under="rain", r=0.3, surface_density_kg_m3=95.0, top="none")
     assert "dusting" not in day_headline([score_cell("mid", s)], "today", "medium")
+
+
+# ------------------------------------------------------------------------- old and new snow
+
+WHERE = "north-facing slopes, mid mountain"
+
+
+def _headline(new_cm: float | None, kind: str = "today", **kw) -> str:
+    cell = score_cell("mid", snap(**kw))
+    return day_headline([cell], kind, "high", new_snow_24h_cm={"mid": new_cm})
+
+
+def _short(text: str) -> None:
+    assert all(len(x.split()) < 25 for x in text.split(". ")), text
+
+
+@pytest.mark.parametrize(
+    ("new_cm", "depth", "want"),
+    [
+        (0.0, 80.0, f"No new snow. The model still has about 80 cm of light powder on {WHERE}."),
+        (0.4, 80.0, f"No new snow. The model still has about 80 cm of light powder on {WHERE}."),
+        (
+            12.0,
+            60.0,
+            f"About 12 cm of new snow, about 60 cm of light powder in all; the best is on {WHERE}.",
+        ),
+        (28.0, 30.0, f"About 30 cm of new snow, light powder; the best is on {WHERE}."),
+        (
+            50.0,
+            30.0,
+            f"About 50 cm of new snow, about 30 cm still light powder; the best is on {WHERE}.",
+        ),
+        (None, 30.0, f"The best snow is on {WHERE}: about 30 cm of light powder."),
+        (float("nan"), 30.0, f"The best snow is on {WHERE}: about 30 cm of light powder."),
+    ],
+)
+def test_headline_says_which_snow(new_cm: float | None, depth: float, want: str) -> None:
+    assert _headline(new_cm, powder_depth_cm=depth) == want
+    _short(want)
+
+
+@pytest.mark.parametrize(("band", "name"), [("top", "upper"), ("base", "lower")])
+def test_headline_names_the_height_unless_mid(band: str, name: str) -> None:
+    where = f"north-facing slopes, {name} mountain"
+    cell = score_cell(band, snap(powder_depth_cm=60.0))
+
+    def head(new_cm: float, kind: str = "today") -> str:
+        return day_headline([cell], kind, "high", new_snow_24h_cm={band: new_cm, "mid": 40.0})
+
+    assert head(3.0) == (
+        f"About 3 cm of new snow on the {name} mountain, about 60 cm of light powder in all. "
+        f"The best is on {where}."
+    )
+    assert head(0.0) == (
+        f"No new snow on the {name} mountain. "
+        f"The model still has about 60 cm of light powder on {where}."
+    )
+    assert f"The model had about 60 cm of light powder on {where}." in head(0.0, "past")
+    mixed = score_cell(band, snap(powder_depth_cm=12.0, surface_density_kg_m3=110.0))
+    for cm, lead in ((0.0, "No new snow"), (3.0, "About 3 cm of new snow")):
+        text = day_headline([mixed], "today", "high", new_snow_24h_cm={band: cm})
+        assert text.startswith(f"Mixed day. {lead} on the {name} mountain. ")
+        _short(text)
+    for text in (head(3.0), head(0.0)):
+        _short(text)
+
+
+@pytest.mark.parametrize("kind", ["forecast", "today", "past"])
+@pytest.mark.parametrize("new_cm", [None, 0.0, 12.0])
+def test_headline_tense_and_time_words(kind: str, new_cm: float | None) -> None:
+    for kw in ({"powder_depth_cm": 80.0}, {"powder_depth_cm": 12.0}):
+        text = _headline(new_cm, kind, surface_density_kg_m3=110.0, **kw)
+        for word in ("today", "last night", "last 24", "fell", "fallen", "lying"):
+            assert word not in text
+        if new_cm != 12.0 or "Mixed day" in text or "best is" in text or "best was" in text:
+            assert (" was " in text or " had " in text) == (kind == "past"), text
+
+
+def test_headline_old_snow_and_missing_band() -> None:
+    assert "The model had about 80 cm" in _headline(0.0, "past", powder_depth_cm=80.0)
+    cell = score_cell("mid", snap())
+    assert day_headline([cell], "today", "high", new_snow_24h_cm={}).startswith("The best snow")
+
+
+def test_headline_mixed_day_says_which_snow() -> None:
+    kw = dict(powder_depth_cm=12.0, surface_density_kg_m3=110.0)
+    none = _headline(0.0, **kw)
+    assert none.startswith("Mixed day. No new snow. The best snow is on")
+    assert "about 12 cm in the model" in none
+    assert "about 12 cm in all" in _headline(3.0, **kw)
+    assert "cm of new snow. The best snow" in _headline(11.0, **kw)
+
+
+def test_headline_no_snow_at_all() -> None:
+    text = _headline(
+        0.0, n_cohorts=0, powder_depth_cm=0.0, surface_density_kg_m3=None, pk_cm=None, r=0.0
+    )
+    assert text.startswith("No good powder: no snow in the weather data in the ")
+    assert text.endswith("to 09:00 that day.")
+
+
+@pytest.mark.parametrize(
+    ("new_cm", "word"), [(None, "loose"), (0.0, "older"), (3.0, "recent"), (20.0, "new")]
+)
+def test_headline_snow_over_a_crust(new_cm: float | None, word: str) -> None:
+    kw = dict(powder_depth_cm=17.0, under="rain", r=0.1, surface_density_kg_m3=90.0)
+    text = _headline(new_cm, **kw)
+    assert text == f"No good powder: rain crust under about 17 cm of {word} snow."
+    top = day_headline(
+        [score_cell("top", snap(**kw))], "today", "high", new_snow_24h_cm={"top": new_cm}
+    )
+    assert top.endswith(f"of {word} snow on the upper mountain.")
+
+
+def test_why_says_when_loose_snow_is_from_earlier_falls() -> None:
+    old = " ".join(score_cell("mid", snap(hours_since_snow=48.0)).why)
+    assert "About 30 cm of loose snow on top, from earlier falls." in old
+    assert "earlier falls" not in " ".join(score_cell("mid", snap()).why)
 
 
 # ------------------------------------------------------------------------------ rounding
@@ -262,7 +380,7 @@ def test_right_side_up_has_a_sentence() -> None:
     s = snap(layering="right_side_up", g=0.3)
     cell = score_cell("mid", s)
     assert "right_side_up" in cell.flags
-    assert "The snow got lighter as the storm went on, so skis stay on top more easily." in cell.why
+    assert "Lighter snow sits on top of heavier snow, so skis stay on top more easily." in cell.why
     assert cp.layering_component("right_side_up", 0.3, P) == 1.0
 
 
@@ -297,7 +415,7 @@ def test_flags_without_their_own_sentence_are_carried_by_a_component_sentence() 
     cell = score_cell("mid", snap(layering="upside_down", g=-0.5))
     assert any("upside-down" in t for t in cell.why)
     cell = score_cell("mid", snap(w10=0.5, eroded24_mm=0.0))
-    assert any("Wind has packed or moved the snow" in t for t in cell.why)
+    assert any("Wind-packed or wind-moved snow" in t for t in cell.why)
     cell = score_cell("mid", snap(top="sun", any_crust=True, sun_mj=1.2))
     assert any("sun crust" in t for t in cell.why)
 
@@ -333,10 +451,19 @@ def test_no_snow_text_names_the_data_not_the_weather() -> None:
         window_h=24 * 8 + 9,
     )
     why = why_sentences(s, cp.compute_components(s), compute_flags(s), "firm")
-    assert why[0] == "No snow in the weather data for the last 8 days."
+    assert why[0] == "No snow in the weather data in the 8 days to 09:00 that day."
     s2 = snap(
         n_cohorts=0, powder_depth_cm=0.0, surface_density_kg_m3=None, pack_mass_mm=0.0, window_h=30
     )
     assert why_sentences(s2, cp.compute_components(s2), [], "firm")[0] == (
-        "No snow in the weather data for the last day."
+        "No snow in the weather data in the 24 hours to 09:00 that day."
     )
+
+
+@pytest.mark.parametrize(
+    ("hours", "age"), [(12.0, "less than a day"), (30.0, "about 1 day"), (100.0, "about 4 days")]
+)
+def test_why_settled_snow_age_is_not_past_tense(hours: float, age: str) -> None:
+    s = snap(hours_since_snow=hours)
+    why = why_sentences(s, cp.compute_components(s), [], "settled_powder")
+    assert f"This is settled snow, {age} old by 09:00 that day." in why

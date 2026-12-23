@@ -8,7 +8,7 @@ import { CLASS_LABELS } from '../lib/classes';
 import { outlookAt } from '../lib/days';
 import { boundsOf } from '../lib/regions';
 import { scoreStep } from '../lib/scoreScale';
-import { fmtSnow } from '../lib/units';
+import { isStillForecast, newSnowText } from '../lib/snowLabel';
 import { createMap } from './createMap';
 
 export interface HomeMapOptions {
@@ -32,7 +32,8 @@ export interface HomeMap {
 export function markerLabel(r: IndexResort, offset: number): string {
   const o = outlookAt(r.outlook, offset);
   if (!o) return `${r.name}: no data for this day`;
-  const snow = o.new_snow_24h_cm === null ? 'new snow unknown' : `${fmtSnow(Math.round(o.new_snow_24h_cm))} new snow`;
+  // The same new-snow words as the list row beside the map.
+  const snow = newSnowText(o.new_snow_24h_cm, { forecast: isStillForecast(o.date, r.timezone, new Date()) }).replace(/^N/, 'n');
   return `${r.name}: ${o.best_score}, ${CLASS_LABELS[o.class].toLowerCase()}, ${snow}`;
 }
 

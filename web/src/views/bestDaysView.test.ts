@@ -49,7 +49,7 @@ describe('best days view', () => {
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
     const first = items(el)[0] as HTMLElement;
     expect(first.querySelector('.best-title')?.textContent).toMatch(/^1\. [A-Z][a-z]{2} \d+ at .+/);
-    expect(first.querySelector('.best-line')?.textContent).toMatch(/new snow/);
+    expect(first.querySelector('.best-line')?.textContent).toMatch(/new by 09:00|No new snow by 09:00/);
     expect(first.querySelector('.best-spot')?.textContent).toMatch(/^Best: .*mountain/);
     const date = first.getAttribute('data-date');
     expect(first.querySelector('a')?.getAttribute('href')).toBe(`#/resort/${first.getAttribute('data-resort-id')}?date=${date}`);
@@ -123,9 +123,9 @@ describe('best days view', () => {
 
   it('repaints on a units change and each row has a favourite star outside its link', () => {
     const { el } = mount();
-    expect(el.querySelector('.best-line')?.textContent).toMatch(/\scm new snow/);
+    expect(el.querySelector('.best-line')?.textContent).toMatch(/\scm new by 09:00/);
     setPrefs({ units: { snow: 'in' } });
-    expect(el.querySelector('.best-line')?.textContent).toMatch(/\sin new snow/);
+    expect(el.querySelector('.best-line')?.textContent).toMatch(/\sin new by 09:00/);
     const li = items(el)[0] as HTMLElement;
     expect(li.querySelector('a .fav-btn')).toBeNull();
     expect(li.querySelector('.fav-btn')).not.toBeNull();

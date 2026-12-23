@@ -77,7 +77,7 @@ describe('cell wording and ensemble bit', () => {
     const day = kiroro?.cells.find((c) => c.offset === 2)?.day ?? null;
     const ens = ensembleBit(fixtureProbability(), 'kiroro', '2026-12-02');
     expect(ens).toBeNull();
-    expect(cellName('Kiroro', 2, day, null)).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8\u00a0cm new snow, not very sure.');
+    expect(cellName('Kiroro', 2, day, null)).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8\u00a0cm new by 09:00, forecast uncertain.');
     expect(cellName('Kiroro', 1, null, null)).toBe('Kiroro, Tomorrow: no data.');
   });
   it('has an ensemble tag only from 5 %', () => {
@@ -88,6 +88,6 @@ describe('cell wording and ensemble bit', () => {
   it('says dry spells without a scale word', () => {
     const r = buildRow(makeResort('a', 'A', 'x', '2026-11-30', [{ score: 3, snow: 0.4, cls: 'firm' }, { score: 3, snow: 0, cls: 'firm' }, { score: 3, snow: 0, cls: 'firm' }, { score: 3, snow: 0, cls: 'firm' }]));
     const d = r.cells.find((c) => c.offset === 0)?.day ?? null;
-    expect(cellName('A', 0, d, null)).toBe('A, Today, Mon 30 Nov local date: score 3, no fresh snow.');
+    expect(cellName('A', 0, d, null)).toBe('A, Today, Mon 30 Nov local date: score 3, no fresh snow, no new snow by 09:00.');
   });
 });

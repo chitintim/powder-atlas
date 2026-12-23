@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createViewSwitch } from './homeSwitch';
 import { MY_RESORTS_ID, inRegion, regionChipOptions, validRegion } from '../lib/regions';
-import { regionLabel, sureText } from '../lib/classes';
+import { regionLabel } from '../lib/classes';
 
 describe('createViewSwitch', () => {
   it('has buttons for List and Map and a link for Week ahead, with the current one marked', () => {
@@ -50,8 +50,5 @@ describe('region helpers', () => {
   it('builds chip options with My resorts only when there are favourites, and the product names', () => {
     expect(regionChipOptions(['hokkaido', 'benchmark-us'], false, regionLabel).map((o) => o.label)).toEqual(['All', 'Hokkaido', 'Utah (USA)']);
     expect(regionChipOptions(['niigata-nagano'], true, regionLabel).map((o) => o.label)).toEqual(['All', 'My resorts', 'Nagano & Niigata']);
-  });
-  it('says how sure in plain words', () => {
-    expect([sureText('low'), sureText('medium'), sureText('high'), sureText(undefined), sureText('odd')]).toEqual(['Not very sure', 'Fairly sure', 'Pretty sure', null, null]);
   });
 });

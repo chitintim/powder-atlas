@@ -78,25 +78,30 @@ const hasBorder = (body: string): boolean => /(^|;|\s)border(-top|-right|-bottom
 const clearsBorder = (body: string): boolean => /(^|;|\s)border(-top|-right|-bottom|-left)?\s*:\s*(0|none)\b/.test(body);
 const shadowOf = (body: string): string | null => /box-shadow\s*:\s*([^;]+)/.exec(body)?.[1]?.trim() ?? null;
 
-function matches(el: Element, selector: string): boolean {
-  try {
-    return el.matches(selector);
-  } catch {
-    return false; // pseudo-classes the DOM does not model
-  }
-}
+type State = { border: boolean; shadow: boolean };
 
-function state(el: Element): { border: boolean; shadow: boolean } {
-  let border = false;
-  let shadow = false;
+/** Which elements end up with a border or a shadow. Each selector is asked for once, not once per element, which keeps a full page quick. */
+function states(root: HTMLElement): Map<Element, State> {
+  const out = new Map<Element, State>();
   for (const r of ALL) {
-    if (!matches(el, r.selector)) continue;
-    if (hasBorder(r.body)) border = true;
-    else if (clearsBorder(r.body)) border = false;
+    const border = hasBorder(r.body) ? true : clearsBorder(r.body) ? false : null;
     const sh = shadowOf(r.body);
-    if (sh !== null) shadow = sh !== 'none';
+    if (border === null && sh === null) continue;
+    let found: Element[];
+    try {
+      found = [...root.querySelectorAll(r.selector)];
+      if (root.matches(r.selector)) found.push(root);
+    } catch {
+      continue; // pseudo-classes the DOM does not model
+    }
+    for (const el of found) {
+      const s = out.get(el) ?? { border: false, shadow: false };
+      if (border !== null) s.border = border;
+      if (sh !== null) s.shadow = sh !== 'none';
+      out.set(el, s);
+    }
   }
-  return { border, shadow };
+  return out;
 }
 
 const flush = async () => {
@@ -112,21 +117,20 @@ async function mount(hash: string): Promise<HTMLElement> {
 }
 
 const ROUTES = ['#/', '#/outlook', '#/resort/kiroro', '#/trip', '#/model', '#/about'];
-/** A card is a surface that stands off the page: a soft shadow, or the avalanche card's own hairline box. */
-const isCard = (el: Element): boolean => state(el).shadow || el.matches('.av-box');
 
 describe.each(ROUTES)('sleek contracts on %s', (route) => {
   it('has no card inside a card', async () => {
     const root = await mount(route);
-    const nested = [...root.querySelectorAll('*')].filter((el) => isCard(el) && el.parentElement?.closest('*') && [...ancestors(el)].some(isCard)).map(describe_);
+    const all = states(root);
+    /** A card is a surface that stands off the page: a soft shadow, or the avalanche card's own hairline box. */
+    const isCard = (el: Element): boolean => all.get(el)?.shadow === true || el.matches('.av-box');
+    const nested = [...root.querySelectorAll('*')].filter((el) => isCard(el) && [...ancestors(el)].some(isCard)).map(describe_);
     expect(nested).toEqual([]);
   });
   it('has no element with both a border and a shadow', async () => {
     const root = await mount(route);
-    const both = [...root.querySelectorAll('*')].filter((el) => {
-      const s = state(el);
-      return s.border && s.shadow;
-    }).map(describe_);
+    const all = states(root);
+    const both = [...root.querySelectorAll('*')].filter((el) => all.get(el)?.border === true && all.get(el)?.shadow === true).map(describe_);
     expect(both).toEqual([]);
   });
 });

@@ -7,24 +7,29 @@ import { dayParts } from '../lib/format';
 import { getPrefs, subscribe } from '../lib/prefs';
 import { buildHash } from '../lib/router';
 import { searchResorts } from '../lib/search';
-import type { RoseCoord } from '../lib/rose';
+import { sureWords } from '../lib/compare';
+import { evenScores, evenText, type RoseCoord } from '../lib/rose';
+import { NEW_SNOW_NOTE, isStillForecast, newSnowText } from '../lib/snowLabel';
 import { fmtLength, fmtSnow } from '../lib/units';
-import { BAND_WORDS, bestCell, bestLineText, sureReason, sureWord, verdictSentence } from '../lib/verdict';
+import { shareLines } from '../lib/shareText';
+import { BAND_WORDS, bestCell, bestLineText, groundSourceWords, sureLineParts, verdictSentence } from '../lib/verdict';
 import { clear, h, setChildren } from '../ui/dom';
-import { createDayStrip, dateDayItem, type DayItem, type DayStrip } from '../ui/dayStrip';
+import { createDayStrip, type DayItem, type DayStrip } from '../ui/dayStrip';
 import { createFavButton } from '../ui/favButton';
 import { helpTerm } from '../ui/help';
-import { noData } from '../ui/noData';
-import { scoreChip } from '../ui/scoreChip';
+import { feedbackLink } from '../ui/feedbackLink';
+import { loadFailed, noData } from '../ui/noData';
+import { scoreChip, scoreLegendLine, scoreTile } from '../ui/scoreChip';
 import { jumpLink } from '../ui/jump';
 import { createDayDetail, type DayDetail } from './dayDetail';
 import { createEnsembleSection } from './ensembleSection';
 import { createAvalancheSection, NOTICE_TEXT } from './avalancheSection';
 import { renderDataAge } from './dataAge';
-import { renderBandSummary } from './bandSummary';
+import { renderBandSummary, type BandChoice } from './bandSummary';
 import { noteItems, renderGroundEvidence, renderProvenance } from './provenance';
 import { createRose, type Rose } from './roseView';
-import { renderSpoilers, SPOILERS_TITLE } from './spoilers';
+import { createResortFacts, fold, type ResortFactsSection } from './resortFacts';
+import { coverMismatch, groundEvidence, renderSpoilers, SPOILERS_TITLE } from './spoilers';
 import { createSpotPicker, type SpotPicker } from './spotPicker';
 import { createTerrainSection, type TerrainSection } from './terrainSection';
 import type { View, ViewContext } from './types';
@@ -93,16 +98,30 @@ export function pickDate(days: readonly Day[], offset: number): string {
   return ((offset !== 0 ? days[todayIndex(days) + offset] : undefined) ?? days[open])?.date ?? '';
 }
 
-/** The hour of the day (0 to 23) at `now` in a time zone. */
-function localHour(now: number, timeZone: string): number {
-  return Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now));
+export const DATE_GONE_TEXT = 'That day is not in the forecast, so this page shows';
+
+export const NOT_AVAILABLE = 'not available';
+export const DEPTH_DOUBT = 'The ground figure is lower than the powder figure, so one of them is wrong. ';
+
+/**
+ * The three kinds of snow depth, each under its own name so no two read alike: the new snow by 09:00, the soft snow the
+ * model thinks is lying at the best spot, and what is on the ground there (with its source and date). `forecast` is
+ * true while that day's 09:00 has not passed.
+ */
+export function depthRows(day: Day, forecast = day.kind === 'forecast'): { key: 'new' | 'powder' | 'ground'; label: string; value: string }[] {
+  const best = day.cells.length > 0 ? bestCell(day) : null;
+  const fresh = day.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm;
+  const ev = best ? groundEvidence(day.bands_summary.find((b) => b.band === best.band)) : null;
+  const powder = best?.powder_depth_cm;
+  return [
+    { key: 'new', label: 'New snow', value: typeof fresh === 'number' && Number.isFinite(fresh) ? newSnowText(fresh, { forecast }) : NOT_AVAILABLE },
+    { key: 'powder', label: 'Modelled powder at the best spot', value: best && typeof powder === 'number' && best.class !== 'unknown' ? `about ${fmtSnow(powder)} (${BAND_WORDS[best.band]})` : NOT_AVAILABLE },
+    { key: 'ground', label: 'Snow on the ground', value: best && ev && groundSourceWords(day.bands_summary.find((b) => b.band === best.band)?.ground_depth_source) ? `about ${fmtSnow(ev.cm)} (${BAND_WORDS[best.band]}, ${ev.source}${ev.date ? `, ${ev.date}` : ''})` : NOT_AVAILABLE },
+  ];
 }
 
-export const DATE_GONE_TEXT = 'That day is no longer in the forecast, so this is the nearest one we have.';
-
-/** One stat tile of the hero. The same labels are drawn with dashes before the file arrives, so nothing moves when it does. */
-function statTile(label: string, value: (HTMLElement | string | null)[], sub: string): HTMLElement {
-  return h('li', { class: 'stat' }, h('span', { class: 'stat-label' }, label), h('span', { class: 'stat-value' }, ...value), h('span', { class: 'stat-sub' }, sub));
+function depthList(rows: readonly { key: string; label: string; value: string }[]): HTMLElement[] {
+  return rows.map((r) => h('div', { 'data-depth': r.key }, h('dt', null, r.label), h('dd', null, r.value)));
 }
 
 /**
@@ -148,6 +167,12 @@ export interface SectionParts {
   selectedLine: HTMLElement;
   picker: SpotPicker;
   rose: Rose;
+  /** "About the same on every side and height", shown instead of the best line when the scores hardly differ. */
+  evenLine: HTMLElement;
+  /** Where the chart sits when the scores differ, and the closed "Show by facing" it moves into when they do not. */
+  roseHome: HTMLElement;
+  roseFold: HTMLDetailsElement;
+  facts: ResortFactsSection;
   whyPanel: HTMLElement;
   /** Visually hidden polite status that announces a chosen spot. */
   status: HTMLElement;
@@ -174,7 +199,7 @@ export interface SectionDef {
 
 export const SECTIONS: readonly SectionDef[] = [
   // The day, hour by hour: the heading belongs to the component (views/dayDetail.ts).
-  { id: 'day-detail-heading', label: 'Hour by hour', create: (p) => p.dayDetail.el },
+  { id: 'day-detail-heading', label: 'Hourly', create: (p) => p.dayDetail.el },
   {
     id: 'where-heading',
     label: 'Where',
@@ -183,41 +208,51 @@ export const SECTIONS: readonly SectionDef[] = [
         'section',
         { class: 'rose-section resort-where', 'aria-labelledby': 'where-heading' },
         h('h2', { id: 'where-heading' }, 'Where on the mountain'),
+        p.evenLine,
         p.bestLine,
         h('p', { class: 'score-caption' }, SCORE_CAPTION),
-        p.heading3,
-        p.picker.el,
-        p.selectedLine,
         p.status,
-        h('div', { class: 'rose-layout' }, p.rose.el),
+        p.roseHome,
+        p.roseFold,
         // What the model leaves out stays next to the rose, with a way to the longer list.
         h('p', { class: 'limits-line small' }, LIMITS_LINE, ' ', jumpLink('prov-heading', 'Data and limits')),
         h('details', { class: 'resort-table-details' }, h('summary', null, 'Show the same scores as a table'), p.tableHost),
-        h('h3', { class: 'sub', id: 'summary-heading' }, 'Snow by height'),
-        p.summaryHost,
+        h('details', { class: 'resort-height-fold' }, h('summary', null, h('h3', { id: 'summary-heading' }, 'Snow by height')), p.summaryHost),
       ),
   },
-  { id: 'spoilers-heading', label: 'What might spoil', create: (p) => h('section', { class: 'resort-spoil', 'aria-labelledby': 'spoilers-heading' }, h('h2', { id: 'spoilers-heading' }, SPOILERS_TITLE), p.spoilersHost) },
+  { id: 'spoilers-heading', label: 'Spoilers', create: (p) => h('section', { class: 'resort-spoil', 'aria-labelledby': 'spoilers-heading' }, h('h2', { id: 'spoilers-heading' }, SPOILERS_TITLE), p.spoilersHost) },
   // Map section: owned by the map package; the page only mounts it.
-  { id: 'terrain-heading', label: 'Resort map', create: (p) => p.terrain.el },
+  { id: 'terrain-heading', label: 'Map', create: (p) => p.terrain.el },
   { id: 'avalanche-heading', label: 'Avalanche', create: (p) => p.avalanche.el },
   { id: 'ensemble-heading', label: 'Fresh snow', create: (p) => p.ensemble.el },
   {
     id: 'why-heading',
-    label: 'Why this score',
-    create: (p) =>
-      h(
-        'section',
-        { class: 'resort-why', 'aria-labelledby': 'why-heading' },
-        h('h2', { id: 'why-heading' }, 'Why this score'),
-        h('p', { class: 'resort-why-lead' }, helpTerm('score', 'What is the powder score?'), ' It is about snow quality only.'),
-        h('details', { class: 'resort-why-details' }, h('summary', null, 'Show the six parts of the score'), p.whyPanel),
-      ),
+    label: 'Score',
+    create: (p) => {
+      const f = fold('why-heading', 'Why this score', 'resort-why-details');
+      f.sub.textContent = 'Snow quality only: the six parts behind the number.';
+      f.body.append(h('p', { class: 'resort-why-lead' }, helpTerm('score', 'What is the powder score?'), ' It is about snow quality only.'), p.whyPanel);
+      return h('section', { class: 'resort-why', 'aria-labelledby': 'why-heading' }, f.el);
+    },
   },
-  { id: 'prov-heading', label: 'Data and limits', create: (p) => renderProvenance(p.file, p.sample, p.evidenceHost) },
+  { id: 'facts-heading', label: 'Facts', create: (p) => p.facts.el },
+  { id: 'prov-heading', label: 'Data', create: (p) => renderProvenance(p.file, p.sample, p.evidenceHost) },
 ];
 
-const block = (eyebrow: string, target: string, section: HTMLElement): HTMLElement => h('div', { class: 'block', 'data-chip-target': target }, h('p', { class: 'eyebrow', 'aria-hidden': 'true' }, eyebrow), section);
+const block = (target: string, section: HTMLElement): HTMLElement => h('div', { class: 'block', 'data-chip-target': target }, section);
+
+/** A link to something inside a closed section opens it, then lands on it again. */
+function openFoldsFor(root: HTMLElement): void {
+  root.addEventListener('click', (ev) => {
+    const href = (ev.target as Element | null)?.closest?.('a[href^="#"]')?.getAttribute('href');
+    if (!href || href.startsWith('#/')) return;
+    const target = root.querySelector<HTMLElement>(`[id="${href.slice(1)}"]`);
+    let fold = target?.closest('details') ?? null;
+    if (!fold || fold.open) return;
+    for (; fold; fold = fold.parentElement?.closest('details') ?? null) fold.open = true;
+    target!.scrollIntoView?.({ block: 'start' });
+  });
+}
 
 /** The resort's address with the chosen day as `date=` (the link a Share button hands out). */
 export function shareLink(id: string, date: string, loc: Pick<Location, 'origin' | 'pathname' | 'search'> = window.location): string {
@@ -232,6 +267,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
   const { store, session } = ctx;
   const entry = store.index.resorts.find((r) => r.id === id);
   const root = h('div', { class: 'resort' });
+  openFoldsFor(root);
   const view: View = { el: root, title: entry ? entry.name : 'Resort not found' };
 
   const crumbs = h('nav', { class: 'crumbs', 'aria-label': 'Back' }, h('a', { href: buildHash({ name: 'resorts', q: null }) }, '← All resorts'));
@@ -261,31 +297,44 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     setChildren(metaLine, `${cap(BAND_WORDS.base)} ${fmtLength(el.base_m)}, ${BAND_WORDS.mid} ${fmtLength(el.mid_m)}, ${BAND_WORDS.top} ${fmtLength(el.top_m)}`);
   paintMeta();
 
+  const now = ctx.now ?? Date.now;
   const ageHost = h('div', { class: 'age-host' });
   const dayStatus = h('p', { class: 'visually-hidden resort-day-status', role: 'status', 'aria-live': 'polite' });
-  const heroStats = h('ul', { class: 'stat-row', 'aria-label': 'This day at a glance' }, ['Best score', 'New snow, 24 h'].map((l) => statTile(l, ['–'], ' ')));
+  const scoreLine = h('p', { class: 'resort-score' }, scoreTile(null, { size: 'lg', word: true }));
+  const depths = h('dl', { class: 'resort-depths', 'aria-label': 'Snow on this day' });
+  const doubt = h('p', { class: 'resort-doubt small', hidden: true }, DEPTH_DOUBT, jumpLink('spoilers-heading', 'More below'));
+  const snowNote = h('p', { class: 'resort-snow-note small' }, NEW_SNOW_NOTE);
+  const glance = h('div', { class: 'resort-glance' }, scoreLegendLine(), scoreLine, depths, snowNote, doubt);
+  /** Old data and a date that is not there: above the hero, so no score is read before them. */
+  const alerts = h('div', { class: 'resort-alerts' });
+  /** Whether that day's 09:00 is still to come at the resort. */
+  const stillForecast = (date: string): boolean => isStillForecast(date, entry.timezone, new Date(now()));
   const verdictLine = h('p', { class: 'day-headline resort-verdict' });
   const sureLine = h('p', { class: 'resort-sure' });
   const shareStatus = h('p', { class: 'resort-share-status small', role: 'status', 'aria-live': 'polite' });
   const shareBtn = h('button', { type: 'button', class: 'btn btn-quiet resort-share' }, 'Share');
+  const feedbackHost = h('p', { class: 'resort-feedback small' });
+  // Set once the file is in: what there is to say about the chosen day.
+  let linesFor: (url: string) => string[] | null = () => null;
   const compareLink = h('a', { class: 'btn btn-quiet resort-compare', href: buildHash({ name: 'compare', ids: [id], day: null }) }, 'Compare');
   shareBtn.addEventListener('click', () => {
     const url = shareLink(id, currentDate);
-    const text = `${entry.name}${currentDate ? `, ${dayParts(currentDate).long}` : ''}: powder forecast`;
+    const lines = linesFor(url);
+    const title = `${entry.name}: powder forecast`;
+    const full = [...(lines ?? [title]), url].join('\n');
     const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> };
     if (typeof nav.share === 'function') {
-      nav.share({ title: entry.name, text, url }).catch(() => undefined);
+      setChildren(shareStatus, '');
+      nav.share({ title, text: (lines ?? [title]).join('\n'), url }).then(
+        () => setChildren(shareStatus, 'Shared.'),
+        () => undefined,
+      );
       return;
     }
+    const byHand = (): void => setChildren(shareStatus, `Copy this link: ${url}`);
     const clip = navigator.clipboard;
-    if (clip && typeof clip.writeText === 'function') {
-      clip.writeText(url).then(
-        () => setChildren(shareStatus, 'Link copied.'),
-        () => setChildren(shareStatus, `Copy this link: ${url}`),
-      );
-    } else {
-      setChildren(shareStatus, `Copy this link: ${url}`);
-    }
+    if (clip && typeof clip.writeText === 'function') clip.writeText(full).then(() => setChildren(shareStatus, 'Copied. Paste it anywhere.'), byHand);
+    else byHand();
   });
   crumbs.append(h('p', { class: 'eyebrow' }, `${regionLabel(entry.region)} · ${COUNTRY[entry.country] ?? entry.country}`));
   const head = h(
@@ -294,18 +343,19 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     h('h1', { id: 'page-heading', tabindex: '-1' }, entry.name, entry.name_local ? h('span', { class: 'local-name', lang: 'ja' }, ` ${entry.name_local}`) : null),
     h('div', { class: 'resort-actions' }, createFavButton(id, entry.name), shareBtn, compareLink),
     shareStatus,
-    heroStats,
+    glance,
     verdictLine,
     sureLine,
     h('p', { class: 'av-notice hero-link' }, jumpLink('avalanche-heading', NOTICE_TEXT)),
     dayStatus,
   );
   const body = h('div', { class: 'resort-body' }, h('p', { class: 'note', role: 'status' }, 'Loading resort data…'));
-  root.append(crumbs, head, body);
+  root.append(crumbs, alerts, head, body, feedbackHost);
 
   let terrainDestroy: (() => void) | null = null;
   let avalancheDestroy: (() => void) | null = null;
   let dayDetailDestroy: (() => void) | null = null;
+  let factsDestroy: (() => void) | null = null;
   let repaintUnits: (() => void) | null = null;
   let destroyed = false;
   let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -317,17 +367,26 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     paintMeta();
     repaintUnits?.();
   });
-  view.ready = store
-    .getResort(id)
-    .then((file) => {
-      // The visitor may have left while the file was loading: do not build (or fetch more) for a page nobody sees.
-      if (destroyed) return;
-      return build(file);
-    })
-    .catch((e: unknown) => {
-      console.error(e);
-      setChildren(body, h('p', { class: 'error', role: 'alert' }, 'This resort could not load. Check your connection and reload the page.'));
-    });
+  const load = (): Promise<void> =>
+    store
+      .getResort(id)
+      .then((file) => {
+        // The visitor may have left while the file was loading: do not build (or fetch more) for a page nobody sees.
+        if (destroyed) return;
+        return build(file);
+      })
+      .catch((e: unknown) => {
+        console.error(e);
+        setChildren(
+          body,
+          loadFailed('This resort could not load. Check your connection.', () => {
+            head.querySelector('h1')?.focus();
+            setChildren(body, h('p', { class: 'note', role: 'status' }, 'Loading resort data…'));
+            view.ready = load();
+          }),
+        );
+      });
+  view.ready = load();
 
   function build(file: ResortFile): Promise<void> {
     const dayByDate = new Map(file.days.map((d) => [d.date, d]));
@@ -359,7 +418,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       clearTimeout(announceTimer);
       announceTimer = setTimeout(() => setChildren(status, announceText(c)), 400);
     };
-    const age = renderDataAge(dataInstant(file), (ctx.now ?? Date.now)());
+    const age = renderDataAge(dataInstant(file), now());
     setChildren(ageHost, age.line);
     root.classList.toggle('is-outdated', age.level === 'outdated');
     const tableHost = h('div', {});
@@ -367,6 +426,13 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     const spoilersHost = h('div', { class: 'resort-spoilers-host' });
     const evidenceHost = h('div', { class: 'resort-ground-host' });
     const heading3 = h('h3', { class: 'sub' });
+    const evenLine = h('p', { class: 'resort-even' });
+    const roseHome = h('div', { class: 'resort-rose-home' });
+    const roseFoldBody = h('div');
+    const roseFold = h('details', { class: 'resort-rose-fold' }, h('summary', null, 'Show by facing'), roseFoldBody);
+    const bandChoice: BandChoice = { band: 'mid' };
+    const facts = createResortFacts({ id });
+    linesFor = () => shareLines({ resortName: entry!.name, day: dayByDate.get(date), generatedAt: file.generated_at, dataAt: file.fetched_at, timeZone: entry!.timezone, url: '', now: now() });
 
     const rose: Rose = createRose({
       cells: currentDay().cells,
@@ -378,6 +444,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       pickCell(c);
       rose.select(c);
     });
+    const roseGroup = h('div', { class: 'resort-rose-group' }, heading3, h('div', { class: 'rose-layout' }, rose.el), selectedLine, h('details', { class: 'resort-pick-fold' }, h('summary', null, 'Pick a height and facing with buttons'), picker.el));
 
     /** A cell chosen by the visitor, in the rose, the buttons or on the powder map. */
     function pickCell(c: RoseCoord): void {
@@ -393,7 +460,11 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       setChildren(selectedLine, announceText(cellAt(selected)));
       picker.set(d.cells, selected);
       paintTable();
+      // Redrawn on every choice: the background block stays open if it was.
+      const contextOpen = spoilersHost.querySelector<HTMLDetailsElement>('.resort-context')?.open === true;
       setChildren(spoilersHost, renderSpoilers(d, selected));
+      const context = spoilersHost.querySelector<HTMLDetailsElement>('.resort-context');
+      if (context && contextOpen) context.open = true;
       setChildren(evidenceHost, renderGroundEvidence(d, elevations, selected));
     }
 
@@ -412,23 +483,30 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     });
     const ensemble = createEnsembleSection({ probability: store.getProbability(id), now: ctx.now ?? Date.now });
     const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, officialUrl, modelRun: file.generated_at });
-    const dayDetail = createDayDetail(file, ctx.now ? { now: ctx.now } : {});
+    const dayDetail = createDayDetail(file, { timeZone: entry!.timezone, ...(ctx.now ? { now: ctx.now } : {}) });
 
     function paintHero(d: Day): void {
       const bc = bestCell(d);
       const step = scoreStep(bc.score);
       const reading = readScore(bc.class, step.label, bc.powder_depth_cm);
-      const mid = d.bands_summary.find((b) => b.band === 'mid');
-      const word = scoreWord(d);
-      // Under a poor or fair score the class name ("Heavy powder") would read as a good day, so only the date is shown.
+      // A dry or unknown day is never praised with a scale word. Under a poor or fair score the class name ("Heavy
+      // powder") would read as a good day, so only the date is shown beside it.
       const named = reading.kind === 'normal' && !(bc.score < 40 && /powder/i.test(reading.className));
       setChildren(
-        heroStats,
-        statTile('Best score', [scoreChip(reading.kind === 'unknown' ? null : bc.score), h('span', { class: 'stat-class' }, cap(word))], named ? `${reading.className} · ${dayParts(d.date).long}` : dayParts(d.date).long),
-        statTile('New snow, 24 h', [fmtSnow(mid?.new_snow_24h_cm)], `${cap(BAND_WORDS.mid)} · ${d.kind === 'past' ? 'past day' : d.kind === 'today' ? (localHour((ctx.now ?? Date.now)(), entry!.timezone) < 9 ? 'forecast to 09:00 today' : 'to 09:00 today') : 'forecast'}`),
+        scoreLine,
+        scoreTile(reading.kind === 'unknown' ? null : bc.score, { size: 'lg', word: true, label: 'Best powder score', ...(reading.kind === 'dry' ? { wordText: 'no fresh snow' } : {}) }),
+        h('span', { class: 'resort-score-sub' }, named ? `${reading.className} · ${dayParts(d.date).long}` : dayParts(d.date).long),
       );
+      setChildren(depths, depthList(depthRows(d, stillForecast(d.date))));
+      doubt.hidden = coverMismatch(d.bands_summary.find((b) => b.band === bc.band), bc.powder_depth_cm) === null;
       setChildren(verdictLine, verdictSentence(d));
-      setChildren(sureLine, h('strong', null, helpTerm('how-sure', 'How sure')), ': ', h('strong', null, sureWord(d.confidence)), ' about the weather forecast. ', sureReason(d));
+      const sure = sureLineParts(d);
+      // The same three words as Home and Compare.
+      const word = sureWords(d.confidence) ?? sure.word.toLowerCase();
+      const sureTerm = helpTerm('how-sure', word);
+      sureTerm.querySelector('button')?.setAttribute('aria-label', `${word}. What does this mean?`);
+      setChildren(sureLine, h('strong', null, 'Forecast: ', sureTerm), `. ${cap(sure.reason)}`);
+      setChildren(feedbackHost, feedbackLink({ resortName: entry!.name, date: d.date }));
     }
 
     function scoreWord(d: Day): string {
@@ -436,6 +514,17 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       const step = scoreStep(bc.score);
       const kind = readScore(bc.class, step.label, bc.powder_depth_cm).kind;
       return kind === 'unknown' ? 'no data' : kind === 'dry' ? 'no fresh snow' : step.label;
+    }
+
+    /** When every spot scores about the same, say so in one line and put the chart away. */
+    function paintSpread(d: Day): void {
+      const even = evenScores(d.cells);
+      evenLine.hidden = !even;
+      setChildren(evenLine, even ? evenText(even) : '');
+      bestLine.hidden = even !== null;
+      roseFold.hidden = !even;
+      const host = even ? roseFoldBody : roseHome;
+      if (roseGroup.parentElement !== host) host.append(roseGroup);
     }
 
     function paintTable(): void {
@@ -449,12 +538,13 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
         selected = { band: b.band, aspect: b.aspect };
       }
       paintHero(d);
+      paintSpread(d);
       setChildren(bestLine, bestLineText(d));
       setChildren(heading3, `Scores for ${dayParts(d.date).long}`);
       rose.setCells(d.cells);
       rose.select(selected);
       paintSpot();
-      setChildren(summaryHost, renderBandSummary(d, elevations));
+      setChildren(summaryHost, renderBandSummary(d, elevations, bandChoice));
       ensemble.setDay(d);
       terrain.setDay(d.cells, d.date);
       avalanche.setDay(d);
@@ -464,12 +554,17 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     const stripHost = h('div', { class: 'controls' });
     const makeStrip = (): DayStrip => createDayStrip({
       items: file.days.map((d): DayItem => {
-        const snow = fmtSnow(d.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm);
-        const score = String(bestCell(d).score);
-        const base = dateDayItem(d.date, d.kind, score);
+        const cm = d.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm;
+        const known = typeof cm === 'number' && Number.isFinite(cm);
         const p = dayParts(d.date);
-        if (!base) return { key: d.date, kind: d.kind, primary: p.weekday, secondary: snow, name: `${p.long}, ${snow} new snow`, badge: score };
-        return { ...base, secondary: `${base.secondary ?? p.day} · ${snow}`, name: `${base.name}, ${snow} new snow` };
+        return {
+          key: d.date,
+          kind: d.kind,
+          primary: `${d.kind === 'today' ? 'Today' : p.weekday} ${p.day}`,
+          secondary: known ? (cm < 0.5 ? 'none new' : `${fmtSnow(cm)} new`) : 'snow n/a',
+          name: `${p.long}, ${newSnowText(known ? cm : null, { forecast: stillForecast(d.date) })}, score ${bestCell(d).score}`,
+          showKind: false,
+        };
       }),
       selected: date,
       label: 'Day (dates are local to this resort)',
@@ -483,43 +578,53 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
         paintDay();
         const d = currentDay();
         const p = dayParts(next);
-        setChildren(dayStatus, `${p.weekday} ${p.day}: score ${bestCell(d).score}, ${scoreWord(d)}, ${fmtSnow(d.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm)} new snow.`);
+        const cm = d.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm ?? null;
+        setChildren(dayStatus, `${p.weekday} ${p.day}: score ${bestCell(d).score}, ${scoreWord(d)}, ${newSnowText(cm, { forecast: stillForecast(next) })}.`);
       },
     });
-    const paintStrip = (): void => setChildren(stripHost, makeStrip().el);
+    /** Past days sit to the left, out of the way: on today, the strip starts at today. */
+    const paintStrip = (): void => {
+      const strip = makeStrip();
+      setChildren(stripHost, strip.el);
+      if (typeof requestAnimationFrame !== 'function') return;
+      requestAnimationFrame(() => {
+        const on = strip.el.querySelector<HTMLElement>('[aria-checked="true"][data-kind="today"]');
+        const group = on?.parentElement;
+        if (on && group) group.scrollLeft = Math.max(0, on.offsetLeft - group.clientLeft - 4);
+      });
+    };
     paintStrip();
 
     repaintUnits = () => {
       const d = currentDay();
       paintStrip();
       paintHero(d);
+      facts.refresh();
       rose.refresh();
       paintSpot();
-      setChildren(summaryHost, renderBandSummary(d, elevations));
+      setChildren(summaryHost, renderBandSummary(d, elevations, bandChoice));
       ensemble.setDay(d);
       avalanche.setDay(d);
       const notes = body.querySelector<HTMLElement>('.resort-notes');
       if (notes) setChildren(notes, noteItems(file));
     };
 
-    const parts: SectionParts = { file, sample: store.sample, heading3, bestLine, selectedLine, picker, rose, whyPanel, status, terrain, dayDetail, tableHost, summaryHost, spoilersHost, evidenceHost, ensemble, avalanche };
+    const parts: SectionParts = { evenLine, roseHome, roseFold, facts, file, sample: store.sample, heading3, bestLine, selectedLine, picker, rose, whyPanel, status, terrain, dayDetail, tableHost, summaryHost, spoilersHost, evidenceHost, ensemble, avalanche };
     const weekBar = h('div', { class: 'subbar resort-week' }, stripHost);
     const chips = h('nav', { class: 'resort-chips', 'aria-label': 'Sections of this page' }, h('ul', { class: 'subbar-chips' }, SECTIONS.map((x) => h('li', null, jumpLink(x.id, x.label, 'chip-link')))));
     document.documentElement.classList.add('has-subbar');
     clear(body);
-    // "Out of date" comes first. The milder notices sit under the week strip, so the strip stays in the first screen.
-    const blocking = age.level === 'outdated';
     // One notice about old data, never two: "out of date" first, else the file's own "stale", else the age notice.
-    const stale = file.status === 'stale' && !blocking ? h('p', { class: 'stale-banner', role: 'status' }, h('strong', null, 'Old data. '), STALE_TEXT) : null;
-    const milder = stale ?? (blocking ? null : age.notice);
+    const stale = file.status === 'stale' && age.level !== 'outdated' ? h('p', { class: 'stale-banner', role: 'status' }, h('strong', null, 'Old data. '), STALE_TEXT) : null;
+    const notice = stale ?? age.notice;
+    const shown = dayByDate.get(date) as Day;
+    const gone = dateParam !== null && wanted < 0 ? h('p', { class: 'note resort-date-gone', role: 'status' }, `${DATE_GONE_TEXT} ${shown.kind === 'today' ? 'today' : dayParts(date).long}.`) : null;
+    setChildren(alerts, ...[notice, gone].filter((n): n is HTMLElement => n !== null));
     body.append(
-      ...(age.notice && blocking ? [age.notice] : []),
       weekBar,
-      ...(milder ? [milder] : []),
-      ...(dateParam !== null && wanted < 0 ? [h('p', { class: 'note resort-date-gone', role: 'status' }, DATE_GONE_TEXT)] : []),
       chips,
       h('div', { class: 'resort-facts' }, metaLine, ageHost),
-      ...SECTIONS.map((x) => block(x.label, x.id, x.create(parts))),
+      ...SECTIONS.map((x) => block(x.id, x.create(parts))),
     );
     const stopWatch = watchSections(chips, body);
     terrainDestroy = () => {
@@ -528,6 +633,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     };
     avalancheDestroy = () => avalanche.destroy();
     dayDetailDestroy = () => dayDetail.destroy();
+    factsDestroy = () => facts.destroy();
     paintDay();
     return ensemble.ready;
   }
@@ -540,6 +646,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
     terrainDestroy?.();
     avalancheDestroy?.();
     dayDetailDestroy?.();
+    factsDestroy?.();
   };
   return view;
 }

@@ -516,6 +516,8 @@ export interface ProbabilityIndexDay {
 export interface ProbabilityIndex {
   schema_version: 1;
   generated_at: string;
+  /** When the forecast runs were fetched. Older files have none. */
+  fetched_at?: string;
   model: string;
   band: 'mid';
   note: string;

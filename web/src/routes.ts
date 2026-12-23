@@ -64,7 +64,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     create: (env, r) => {
       const ctx = viewContext(env);
       return createLazyView(
-        { className: 'resorts-directory', title: RESORTS_TITLE, loadingText: 'Loading the resort list…', errorText: 'The resort list could not load. Check your connection and reload.' },
+        { className: 'resorts-directory', title: RESORTS_TITLE, loadingText: 'Loading the resort list…', errorText: 'The resort list could not load. Check your connection.' },
         () => import('./views/resortsDirectory').then(({ createResortsView }) => () => createResortsView(ctx, { q: r.q })),
       );
     },
@@ -76,7 +76,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     create: (env, r) => {
       const ctx = viewContext(env);
       return createLazyView(
-        { className: 'outlook', title: OUTLOOK_TITLE, loadingText: 'Loading the week ahead…', errorText: 'The week ahead could not load. Check your connection and reload.' },
+        { className: 'outlook', title: OUTLOOK_TITLE, loadingText: 'Loading the week ahead…', errorText: 'The week ahead could not load. Check your connection.' },
         () => import('./views/outlook').then(({ createOutlookView }) => () => createOutlookView(ctx, { region: r.region, sort: r.sort, past: r.past, ...(r.date ? { date: r.date } : {}) })),
       );
     },
@@ -89,7 +89,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     needsStore: false,
     create: (env, r) =>
       createLazyView(
-        { className: 'trip', title: TRIP_TITLE, loadingText: 'Loading the trip planner…', errorText: 'The trip planner could not load. Check your connection and reload.', awaitReady: true },
+        { className: 'trip', title: TRIP_TITLE, loadingText: 'Loading the trip planner…', errorText: 'The trip planner could not load. Check your connection.', awaitReady: true },
         () => import('./views/trip').then(({ createTripView }) => () => createTripView({ store: env.store, replaceHash: env.replaceHash, ...(r.query ? { initial: r.query } : {}), ...(env.now ? { now: env.now } : {}) })),
       ),
   }),
@@ -100,7 +100,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     needsStore: false,
     create: (_env, r) =>
       createLazyView(
-        { className: 'model prose', title: MODEL_TITLE, loadingText: 'Loading the model description…', errorText: 'The model page could not load. Check your connection and reload.', awaitReady: true },
+        { className: 'model prose', title: MODEL_TITLE, loadingText: 'Loading the geeky stuff…', errorText: 'The geeky stuff could not load. Check your connection.', awaitReady: true },
         () => import('./views/model').then(({ createModelView }) => () => createModelView(r.section ? { section: r.section } : {})),
       ),
   }),
@@ -119,7 +119,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
       const ctx = viewContext(env);
       const name = ctx.store.index.resorts.find((x) => x.id === r.id)?.name ?? 'Resort not found';
       return createLazyView(
-        { className: 'resort', title: name, loadingText: 'Loading the resort…', errorText: 'This resort could not load. Check your connection and reload the page.', awaitReady: true },
+        { className: 'resort', title: name, loadingText: 'Loading the resort…', errorText: 'This resort could not load. Check your connection.', awaitReady: true },
         () => import('./views/resort').then(({ createResortView }) => () => createResortView(ctx, r.id, r.day, r.date ?? null)),
       );
     },
@@ -131,7 +131,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     needsStore: false,
     create: (env) =>
       createLazyView(
-        { className: 'more', title: MORE_TITLE, loadingText: 'Loading…', errorText: 'This page could not load. Check your connection and reload.' },
+        { className: 'more', title: MORE_TITLE, loadingText: 'Loading…', errorText: 'This page could not load. Check your connection.' },
         () => import('./views/more').then(({ createMoreView }) => () => createMoreView(env)),
       ),
   }),
@@ -142,7 +142,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     create: (env, r) => {
       const ctx = viewContext(env);
       return createLazyView(
-        { className: 'compare', title: COMPARE_TITLE, loadingText: 'Loading the comparison…', errorText: 'The comparison could not load. Check your connection and reload.' },
+        { className: 'compare', title: COMPARE_TITLE, loadingText: 'Loading the comparison…', errorText: 'The comparison could not load. Check your connection.' },
         () => import('./views/compare').then(({ createCompareView }) => () => createCompareView(ctx, { ids: r.ids, day: r.day, ...(r.date ? { date: r.date } : {}) })),
       );
     },
@@ -154,7 +154,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     create: (env, r) => {
       const ctx = viewContext(env);
       return createLazyView(
-        { className: 'best-days', title: BEST_TITLE, loadingText: 'Loading…', errorText: 'This page could not load. Check your connection and reload.' },
+        { className: 'best-days', title: BEST_TITLE, loadingText: 'Loading…', errorText: 'This page could not load. Check your connection.' },
         () => import('./views/bestDays').then(({ createBestDaysView }) => () => createBestDaysView(ctx, { from: r.from, to: r.to, region: r.region })),
       );
     },

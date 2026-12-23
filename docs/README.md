@@ -8,7 +8,7 @@ picture. New here? Read the root [README](../README.md), then
 
 - [STATUS.md](STATUS.md): the handover. What works, what was verified, what was decided.
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with the reason for each item.
-- [FIRST_TASKS.md](FIRST_TASKS.md): twenty-two starter tasks, from an afternoon to a couple of weekends.
+- [FIRST_TASKS.md](FIRST_TASKS.md): twenty-four starter tasks, from an afternoon to a couple of weekends.
 - [ARCHITECTURE.md](ARCHITECTURE.md): data flow, packages, files, time zones, caches.
 - [../DATA_LICENSES.md](../DATA_LICENSES.md): every data source, its licence, the credit we show, and what is unconfirmed.
 - [../CONTRIBUTING.md](../CONTRIBUTING.md): set-up, the checks CI runs, branch and test rules.
@@ -17,7 +17,7 @@ picture. New here? Read the root [README](../README.md), then
 
 Decisions and designs. Where a design and the code disagree, the code is the fact and the design is a bug to fix.
 
-- [00_contract_v0.md](design/00_contract_v0.md): the JSON files between the pipeline and the site (forecast, avalanche, probability, terrain, slope and logistics files). Edit it in the same pull request as the code.
+- [00_contract_v0.md](design/00_contract_v0.md): the JSON files between the pipeline and the site (forecast, avalanche, probability, terrain, slope, logistics, route and resort-facts files). Edit it in the same pull request as the code.
 - [01_product_brief.md](design/01_product_brief.md): who it is for, what it answers, what is out of scope.
 - [02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec: inputs, state, the six components, parameters, known limitations.
 - [03_data_architecture.md](design/03_data_architecture.md): pipeline stages, caching, the Open-Meteo budget, deployment design.

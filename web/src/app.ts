@@ -8,6 +8,7 @@ import { dateFromOffset } from './lib/shareDate';
 import { createRouteView, findRoute, isCurrentNav, navHref, navRoutes } from './routes';
 import { type Session, type Store } from './state';
 import { clear, h } from './ui/dom';
+import { loadFailed } from './ui/noData';
 import { createSearchBox } from './ui/searchBox';
 import { createTabBar, hideTabBarWhileTyping, markTab } from './ui/tabBar';
 import { REPO_URL } from './views/about';
@@ -34,7 +35,7 @@ export interface App {
 }
 
 function links(items: readonly AttributionLink[]): (HTMLElement | string)[] {
-  return items.flatMap((l, i) => [i > 0 ? ', ' : '', h('a', { href: l.href, rel: 'noopener', target: '_blank' }, l.label)]);
+  return items.flatMap((l, i) => [i > 0 ? ', ' : '', h('a', { href: l.href, rel: 'noopener', target: '_blank' }, l.label, h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'))]);
 }
 
 export const NO_DATA_HEADING = 'No forecast data has been published yet';
@@ -52,9 +53,10 @@ export function renderNoDataView(): View {
   };
 }
 
-export function renderErrorView(message: string): View {
+/** Nothing could be loaded, so trying again means loading the page again; the new page puts focus on its heading. */
+export function renderErrorView(message: string, retry: () => void = () => location.reload()): View {
   return {
-    el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Something went wrong'), h('p', { role: 'alert' }, message), h('p', null, 'Check your connection and reload. Please try again later if it still fails.')),
+    el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Something went wrong'), loadFailed(message, retry), h('p', null, 'Check your connection. If it still fails, please come back later.')),
     title: 'Error',
   };
 }
@@ -212,7 +214,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
     } else if (def) {
       view = createRouteView(def, env, route);
     } else {
-      view = { el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Page not found'), h('p', null, h('a', { href: '#/' }, 'Go to Best snow'))), title: 'Not found' };
+      view = { el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Page not found'), h('p', null, h('a', { class: 'stand-alone', href: '#/' }, 'Go to Best snow'))), title: 'Not found' };
     }
     current = view;
     clear(main);

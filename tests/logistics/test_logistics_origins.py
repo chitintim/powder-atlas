@@ -9,12 +9,14 @@ import pytest
 
 from powder_atlas.logistics import origins as og
 from powder_atlas.logistics.config import load_gateways
+from powder_atlas.logistics.routes import load_routes
 from powder_atlas.registry.geo import haversine_km
 
 LOGISTICS = Path(__file__).resolve().parents[2] / "web" / "public" / "logistics"
 OUT = json.loads((LOGISTICS / "origins.json").read_text(encoding="utf-8"))
 TRANSFERS = json.loads((LOGISTICS / "transfers.json").read_text(encoding="utf-8"))
 CFG = og.load_origins()
+ROUTES = load_routes()
 FB = CFG.assumptions.flight_block
 RULE = CFG.assumptions.connection
 
@@ -33,14 +35,14 @@ def gateways():
 def test_distance_and_block_time_against_hand_computed_pairs():
     # Equator / meridian arcs: km = 6371.0088 * degrees * pi / 180 (hand arithmetic below).
     cases = [
-        # 10 degrees: 1111.95 km; 35 + 60 * 1111.95 / 700 = 130.3 -> 130 (short branch)
+        # 5 degrees: 555.97 km; 35 + 60 * 555.97 / 700 = 82.7 -> 83 (first line is smaller)
+        ((0, 0, 0, 5), 555.97, 83),
+        # 10 degrees: 1111.95 km; 50 + 60 * 1111.95 / 830 = 130.4 (second line, just)
         ((0, 0, 0, 10), 1111.95, 130),
-        # 18 degrees: 2001.5 km; just over 2000 so 45 + 60 * 2001.5 / 800 = 195.1 -> 195
-        ((0, 0, 0, 18), 2001.5, 195),
-        # 45 degrees: 5003.77 km; 45 + 60 * 5003.77 / 800 = 420.3 -> 420
-        ((0, 0, 45, 0), 5003.77, 420),
-        # 90 degrees: 10007.54 km; 45 + 60 * 10007.54 / 800 = 795.6 -> 796
-        ((0, 0, 90, 0), 10007.54, 796),
+        # 45 degrees: 5003.77 km; 50 + 60 * 5003.77 / 830 = 411.7 -> 412
+        ((0, 0, 45, 0), 5003.77, 412),
+        # 90 degrees: 10007.54 km; 50 + 60 * 10007.54 / 830 = 773.4 -> 773
+        ((0, 0, 90, 0), 10007.54, 773),
     ]
     for (lat1, lon1, lat2, lon2), km, minutes in cases:
         got = haversine_km(lat1, lon1, lat2, lon2)
@@ -48,14 +50,21 @@ def test_distance_and_block_time_against_hand_computed_pairs():
         assert og.block_minutes(got, FB) == minutes
 
 
-def test_block_time_branches_meet_at_the_limit():
-    assert og.block_minutes(2000, FB) == 206  # 35 + 171.4, short branch
-    assert og.block_minutes(2001, FB) == 195  # 45 + 150.1, long branch (an 11 min step)
+def test_block_time_has_no_step_and_adds_the_japan_detour():
+    for km in (1000, 1100, 2000, 2001):
+        assert og.block_minutes(km + 1, FB) - og.block_minutes(km, FB) in (0, 1)
+    plain = og.block_minutes(9500, FB)
+    for a, b in (("GB", "JP"), ("JP", "FR"), ("CH", "JP")):
+        assert og.block_minutes(9500, FB, a, b) == plain + 90
+    for a, b in (("TR", "JP"), ("AU", "JP"), ("US", "JP"), ("GB", "US"), ("JP", "JP")):
+        assert og.block_minutes(9500, FB, a, b) == plain
 
 
 def test_assumption_defaults_are_the_documented_ones():
-    assert (FB.short_max_km, FB.short_ground_min, FB.short_speed_kmh) == (2000, 35, 700)
-    assert (FB.long_ground_min, FB.long_speed_kmh) == (45, 800)
+    assert (FB.short_ground_min, FB.short_speed_kmh) == (35, 700)
+    assert (FB.long_ground_min, FB.long_speed_kmh) == (50, 830)
+    assert FB.europe_japan_extra_min == 90
+    assert "TR" not in FB.europe_countries and {"GB", "CH", "FR"} <= set(FB.europe_countries)
     assert RULE.extra_min == 150
     assert (RULE.regional_max_km, RULE.ultra_long_km, RULE.hub_long_km) == (1500, 9500, 5500)
 
@@ -83,9 +92,25 @@ def test_london_airports_match_the_gateways_registry():
 def test_estimates_are_never_hidden_anchors():
     for code, pairs in OUT["flights"].items():
         for g, p in pairs.items():
-            assert p[2] in {"anchor", "estimate"}
+            assert p[2] in {"anchor", "estimate", "recorded"}
+            origin = next(o for o in CFG.air_origins if code in o.airports)
             if p[2] == "estimate":
-                assert p[1] == og.block_minutes(p[0], FB), (code, g)
+                expected = og.block_minutes(
+                    p[0], FB, OUT["airports"][code]["country"], gateways()[g]["country"]
+                )
+                assert p[1] == expected, (code, g)
+            if p[2] == "recorded":
+                assert p[1] == ROUTES.block_times()[(origin.id, g)], (code, g)
+
+
+def _airports():
+    @dataclass
+    class Ap:
+        lat: float
+        lon: float
+        country: str
+
+    return {c: Ap(a["lat"], a["lon"], a["country"]) for c, a in OUT["airports"].items()}
 
 
 def test_every_origin_airport_has_coordinates_and_a_timezone():
@@ -113,15 +138,17 @@ def test_committed_file_matches_a_rebuild_from_the_registry():
     class Ap:
         lat: float
         lon: float
+        country: str
 
-    airports = {c: Ap(a["lat"], a["lon"]) for c, a in OUT["airports"].items()}
-    assert og.build_pairs(CFG, airports, gateways()) == json.loads(json.dumps(OUT["flights"]))
+    airports = {c: Ap(a["lat"], a["lon"], a["country"]) for c, a in OUT["airports"].items()}
+    built = og.build_pairs(CFG, airports, gateways(), ROUTES)
+    assert built == json.loads(json.dumps(OUT["flights"]))
 
 
 def test_origin_lists():
     air = {k for k, v in OUT["origins"].items() if v["kind"] == "air"}
     local = {k for k, v in OUT["origins"].items() if v["kind"] == "local"}
-    assert len(air) == 29 and len(local) == 8
+    assert len(air) == 76 and len(local) == 8
     for wanted in ("london", "manchester", "hong-kong", "singapore", "sydney", "new-york", "osaka"):
         assert wanted in air
     assert local == {
@@ -129,8 +156,9 @@ def test_origin_lists():
     }  # fmt: skip
     groups = {g["id"] for g in OUT["groups"]}
     assert {o["group"] for o in OUT["origins"].values()} <= groups
-    assert [g["label"] for g in OUT["groups"]][:5] == [
-        "UK & Ireland", "Europe", "Asia", "Australia", "North America",
+    assert [g["label"] for g in OUT["groups"]] == [
+        "UK & Ireland", "Europe", "Middle East", "Asia", "Australia & New Zealand",
+        "North America", "South America & Africa", "Already there",
     ]  # fmt: skip
 
 
@@ -181,6 +209,23 @@ def test_connection_rule():
     assert not og.connection_likely(500, "international", False, r)
 
 
+def test_a_listed_nonstop_drops_the_change_and_a_flagged_one_does_not():
+    f = OUT["flights"]
+    # Perth to Narita is listed; 7,900 km from a non-hub would otherwise assume a change.
+    assert ("perth", "NRT") in ROUTES.nonstop_pairs()
+    assert f["PER"]["NRT"][3] is False
+    # Doha to Narita is listed but flagged: it is treated as not nonstop.
+    assert ("doha", "NRT") not in ROUTES.nonstop_pairs()
+    assert f["DOH"]["NRT"][3] is True
+    # Every change that was dropped was on a listed, unflagged nonstop.
+    plain = og.build_pairs(CFG, _airports(), gateways())
+    for o in CFG.air_origins:
+        for code in o.airports:
+            for g, p in f[code].items():
+                if plain[code][g][3] != p[3]:
+                    assert plain[code][g][3] is True and (o.id, g) in ROUTES.nonstop_pairs()
+
+
 def test_connection_rule_on_real_pairs():
     f = OUT["flights"]
     assert f["CDG"]["GVA"][3] is False
@@ -209,8 +254,20 @@ def test_output_schema_and_honesty_fields():
 
 def test_size_budget():
     total = sum(p.stat().st_size for p in LOGISTICS.glob("*.json"))
-    assert (LOGISTICS / "origins.json").stat().st_size < 80_000
-    assert total < 150_000
+    assert (LOGISTICS / "origins.json").stat().st_size < 110_000
+    assert (LOGISTICS / "routes.json").stat().st_size < 40_000
+    assert total < 190_000
+
+
+def test_every_origin_has_a_valid_zone_and_unique_ids_and_airports():
+    ids = [o.id for o in CFG.air_origins] + [o.id for o in CFG.already_there_origins]
+    assert len(ids) == len(set(ids)) == 84
+    airports = [a for o in CFG.air_origins for a in o.airports]
+    assert len(airports) == len(set(airports))
+    for o in CFG.air_origins:
+        ZoneInfo(o.timezone)
+    hanoi = next(o for o in CFG.air_origins if o.id == "hanoi")
+    assert hanoi.timezone == "Asia/Ho_Chi_Minh"
 
 
 def test_build_runs_offline_from_a_cache(tmp_path, monkeypatch):

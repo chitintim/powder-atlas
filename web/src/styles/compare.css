@@ -2,7 +2,7 @@
 .cmp { min-width: 0; }
 .cmp-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); margin-bottom: var(--sp-4); }
 .cmp-picked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.cmp-pick { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--tap); padding: 0 var(--sp-1) 0 var(--sp-4); border-radius: var(--r-pill); background: var(--color-tint-strong); font-weight: var(--fw-medium); }
+.cmp-pick { display: inline-flex; flex-wrap: wrap; max-width: 100%; min-width: 0; overflow-wrap: anywhere; align-items: center; gap: var(--sp-1); min-height: var(--tap); padding: 0 var(--sp-1) 0 var(--sp-4); border-radius: var(--r-pill); background: var(--color-tint-strong); font-weight: var(--fw-medium); }
 .cmp-remove { font: inherit; font-size: var(--fs-sm); min-height: var(--tap); min-width: var(--tap); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-pill); background: transparent; color: var(--color-muted); cursor: pointer; }
 .cmp-remove:hover { color: var(--color-text); background: var(--color-tint-strong); }
 .cmp-favs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
@@ -21,16 +21,19 @@
 .cmp-card.is-winner { background: var(--color-tint); }
 .cmp-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .cmp-card-name { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); letter-spacing: var(--track-head); min-width: 0; overflow-wrap: anywhere; }
-.cmp-card-name a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--color-text); text-decoration: none; }
+.cmp-card-name a { display: inline-flex; align-items: center; min-height: var(--tap); min-width: var(--tap); color: var(--color-text); text-decoration: none; }
 .cmp-card-name a:hover { color: var(--color-accent); }
 .cmp-region { margin: 0; font-size: var(--fs-sm); }
 .cmp-winner { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--color-accent); }
-.cmp-score { display: flex; align-items: center; gap: var(--sp-3); }
-.cmp-word { font-weight: var(--fw-medium); }
+.cmp-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.cmp-word { font-size: var(--fs-sm); color: var(--color-muted); }
 .cmp-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-sm); }
 .cmp-facts dt { color: var(--color-muted); font-weight: var(--fw-medium); }
-.cmp-facts dd { margin: 0; }
+.cmp-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .cmp-reason { margin: 0; font-size: var(--fs-sm); color: var(--color-muted); }
+.cmp-figures { margin: 0 0 var(--sp-3); font-size: var(--fs-xs); color: var(--color-muted); max-width: var(--prose); }
+.cmp-figures p { margin: 0; }
+.cmp .av-notice a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .cmp-nodata { margin: 0; color: var(--color-muted); }
 .cmp-week { margin-bottom: var(--sp-6); }
 /* A focused cell scrolled into view must clear the sticky first column. */
@@ -41,7 +44,7 @@
 .cmp-table thead th { font-size: var(--fs-xs); font-weight: var(--fw-medium); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--color-muted); white-space: nowrap; background: var(--color-tint); padding: var(--sp-3) var(--sp-1); }
 .cmp-table .cmp-first { position: sticky; left: 0; z-index: 1; text-align: left; min-width: 6.5rem; max-width: 9rem; padding-left: var(--sp-3); font-weight: var(--fw-medium); }
 .cmp-table thead .cmp-first { background: var(--color-tint); }
-.cmp-rowname { display: flex; align-items: center; min-height: var(--tap); color: var(--color-text); text-decoration: none; }
+.cmp-rowname { display: flex; align-items: center; min-height: var(--tap); min-width: var(--tap); overflow-wrap: anywhere; color: var(--color-text); text-decoration: none; }
 .cmp-rowname:hover { color: var(--color-accent); }
 .cmp-table th.is-selected { color: var(--color-accent); border-bottom: 2px solid var(--color-accent); }
 .cmp-table td.is-selected { background: var(--color-tint); }

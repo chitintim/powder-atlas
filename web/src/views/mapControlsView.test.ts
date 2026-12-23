@@ -63,7 +63,7 @@ describe('stepping and playing the days', () => {
     expect(t.q('.map-day-label').textContent).toContain('today, forecast');
     expect(t.q<HTMLButtonElement>('.map-prev').disabled).toBe(true);
     t.q('.map-next').click();
-    expect(t.q('.map-day-label').textContent).toMatch(/forecast, (pretty|fairly|not very) sure/);
+    expect(t.q('.map-day-label').textContent).toMatch(/forecast, (confident|fairly confident|uncertain)/);
     expect(t.handle.setZoneImage).toHaveBeenCalledTimes(2);
     expect(t.q('.map-day-other').hidden).toBe(false);
   });

@@ -7,7 +7,8 @@ import { addDays } from './shareDate';
 import { runShare, type RunShare } from './ensemble';
 import { dayParts } from './format';
 import { scoreStep } from './scoreScale';
-import { fmtSnow } from './units';
+import { newSnowText } from './snowLabel';
+import { sureWords } from './compare';
 
 export interface GridCell {
   offset: number;
@@ -19,6 +20,7 @@ export interface BestDay {
   score: number;
   offset: number;
   date: string;
+  confidence?: OutlookDay['confidence'];
 }
 
 export interface GridRow {
@@ -51,7 +53,7 @@ export function buildRowAt(resort: IndexResort, offsets: readonly number[]): Gri
   let snowAhead = 0;
   for (const c of cells) {
     if (!c.day || c.offset < 0) continue;
-    if (!best || c.day.best_score > best.score) best = { score: c.day.best_score, offset: c.offset, date: c.day.date };
+    if (!best || c.day.best_score > best.score) best = { score: c.day.best_score, offset: c.offset, date: c.day.date, confidence: c.day.confidence };
     if (c.offset > 0) snowAhead += c.day.new_snow_24h_cm ?? 0;
   }
   return { resort, cells, best, snowAhead };
@@ -95,7 +97,8 @@ export function summarise(rows: readonly GridRow[]): string {
   const n = ranked.filter((r) => (r.best?.score ?? 0) >= THRESHOLD_GOOD).length;
   const count =
     n === 0 ? `No resort reaches ${THRESHOLD_GOOD} ${AHEAD}.` : n === 1 ? `1 resort reaches ${THRESHOLD_GOOD} or more ${AHEAD}.` : `${n} resorts reach ${THRESHOLD_GOOD} or more ${AHEAD}.`;
-  return `Best day ahead: ${top.resort.name} on ${dayParts(top.best.date).long} (score ${Math.round(top.best.score)}). ${count}`;
+  const unsure = top.best.confidence === 'low' ? ', still uncertain' : '';
+  return `Best day ahead: ${top.resort.name} on ${dayParts(top.best.date).long} (score ${Math.round(top.best.score)}${unsure}). ${count}`;
 }
 
 /**
@@ -126,8 +129,8 @@ export function ensembleBit(index: ProbabilityIndex | null, resortId: string, da
   return runShare(d.p_powder_day, d.display_p_powder_day);
 }
 
-/** "Kiroro, Tomorrow, Tue 1 Dec local date: score 62, very good, settled powder, 8 cm new snow, not very sure." */
-export function cellName(resortName: string, offset: number, day: OutlookDay | null, ens: EnsembleBit | null): string {
+/** "Kiroro, Tomorrow, Tue 1 Dec local date: score 62, very good, settled powder, 8 cm new by 09:00, forecast, uncertain." */
+export function cellName(resortName: string, offset: number, day: OutlookDay | null, ens: EnsembleBit | null, forecast = false): string {
   const head = `${resortName}, ${sentenceLabel(offset)}`;
   if (!day) return `${head}: no data.`;
   const step = scoreStep(day.best_score);
@@ -138,8 +141,8 @@ export function cellName(resortName: string, offset: number, day: OutlookDay | n
       : reading.kind === 'dry'
         ? [`score ${Math.round(day.best_score)}`, reading.className.toLowerCase()]
         : [`score ${Math.round(day.best_score)}`, step.label, reading.className.toLowerCase()];
-  if (day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1) parts.push(`${fmtSnow(Math.round(day.new_snow_24h_cm))} new snow`);
-  if (day.confidence === 'low') parts.push('not very sure');
+  parts.push(newSnowText(day.new_snow_24h_cm === null ? null : Math.round(day.new_snow_24h_cm), { forecast }).replace(/^N/, 'n'));
+  if (day.confidence === 'low') parts.push(`forecast ${sureWords('low')}`);
   if (ens) parts.push(ens.full.charAt(0).toLowerCase() + ens.full.slice(1));
   return `${head}, ${dayParts(day.date).long} local date: ${parts.join(', ')}.`;
 }

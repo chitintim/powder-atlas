@@ -10,6 +10,7 @@
  * Flights are elapsed minutes added to UTC instants; local times only appear when a lift hour or a date is needed.
  */
 import { DEFAULT_BUFFERS, RAIL_ACCESS_AIRPORT, resolveFlight } from './assumptions';
+import { travellerCheck } from './text';
 import type { GatewayPlan, MissedDay, ResortPlan, TransfersFile, TransfersGateway, TripRules, VerdictCode, Window } from './types';
 import { MIN_MS, addDays, dayLabel, hoursMinutes, localParts, parseHm, parseLocalDateTime, zonedToUtc } from './zones';
 
@@ -157,7 +158,7 @@ export function evaluateGateway(rules: TripRules, t: TransfersFile, g: Transfers
   const base = blank(g, rules, {});
 
   if (winter && !rules.includeWinterFlaggedRoutes) {
-    return { ...base, code: 'winter-flag', reason: `Route flagged: ${g.check ?? 'uses a pass closed in winter'} (from ${label}). Not counted unless you include routes over passes shut in winter.` };
+    return { ...base, code: 'winter-flag', reason: `${travellerCheck(g.check ?? '')} (From ${label}.) Not counted unless you include routes over passes shut in winter.` };
   }
 
   const isHub = g.kind === 'rail_hub';

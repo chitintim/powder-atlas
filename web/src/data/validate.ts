@@ -962,6 +962,7 @@ export function validateProbabilityIndex(input: unknown): ProbabilityIndex {
   return {
     schema_version: 1,
     generated_at: instant(o.generated_at, 'generated_at'),
+    ...(o.fetched_at === undefined || o.fetched_at === null ? {} : { fetched_at: instant(o.fetched_at, 'fetched_at') }),
     model: str(o.model ?? '', 'model'),
     band: 'mid',
     note: str(o.note ?? '', 'note'),

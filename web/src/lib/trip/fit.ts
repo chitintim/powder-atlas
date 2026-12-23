@@ -1,5 +1,6 @@
 /** Words and small decisions for the result cards. Pure: no DOM, no clock (the caller passes it). */
 import { daytimeMinutes, shortPlace } from './engine';
+import { approxClock } from './flights';
 import { GOOD_POWDER_SCORE, coverageOf, type RankedResort } from './ranking';
 import type { GatewayPlan, TransfersFile, TripRules } from './types';
 import { addDays, hoursMinutes, parseLocalDateTime } from './zones';
@@ -64,9 +65,10 @@ export function travelLine(best: GatewayPlan, t: TransfersFile): string {
   const place = fly ? shortPlace(best.flightAirport, fly.name) : best.flightAirport;
   const tag = best.flightSource === 'you' ? '(your number)' : '(estimate)';
   const conn = best.flightConnection === 'added' ? ', one change of plane assumed' : '';
-  // An estimate from distance is not good to the minute.
-  const flight = best.flightSource === 'estimate' ? Math.round((best.flightMin ?? 0) / 5) * 5 : (best.flightMin ?? 0);
-  return `About ${clock(flight)} flying to ${place} ${tag}${conn}, then ${rail}${drive}`;
+  // No estimate is good to the minute; only your own number is shown as typed.
+  const min = best.flightMin ?? 0;
+  const flight = best.flightSource === 'you' ? clock(min) : approxClock(min);
+  return `About ${flight} flying to ${place} ${tag}${conn}, then ${rail}${drive}`;
 }
 
 /** The first ski day that has a forecast score: the date for the link into the resort page. Null when none has. */

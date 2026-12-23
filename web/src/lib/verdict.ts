@@ -1,9 +1,9 @@
 /**
- * Plain words for one resort day: the one-line verdict, the "how sure" reason and the best spot on the mountain.
+ * Plain words for one resort day: the one-line verdict, the certainty reason and the best spot on the mountain.
  * Pure functions, no DOM. Everything here describes snow quality only. It never says anything about avalanche
  * conditions (the avalanche section owns that) and never calls base-depth evidence an amount of powder.
  */
-import type { Aspect, BandKey, Cell, Confidence, Day, Flag, SnowClass } from '../data/types';
+import { ASPECTS, BAND_KEYS, type Aspect, type BandKey, type Cell, type Day, type Flag, type SnowClass } from '../data/types';
 import { DRY_TEXT, readScore } from './classes';
 import { scoreStep } from './scoreScale';
 
@@ -24,9 +24,22 @@ export const ASPECT_WORDS: Record<Aspect, string> = {
 /** "north-facing". */
 export const facing = (a: Aspect): string => `${ASPECT_WORDS[a]}-facing`;
 
-/** The cell with the highest score (the first one on a tie). */
+/**
+ * The day's best spot, the same one the pipeline publishes (`best_cell` in the index). A day that carries it wins;
+ * otherwise the pipeline's own order applies (`score/explain.py best_cell`): highest score, then the higher part of the
+ * mountain, then the facing that comes first from north clockwise.
+ */
 export function bestCell(day: Day): Cell {
-  return day.cells.reduce((m, c) => (c.score > m.score ? c : m), day.cells[0] as Cell);
+  const published = (day as Day & { best_cell?: { band: BandKey; aspect: Aspect } }).best_cell;
+  const named = published ? day.cells.find((c) => c.band === published.band && c.aspect === published.aspect) : undefined;
+  if (named) return named;
+  const beats = (a: Cell, b: Cell): boolean =>
+    a.score !== b.score
+      ? a.score > b.score
+      : a.band !== b.band
+        ? BAND_KEYS.indexOf(a.band) > BAND_KEYS.indexOf(b.band)
+        : ASPECTS.indexOf(a.aspect) < ASPECTS.indexOf(b.aspect);
+  return day.cells.reduce((m, c) => (beats(c, m) ? c : m), day.cells[0] as Cell);
 }
 
 /** How a skier would name the snow, by class. Dry and unknown cells are handled before this is used. */
@@ -77,24 +90,14 @@ const FLAG_CLAUSE: readonly (readonly [Flag, string])[] = [
   ['sun_affected', 'Sun can change the surface.'],
 ];
 
-/** "How sure" in the product's three words. */
-export const SURE_WORDS: Record<Confidence, string> = { high: 'pretty sure', medium: 'fairly sure', low: 'not very sure' };
-
-/** "Pretty sure", "Fairly sure", "Not very sure". */
-export function sureWord(confidence: Confidence): string {
-  const w = SURE_WORDS[confidence];
-  return w.charAt(0).toUpperCase() + w.slice(1);
-}
-
-/** One reason for the "how sure" line, from the day's kind and its confidence label (see CONFIDENCE_HELP). */
-export function sureReason(day: Pick<Day, 'kind' | 'confidence'>): string {
-  if (day.kind === 'past') return 'This day has gone: it shows archived forecasts, not measurements.';
-  if (day.kind === 'today') {
-    return day.confidence === 'high' ? 'Today, and the weather models agree.' : 'Today, but the weather forecast for it is less certain.';
-  }
-  if (day.confidence === 'high') return 'Close to today, and the weather models agree.';
-  if (day.confidence === 'medium') return 'Further ahead, or the weather forecast is less certain.';
-  return 'Far ahead, the weather models disagree, or some data is missing.';
+/** The certainty line in two parts: the word, then why, from the day's kind and its confidence label (see CONFIDENCE_HELP). */
+export function sureLineParts(day: Pick<Day, 'kind' | 'confidence'>): { word: string; reason: string } {
+  const word = { high: 'Confident', medium: 'Fairly confident', low: 'Uncertain' }[day.confidence];
+  if (day.kind === 'past') return { word, reason: 'this day has gone, so it shows archived forecasts, not measurements.' };
+  if (day.kind === 'today') return { word, reason: day.confidence === 'high' ? 'it is today and the weather models agree.' : 'it is today, but even so the weather forecast is shaky.' };
+  if (day.confidence === 'high') return { word, reason: 'it is close to today and the weather models agree.' };
+  if (day.confidence === 'medium') return { word, reason: 'it is further ahead, or the weather forecast is less certain.' };
+  return { word, reason: 'it is far ahead, the weather models disagree, or some data is missing.' };
 }
 
 /** The best height and facing in words: "mid mountain, north-facing". */
@@ -112,7 +115,7 @@ export function bestLineText(day: Day): string {
 
 /**
  * The one-line verdict for the selected day. It agrees with the score word shown beside it: a poor day says there is no
- * good powder, a fair one says "Only fair". "How sure" is about the weather forecast and has its own line.
+ * good powder, a fair one says "Only fair". The certainty line is about the weather forecast and has its own line.
  */
 export function verdictSentence(day: Day): string {
   if (day.cells.length === 0) return 'No snow data for this day.';

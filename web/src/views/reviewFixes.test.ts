@@ -87,9 +87,14 @@ describe('data age (MAJOR 6)', () => {
   });
   it('after 72 h the blocking notice comes first and scores are greyed', async () => {
     const root = await mountAt('#/resort/kiroro', { now: GEN + 80 * HOUR });
-    const body = root.querySelector('.resort-body') as HTMLElement;
-    expect(body.firstElementChild?.textContent).toContain('Out of date. Do not rely on it.');
-    expect(body.firstElementChild?.classList.contains('is-blocking')).toBe(true);
+    // Above the hero, so no score is read before it (the resort page's one notice about old data).
+    const banners = root.querySelectorAll('.stale-banner');
+    expect(banners).toHaveLength(1);
+    expect(banners[0]?.textContent).toContain('Out of date. Do not rely on it.');
+    expect(banners[0]?.classList.contains('is-blocking')).toBe(true);
+    const hero = root.querySelector('.resort-hero') as HTMLElement;
+    expect(banners[0]!.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banners[0]?.closest('details')).toBeNull();
     expect(root.querySelector('.resort.is-outdated')).not.toBeNull();
   });
   it('the home page does the same from the index, and prefers fetched_at', async () => {

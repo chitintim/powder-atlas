@@ -111,11 +111,18 @@ describe('summariseDay', () => {
     expect(text).toMatch(/Wind reaches 60 km\/h from the W on the upper mountain in lift hours/);
     expect(text).not.toMatch(BANNED);
   });
+  it('quotes the published daily figure and marks a forecast, and never says it fell', () => {
+    const file = sampleResort('kiroro');
+    const all = file.days.flatMap((d) => (['past', 'forecast'] as const).map((kind) => summariseDay(file.hourly, d.date, file.bands, { kind, dailyNewSnowCm: 12 }) ?? ''));
+    expect(all.join(' ')).not.toMatch(/\bfell\b|last 24 h/);
+    for (const t of all.filter((x) => /by 09:00/.test(x))) expect(t).toMatch(/12\scm new by 09:00(, forecast)?/);
+    expect(all.some((x) => x.includes('new by 09:00, forecast'))).toBe(true);
+  });
   it('says so when it does not snow, and uses past tense for past days', () => {
     const h = fake();
     expect(summariseDay(h, '2026-12-22', BANDS, { kind: 'forecast' })).toContain('Little or no snow is expected.');
     const past = summariseDay(h, '2026-12-22', BANDS, { kind: 'past' }) as string;
-    expect(past).toContain('Little or no snow fell (an estimate).');
+    expect(past).toContain('The archived forecast has little or no snow (an estimate).');
     expect(past).toContain('stayed below the lower mountain');
     expect(past).toContain('Wind was light');
   });

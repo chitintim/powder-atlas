@@ -1,7 +1,8 @@
 # Data licences and attribution
 
 Checked 2026-11-30 against the code in `src/` and `web/src/` and the research notes in
-`docs/research/`. This is a record of what we use and what each provider asks for. It is not
+`docs/research/`; rows for listed flight routes, resort facts, resort links and search links added
+2026-12-23. This is a record of what we use and what each provider asks for. It is not
 legal advice. Items we could not confirm are listed at the end; they are not settled.
 
 ## Code licence and data licences
@@ -12,7 +13,10 @@ legal advice. Items we could not confirm are listed at the end; they are not set
   outlook) are built from Open-Meteo, Météo-France and our own model; they carry the attribution
   strings shown in the tables. `registry/resorts.json`, `web/public/terrain/*.json` and
   `web/public/logistics/transfers.json` are derived from OpenStreetMap data and are offered under
-  the ODbL (see the next section).
+  the ODbL (see the next section). `web/public/meta/resorts.json` is derived from OpenStreetMap
+  data too and is offered under the ODbL. `registry/routes.json` and
+  `web/public/logistics/routes.json` are adapted from Wikipedia and offered under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ### What ODbL share-alike means for our files
 
@@ -23,13 +27,16 @@ We do this for the files that contain OpenSkiMap/OSM content:
 - `registry/resorts.json` (ski-area names, outlines, lift and run counts, elevations)
 - `web/public/terrain/*.json` (runs and lifts for the 3D view)
 - `web/public/logistics/transfers.json` (road routes over OpenStreetMap data; it carries "© OpenStreetMap contributors (ODbL)" in its `attribution`)
+- `web/public/meta/resorts.json` (heights and counts of runs and lifts per resort, derived from the registry and terrain files; its `attribution` field carries the credit)
 - the resort forecast files `web/public/data/resorts/*.json`, because each embeds the registry
   record (name, position, elevations, outline box, ids). They carry the credit "Resort data ©
   OpenStreetMap contributors (ODbL), via OpenSkiMap" in their `attribution` (checked in
   `web/public/data/resorts/kiroro.json` and set in `src/powder_atlas/export/build.py`). The
   forecast values in them are our own model output on Open-Meteo data (CC BY 4.0).
 
-**We offer the registry, terrain and logistics files under ODbL 1.0.** If you copy or extend them, keep the notice
+**We offer the registry, terrain, resort-facts and road-logistics files under ODbL 1.0** (not the route
+files, which are CC BY-SA 4.0, nor `origins.json`, which is built from public-domain airport data and our
+own estimates). If you copy or extend them, keep the notice
 ("Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org,
 Who's On First, © Mapterhorn") and share your version under the ODbL. The app code and the
 rendered map are not covered by share-alike; they only need the credit. If you reuse a forecast
@@ -58,6 +65,8 @@ field in the JSON files.
 | Source | What we use it for | Where in the repo | Licence | Attribution we show (exact string) | Shown where | Notes and terms |
 |---|---|---|---|---|---|---|
 | OpenSkiMap / OpenSkiData (`tiles.openskimap.org/geojson/*.geojson`), built from OpenStreetMap | Ski-area outlines and elevations (registry); runs and lifts (3D view) | `src/powder_atlas/registry/sources.py`, `src/powder_atlas/terrain/openskimap.py`; outputs `registry/resorts.json`, `web/public/terrain/*.json` | ODbL 1.0 | Map: "Runs and lifts: OpenSkiMap, © OpenStreetMap contributors (ODbL)". Footer: "OpenSkiMap", "OpenSkiData (ODbL)", "© OpenStreetMap contributors". Data files: "Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who's On First, © Mapterhorn" | Map, Footer, About, Data files | Share-alike applies to the derived files (see above). OpenSkiData asks for at most one download per day; we read dumps once and cache. Research 06 §C2, §C6 |
+| OpenSkiMap / OpenStreetMap, counted | Resort facts: heights, lifts by kind, marked run length, difficulty and facing | `src/powder_atlas/meta/`; output `web/public/meta/resorts.json` | ODbL 1.0 | "Resort facts are counted from marked runs and lifts on OpenStreetMap, via OpenSkiMap (© OpenStreetMap contributors, ODbL)." | Resort page, "Resort facts and links", Data file | Built with no network from files already in the repo. Marked runs only; says nothing about off-piste ground or what is open. 3 of 36 resorts have fewer than 10 mapped runs and are marked sparse |
+| Resort, lift company and tourist office websites | Outbound links: website, lift times, webcams, piste map, snow report | `registry/links.json`, `web/public/meta/resorts.json` | Link only, nothing copied | Link text | Resort page | Hand-collected; each of 131 links fetched once on 2026-12-23 by status only (129 answered, 2 refused the check with HTTP 403). Page content and site terms were not reviewed |
 | OpenStreetMap contributors | Same data, via OpenSkiMap and the basemap | as above | ODbL 1.0 | "© OpenStreetMap contributors" (link to openstreetmap.org/copyright) | Footer, Map, About | Research 06 §C6 |
 | Wikidata (`wikidata.org/w/api.php`) | Names (ja/fr), coordinates and elevation hints when building the registry | `src/powder_atlas/registry/sources.py`, `registry/build.py` | CC0 1.0 | None required. The registry build records "Wikidata (CC0 1.0)" among its sources | Data files (registry metadata) | Build-time only, at least 5 s between requests. Research 06 (Wikidata note) |
 | Mapterhorn terrain tiles (`tiles.mapterhorn.com`) | 3D terrain in the browser; also the source of the committed slope-angle PNGs in `web/public/terrain/slope/` | `web/src/config/sources.ts`, `src/powder_atlas/terrain/slope.py` | Mosaic of national elevation models, each with its own licence. Verified from `attribution.json`: Japan GSI (国土地理院 terms), France IGN (Licence Ouverte 2.0), Switzerland swisstopo OGD, Austria BEV (CC BY 4.0), Copernicus GLO-30 as global fallback, others | "Terrain: © Mapterhorn" (link to mapterhorn.com/attribution); footer "Mapterhorn" | Map, Footer, About; slope README | Mapterhorn "does not require but asks" for credit; the per-source credits are on its attribution page. No rate limit stated, hot-linking not addressed, no SLA. Which source covers which resort is not confirmed per resort. Research 06 §A2 |
@@ -69,7 +78,9 @@ field in the JSON files.
 
 | Source | What we use it for | Where in the repo | Licence | Attribution we show (exact string) | Shown where | Notes and terms |
 |---|---|---|---|---|---|---|
-| OurAirports (`airports.csv`, ourairports.com/data) | Gateway and departure-city airport names, coordinates and country for the trip planner | `src/powder_atlas/logistics/airports.py`, `logistics/origins.py`; outputs `web/public/logistics/transfers.json`, `origins.json` | Public domain (the site states it; recalled from the data page, not re-read) | "Airport data: OurAirports (public domain)" | Trip planner page, Data files | Streamed once, only needed rows kept. It has no time zone field; zones are set by hand (per country for gateways, per city for departures). Departure-city flight times are our own estimates from these coordinates, not OurAirports data |
+| OurAirports (`airports.csv`, ourairports.com/data) | Gateway and departure-city airport names, coordinates and country for the trip planner (76 departure cities) | `src/powder_atlas/logistics/airports.py`, `logistics/origins.py`; outputs `web/public/logistics/transfers.json`, `origins.json` | Public domain (the site states it; recalled from the data page, not re-read) | "Airport data: OurAirports (public domain)" | Trip planner page, Data files | Streamed once, only needed rows kept. It has no time zone field; zones are set by hand (per country for gateways, per city for departures). Departure-city flight times are our own estimates from these coordinates, not OurAirports data |
+| English Wikipedia airport articles ("Airlines and destinations" tables) | Which nonstop routes and airlines are listed to our gateways | `registry/routes.json`, `src/powder_atlas/logistics/routes.py`; output `web/public/logistics/routes.json` | CC BY-SA 4.0; both files are shared under it | "Route list adapted from Wikipedia airport articles, CC BY-SA 4.0." with links to the source pages | Trip planner page ("Where the route list comes from"), About, Data file | Read 2026-12-23 and processed (charters, cargo and some legs left out, summer-only rows removed). Not audited against timetables |
+| AeroRoutes, Mainly Miles, Air New Zealand (Japan site), Air Journal | Single published flight times (AeroRoutes, Mainly Miles, Air New Zealand) and winter-season checks (Air Journal) | `registry/routes.json` (`block_min`, `block_source`, `sources`); times also in `web/public/logistics/origins.json` | No reuse licence found. Individual facts only, no text copied | Source links | Trip planner, "Where the route list comes from" | Their terms were not read (unconfirmed). 20 recorded times. A further 149 AeroRoutes flight times were used to fit the flight-time formula; only the fitted constants are in the repo |
 | FOSSGIS OSRM routing (`routing.openstreetmap.de`) over OpenStreetMap data | Free-flow car minutes and km from each gateway to each resort | `src/powder_atlas/logistics/routing.py`; `registry/gateways.json` | Map data ODbL 1.0. Server usage policy of the FOSSGIS service (light, non-commercial use; we send about 220 requests in total, one at a time at least 1.5 s apart, cached). The policy text was not re-read for this record | "© OpenStreetMap contributors (ODbL)" and "Routing: Project OSRM via FOSSGIS (routing.openstreetmap.de)", with a "fix the map" link to openstreetmap.org/fixthemap | Trip planner page, Data files | Never called from the browser. Times ignore traffic, winter conditions and passes closed in winter; 57 rows carry a `check` note |
 | Wikidata | Coordinates of the four Honshu rail stations used as road-leg origins | `src/powder_atlas/logistics/` | CC0 1.0 | None required | Data files | One lookup each |
 
@@ -167,6 +178,13 @@ These are not settled. Do not treat the table as final for them.
 14. **OurAirports "public domain"** is recalled from its data page; confirm the exact wording.
 15. **ECMWF open data terms for the ensemble.** Taken from Open-Meteo's licence page (CC BY 4.0);
     ECMWF's own terms and credit wording were not read.
-16. **Trip planner links.** The three flight-search hand-offs (Google Flights, Skyscanner, Kayak)
-    are plain home-page links with no parameters. Their linking terms were not read, and no
-    affiliate links are used (see item 3).
+16. **Trip planner links.** Google Flights and Skyscanner searches carry the airports and dates, with no
+    affiliate or tracking parameters (see item 3). Neither link format is documented by its site. Their
+    terms were read for linking only, by text search, not a legal read: Google's Flights-specific terms were
+    not read at all. Kayak, Momondo and Trip.com are not linked because their terms forbid deep links.
+17. **Share-alike for the route files.** Releasing `registry/routes.json` and `routes.json` under CC BY-SA 4.0,
+    separate from the ODbL files, has had no legal review. The recorded times and `check` flags in the same
+    files come from other sources.
+18. **Schedule news pages.** AeroRoutes, Mainly Miles, Air New Zealand and Air Journal: no reuse licence was
+    found and their terms were not read. We take single facts and link.
+19. **Official resort links.** The sites' terms on linking were not read.

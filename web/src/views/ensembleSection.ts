@@ -10,6 +10,7 @@ import {
   NO_ENSEMBLE_TEXT,
   outsideRangeCue,
   PAST_DAY_TEXT,
+  plainCaveat,
   powderDayNote,
   probabilityDay,
   rangeText,
@@ -20,6 +21,7 @@ import { getPrefs } from '../lib/prefs';
 import { fmtLength, fmtSnow, localiseText } from '../lib/units';
 import { BAND_WORDS } from '../lib/verdict';
 import { h, setChildren } from '../ui/dom';
+import { fold } from './resortFacts';
 import '../styles/ensemble.css';
 
 export interface EnsembleSection {
@@ -30,6 +32,7 @@ export interface EnsembleSection {
 }
 
 export const ENSEMBLE_TITLE = 'Fresh snow across the forecast runs';
+export const OLD_RUNS_SUMMARY = 'Forecast runs: out of date.';
 
 const inches = (): boolean => getPrefs().units.snow === 'in';
 /** "Runs with 5 cm or more", or the same threshold in inches. */
@@ -81,7 +84,6 @@ export function renderEnsembleBody(file: ProbabilityFile, day: Day, nowMs: numbe
   return h(
     'div',
     { class: 'ensemble-body' },
-    h('p', { class: 'ensemble-lead' }, `The weather model is run ${file.model.members} times, each from slightly different starting conditions. These are the ${file.model.members} forecast runs. When they disagree, the forecast is less settled. When they agree, they can still all be wrong.`),
     h(
       'ul',
       { class: 'ensemble-plain' },
@@ -90,8 +92,8 @@ export function renderEnsembleBody(file: ProbabilityFile, day: Day, nowMs: numbe
         return h('li', null, h('strong', null, `${label(b)}: `), bd ? powderSentence(bd) : 'no forecast-run result.');
       }),
     ),
-    h('p', { class: 'ensemble-diff' }, HOW_DIFFERENT_TEXT),
-    h('p', { class: 'ensemble-caveat' }, localiseText(caveatNote(file))),
+    h('p', { class: 'ensemble-caveat' }, plainCaveat(file.model.members)),
+    h('p', { class: 'ensemble-diff small' }, HOW_DIFFERENT_TEXT),
     fresh ? h('p', { class: 'ensemble-fresh small' }, fresh.line, '.') : null,
     fresh?.warning ? h('p', { class: 'ensemble-stale', role: 'note' }, fresh.warning) : null,
     cue ? h('p', { class: 'ensemble-cue', role: 'note' }, cue) : null,
@@ -126,6 +128,7 @@ export function renderEnsembleBody(file: ProbabilityFile, day: Day, nowMs: numbe
         ),
       ),
       h('p', { class: 'ensemble-def' }, localiseText(powderDayNote(file))),
+      h('p', { class: 'ensemble-note small' }, localiseText(caveatNote(file))),
       h('p', { class: 'ensemble-model small' }, modelLine(file), '.'),
       file.attribution.length > 0 ? h('p', { class: 'ensemble-attr small' }, file.attribution.join(' ')) : null,
     ),
@@ -136,13 +139,34 @@ export function createEnsembleSection(opts: { probability: Promise<ProbabilityFi
   let file: ProbabilityFile | null | undefined;
   let day: Day | undefined;
   const host = h('div', { class: 'ensemble-host' });
-  const el = h('section', { class: 'ensemble', 'aria-labelledby': 'ensemble-heading' }, h('h2', { id: 'ensemble-heading' }, ENSEMBLE_TITLE), host);
+  const f = fold('ensemble-heading', ENSEMBLE_TITLE, 'ensemble-fold');
+  f.body.append(host);
+  const el = h('section', { class: 'ensemble', 'aria-labelledby': 'ensemble-heading' }, f.el);
+
+  /** The one line under the closed heading: the mid mountain's share, or why there is none. */
+  function headline(): string {
+    if (file === undefined || !day) return 'Loading the forecast runs…';
+    if (file === null) return NO_ENSEMBLE_TEXT;
+    if (day.kind === 'past') return PAST_DAY_TEXT;
+    // Old runs: no share out here at all, so a closed section can never pass one off as current.
+    if (ensembleFreshness(file, (opts.now ?? Date.now)())?.warning) return OLD_RUNS_SUMMARY;
+    const pd = probabilityDay(file, day.date);
+    const mid = pd ? bandDay(pd, 'mid') : null;
+    if (!mid) return NO_ENSEMBLE_DAY_TEXT;
+    const share = powderSentence(mid).replace(/^./, (c) => c.toLowerCase()).replace(/\.$/, '');
+    return `Mid mountain: ${share} (a share of ${file.model.members} runs, not a true chance).`;
+  }
 
   function paint(): void {
+    f.sub.textContent = headline();
+    // Redrawn on every day and unit change: what was open stays open.
+    const wasOpen = host.querySelector<HTMLDetailsElement>('.ensemble-more')?.open === true;
     if (file === undefined || !day) return setChildren(host, h('p', { class: 'note', role: 'status' }, 'Loading the forecast runs…'));
     if (file === null) return setChildren(host, h('p', { class: 'note' }, NO_ENSEMBLE_TEXT));
     if (day.kind === 'past') return setChildren(host, h('p', { class: 'note' }, PAST_DAY_TEXT));
     setChildren(host, renderEnsembleBody(file, day, (opts.now ?? Date.now)()));
+    const more = host.querySelector<HTMLDetailsElement>('.ensemble-more');
+    if (more && wasOpen) more.open = true;
   }
 
   paint();

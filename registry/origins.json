@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "comment": "Hand-maintained input for powder_atlas.logistics.origins. Airport name, coordinates and country come from OurAirports by IATA code (never typed here). Time zones are IANA names hand-set per city (OurAirports has no time zone field). Every number in assumptions, gateway_classes, long_haul_hubs, home_to_airport_min and anchors is a hand-set rule of thumb, not a measurement and not a schedule.",
-  "timezone_source": "hand-set per origin city, 2026-12-21 (OurAirports has no time zone field)",
+  "timezone_source": "hand-set per origin city, 2026-12-23 (OurAirports has no time zone field)",
   "groups": [
     {
       "id": "uk-ireland",
@@ -12,16 +12,24 @@
       "label": "Europe"
     },
     {
+      "id": "middle-east",
+      "label": "Middle East"
+    },
+    {
       "id": "asia",
       "label": "Asia"
     },
     {
-      "id": "australia",
-      "label": "Australia"
+      "id": "oceania",
+      "label": "Australia & New Zealand"
     },
     {
       "id": "north-america",
       "label": "North America"
+    },
+    {
+      "id": "other",
+      "label": "South America & Africa"
     },
     {
       "id": "already-there",
@@ -30,12 +38,32 @@
   ],
   "assumptions": {
     "flight_block": {
-      "short_max_km": 2000,
       "short_ground_min": 35,
       "short_speed_kmh": 700,
-      "long_ground_min": 45,
-      "long_speed_kmh": 800,
-      "why": "Rule of thumb: block minutes = ground_min + 60 * km / speed_kmh. Short branch up to short_max_km, long branch beyond. Calibrated by hand on the London anchors (short-haul within 6 min, London-Salt Lake City within 1 min). Not a timetable."
+      "long_ground_min": 50,
+      "long_speed_kmh": 830,
+      "europe_japan_extra_min": 90,
+      "europe_countries": [
+        "AT",
+        "BE",
+        "CH",
+        "CZ",
+        "DE",
+        "DK",
+        "ES",
+        "FI",
+        "FR",
+        "GB",
+        "GR",
+        "IE",
+        "IT",
+        "NL",
+        "NO",
+        "PL",
+        "PT",
+        "SE"
+      ],
+      "why": "Rule of thumb: block minutes = the smaller of (35 + 60*km/700) and (50 + 60*km/830), great-circle km. Plus 90 minutes between Japan and europe_countries (EU, EEA, UK and Switzerland in our lists), whose airlines fly round closed airspace; Turkey is not included. Fitted to published nonstop times. Not a timetable."
     },
     "connection": {
       "extra_min": 150,
@@ -412,7 +440,7 @@
     {
       "id": "sydney",
       "label": "Sydney",
-      "group": "australia",
+      "group": "oceania",
       "country": "AU",
       "timezone": "Australia/Sydney",
       "airports": [
@@ -427,7 +455,7 @@
     {
       "id": "melbourne",
       "label": "Melbourne",
-      "group": "australia",
+      "group": "oceania",
       "country": "AU",
       "timezone": "Australia/Melbourne",
       "airports": [
@@ -498,6 +526,628 @@
       "long_haul_hubs": [
         "JFK"
       ],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "glasgow",
+      "label": "Glasgow",
+      "group": "uk-ireland",
+      "country": "GB",
+      "timezone": "Europe/London",
+      "airports": [
+        "GLA",
+        "PIK"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "madrid",
+      "label": "Madrid",
+      "group": "europe",
+      "country": "ES",
+      "timezone": "Europe/Madrid",
+      "airports": [
+        "MAD"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "rome",
+      "label": "Rome",
+      "group": "europe",
+      "country": "IT",
+      "timezone": "Europe/Rome",
+      "airports": [
+        "FCO",
+        "CIA"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "vienna",
+      "label": "Vienna",
+      "group": "europe",
+      "country": "AT",
+      "timezone": "Europe/Vienna",
+      "airports": [
+        "VIE"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "berlin",
+      "label": "Berlin",
+      "group": "europe",
+      "country": "DE",
+      "timezone": "Europe/Berlin",
+      "airports": [
+        "BER"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "oslo",
+      "label": "Oslo",
+      "group": "europe",
+      "country": "NO",
+      "timezone": "Europe/Oslo",
+      "airports": [
+        "OSL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "helsinki",
+      "label": "Helsinki",
+      "group": "europe",
+      "country": "FI",
+      "timezone": "Europe/Helsinki",
+      "airports": [
+        "HEL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "lisbon",
+      "label": "Lisbon",
+      "group": "europe",
+      "country": "PT",
+      "timezone": "Europe/Lisbon",
+      "airports": [
+        "LIS"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "athens",
+      "label": "Athens",
+      "group": "europe",
+      "country": "GR",
+      "timezone": "Europe/Athens",
+      "airports": [
+        "ATH"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "warsaw",
+      "label": "Warsaw",
+      "group": "europe",
+      "country": "PL",
+      "timezone": "Europe/Warsaw",
+      "airports": [
+        "WAW",
+        "WMI"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "prague",
+      "label": "Prague",
+      "group": "europe",
+      "country": "CZ",
+      "timezone": "Europe/Prague",
+      "airports": [
+        "PRG"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "istanbul",
+      "label": "Istanbul",
+      "group": "europe",
+      "country": "TR",
+      "timezone": "Europe/Istanbul",
+      "airports": [
+        "IST",
+        "SAW"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "dubai",
+      "label": "Dubai",
+      "group": "middle-east",
+      "country": "AE",
+      "timezone": "Asia/Dubai",
+      "airports": [
+        "DXB",
+        "DWC"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "doha",
+      "label": "Doha",
+      "group": "middle-east",
+      "country": "QA",
+      "timezone": "Asia/Qatar",
+      "airports": [
+        "DOH"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "abu-dhabi",
+      "label": "Abu Dhabi",
+      "group": "middle-east",
+      "country": "AE",
+      "timezone": "Asia/Dubai",
+      "airports": [
+        "AUH"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "tel-aviv",
+      "label": "Tel Aviv",
+      "group": "middle-east",
+      "country": "IL",
+      "timezone": "Asia/Jerusalem",
+      "airports": [
+        "TLV"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "riyadh",
+      "label": "Riyadh",
+      "group": "middle-east",
+      "country": "SA",
+      "timezone": "Asia/Riyadh",
+      "airports": [
+        "RUH"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "delhi",
+      "label": "Delhi",
+      "group": "asia",
+      "country": "IN",
+      "timezone": "Asia/Kolkata",
+      "airports": [
+        "DEL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "mumbai",
+      "label": "Mumbai",
+      "group": "asia",
+      "country": "IN",
+      "timezone": "Asia/Kolkata",
+      "airports": [
+        "BOM"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "bengaluru",
+      "label": "Bengaluru",
+      "group": "asia",
+      "country": "IN",
+      "timezone": "Asia/Kolkata",
+      "airports": [
+        "BLR"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "beijing",
+      "label": "Beijing",
+      "group": "asia",
+      "country": "CN",
+      "timezone": "Asia/Shanghai",
+      "airports": [
+        "PEK",
+        "PKX"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "guangzhou",
+      "label": "Guangzhou",
+      "group": "asia",
+      "country": "CN",
+      "timezone": "Asia/Shanghai",
+      "airports": [
+        "CAN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "shenzhen",
+      "label": "Shenzhen",
+      "group": "asia",
+      "country": "CN",
+      "timezone": "Asia/Shanghai",
+      "airports": [
+        "SZX"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "chengdu",
+      "label": "Chengdu",
+      "group": "asia",
+      "country": "CN",
+      "timezone": "Asia/Shanghai",
+      "airports": [
+        "TFU",
+        "CTU"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "kuala-lumpur",
+      "label": "Kuala Lumpur",
+      "group": "asia",
+      "country": "MY",
+      "timezone": "Asia/Kuala_Lumpur",
+      "airports": [
+        "KUL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "jakarta",
+      "label": "Jakarta",
+      "group": "asia",
+      "country": "ID",
+      "timezone": "Asia/Jakarta",
+      "airports": [
+        "CGK"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "manila",
+      "label": "Manila",
+      "group": "asia",
+      "country": "PH",
+      "timezone": "Asia/Manila",
+      "airports": [
+        "MNL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "ho-chi-minh-city",
+      "label": "Ho Chi Minh City",
+      "group": "asia",
+      "country": "VN",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "airports": [
+        "SGN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "hanoi",
+      "label": "Hanoi",
+      "group": "asia",
+      "country": "VN",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "airports": [
+        "HAN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "busan",
+      "label": "Busan",
+      "group": "asia",
+      "country": "KR",
+      "timezone": "Asia/Seoul",
+      "airports": [
+        "PUS"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "fukuoka",
+      "label": "Fukuoka",
+      "group": "asia",
+      "country": "JP",
+      "timezone": "Asia/Tokyo",
+      "airports": [
+        "FUK"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "nagoya",
+      "label": "Nagoya",
+      "group": "asia",
+      "country": "JP",
+      "timezone": "Asia/Tokyo",
+      "airports": [
+        "NGO",
+        "NKM"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "brisbane",
+      "label": "Brisbane",
+      "group": "oceania",
+      "country": "AU",
+      "timezone": "Australia/Brisbane",
+      "airports": [
+        "BNE"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "perth",
+      "label": "Perth",
+      "group": "oceania",
+      "country": "AU",
+      "timezone": "Australia/Perth",
+      "airports": [
+        "PER"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "auckland",
+      "label": "Auckland",
+      "group": "oceania",
+      "country": "NZ",
+      "timezone": "Pacific/Auckland",
+      "airports": [
+        "AKL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "vancouver",
+      "label": "Vancouver",
+      "group": "north-america",
+      "country": "CA",
+      "timezone": "America/Vancouver",
+      "airports": [
+        "YVR"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "toronto",
+      "label": "Toronto",
+      "group": "north-america",
+      "country": "CA",
+      "timezone": "America/Toronto",
+      "airports": [
+        "YYZ"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "montreal",
+      "label": "Montreal",
+      "group": "north-america",
+      "country": "CA",
+      "timezone": "America/Toronto",
+      "airports": [
+        "YUL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "chicago",
+      "label": "Chicago",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/Chicago",
+      "airports": [
+        "ORD",
+        "MDW"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "boston",
+      "label": "Boston",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/New_York",
+      "airports": [
+        "BOS"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "washington",
+      "label": "Washington",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/New_York",
+      "airports": [
+        "IAD",
+        "DCA"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "dallas",
+      "label": "Dallas",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/Chicago",
+      "airports": [
+        "DFW",
+        "DAL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "denver",
+      "label": "Denver",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "America/Denver",
+      "airports": [
+        "DEN"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "honolulu",
+      "label": "Honolulu",
+      "group": "north-america",
+      "country": "US",
+      "timezone": "Pacific/Honolulu",
+      "airports": [
+        "HNL"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "mexico-city",
+      "label": "Mexico City",
+      "group": "north-america",
+      "country": "MX",
+      "timezone": "America/Mexico_City",
+      "airports": [
+        "MEX"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "sao-paulo",
+      "label": "São Paulo",
+      "group": "other",
+      "country": "BR",
+      "timezone": "America/Sao_Paulo",
+      "airports": [
+        "GRU"
+      ],
+      "long_haul_hubs": [],
+      "home_to_airport_min": 60,
+      "local_gateways": []
+    },
+    {
+      "id": "johannesburg",
+      "label": "Johannesburg",
+      "group": "other",
+      "country": "ZA",
+      "timezone": "Africa/Johannesburg",
+      "airports": [
+        "JNB"
+      ],
+      "long_haul_hubs": [],
       "home_to_airport_min": 60,
       "local_gateways": []
     }

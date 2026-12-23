@@ -138,7 +138,7 @@ describe('play the week', () => {
     const days = ['2026-12-22', '2026-12-23', '2026-12-24'].map((date) => ({ date, cells: [], confidence: 'medium' as const }));
     // 20:00 UTC on the 22nd is already the 23rd in Japan.
     const labels = mapFrames(days, 'Asia/Tokyo', new Date('2026-12-22T20:00:00Z')).map((f) => f.label);
-    expect(labels).toEqual(['Tue 22 Dec: past day, an archived forecast', 'Wed 23 Dec: today, forecast, fairly sure', 'Thu 24 Dec: forecast, fairly sure']);
+    expect(labels).toEqual(['Tue 22 Dec: past day, an archived forecast', 'Wed 23 Dec: today, forecast, fairly confident', 'Thu 24 Dec: forecast, fairly confident']);
   });
 });
 

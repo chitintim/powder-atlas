@@ -2,9 +2,10 @@
 .tabbar {
   position: fixed; inset: auto 0 0 0; z-index: 45;
   height: var(--tabbar-h);
+  container-type: inline-size;
   background: var(--color-surface); border-top: 1px solid var(--color-hairline);
 }
-.tabbar-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.tabbar-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
 .tabbar-list li { min-width: 0; }
 .tabbar-link {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1);
@@ -16,7 +17,14 @@
 .tabbar-link:focus-visible { outline-offset: -2px; }
 .tabbar-link[aria-current='page'] { color: var(--color-accent); font-weight: var(--fw-strong); }
 .tabbar-icon { width: var(--sp-5); height: var(--sp-5); flex: none; }
-.tabbar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabbar-label { white-space: nowrap; }
+/* Very large text (the bar is under 12.5 of its own ems wide): two rows of two words, no icons, the same height. */
+@container (max-width: 12.5em) {
+  .tabbar-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabbar-link { height: calc(var(--header-h) / 2); padding: 0; }
+  .tabbar-icon { display: none; }
+  .tabbar-label { white-space: normal; line-height: var(--lh-head); text-align: center; }
+}
 /* While a text field has focus the on-screen keyboard would float the bar over the page. */
 .tabbar.is-typing { display: none; }
 

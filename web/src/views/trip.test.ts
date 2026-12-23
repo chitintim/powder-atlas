@@ -22,7 +22,7 @@ function stubFetch(body: unknown | null) {
 
 async function mount() {
   document.body.innerHTML = '<div id="root"></div>';
-  const view = createTripView({ store: null, now: () => NOW });
+  const view = createTripView({ store: null, now: () => NOW, timeZone: () => 'Europe/London' });
   document.getElementById('root')?.append(view.el);
   await view.ready;
   return { view, root: view.el };
@@ -43,22 +43,23 @@ describe('trip planner page', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the form, the fitting resorts without scores, and the hand-off sentence', async () => {
+  it('shows the form, the fitting resorts without scores, and no links it cannot fill', async () => {
     stubFetch(raw);
     const { root } = await mount();
     expect(root.querySelector('h1')?.textContent).toBe('Trips');
     expect(root.textContent).toContain('Your rules stay in this browser');
     expect(root.querySelector('details > summary')?.textContent).toBe('Assumptions you can change');
-    const fit = [...root.querySelectorAll('.trip-card h4')].map((e) => e.textContent);
+    const fit = [...root.querySelectorAll('.trip-card h3')].map((e) => e.textContent);
     expect(fit).toContain('Chamonix');
     expect(fit).not.toContain('Pass Only');
     expect(root.querySelector('[role="status"][aria-live="polite"]')?.textContent).toMatch(/resorts? fits?\./);
-    expect(root.textContent).toContain('We do not know flight times or prices. Use the windows above when you search.');
-    const links = [...root.querySelectorAll<HTMLAnchorElement>('.trip-links a')];
+    // Every outside flight search is a new tab that tells the other site nothing about the reader.
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('.trip-flights a')];
     expect(links.length).toBeGreaterThanOrEqual(2);
     for (const a of links) {
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
-      expect(new URL(a.href).search).toBe('');
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.textContent).toMatch(/opens (Google Flights|Skyscanner)/);
     }
     expect(root.textContent).toContain('Powder scores describe snow quality only');
     // The excluded list is collapsed and says why.
@@ -131,7 +132,7 @@ const chamonixIndex = (days: OutlookDay[]): IndexResort => ({
 });
 async function mountWith(store: Store | null) {
   document.body.innerHTML = '<div id="root"></div>';
-  const view = createTripView({ store, now: () => NOW });
+  const view = createTripView({ store, now: () => NOW, timeZone: () => 'Europe/London' });
   document.getElementById('root')?.append(view.el);
   await view.ready;
   return view.el;
@@ -145,13 +146,13 @@ describe('trip planner honesty', () => {
     vi.unstubAllGlobals();
   });
 
-  it('states what it does not know about opening dates, near the top, above the form', async () => {
+  it('states once what it does not know about opening dates, above the list', async () => {
     stubFetch(raw);
     const root = await mountWith(null);
-    const caveat = [...root.querySelectorAll('p')].find((p) => p.textContent === SEASON_CAVEAT);
-    expect(SEASON_CAVEAT).toBe('This does not know whether a resort or its lifts are open on your dates. Early and late season, check opening dates.');
-    expect(caveat).toBeDefined();
-    expect((caveat as HTMLElement).compareDocumentPosition(root.querySelector('form') as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const caveat = [...root.querySelectorAll('p')].filter((p) => p.textContent?.includes(SEASON_CAVEAT));
+    expect(SEASON_CAVEAT).toBe('We don’t know if lifts are open on your dates: check opening dates.');
+    expect(caveat).toHaveLength(1);
+    expect((caveat[0] as HTMLElement).compareDocumentPosition(root.querySelector('.trip-list') as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('the default weekend warns about the night-only return and shows the key assumptions on the card', async () => {
@@ -200,8 +201,8 @@ describe('trip planner honesty', () => {
   it('groups by forecast coverage and says what each group covers', async () => {
     stubFetch(raw);
     const root = await mountWith(fakeStore([chamonixIndex([outlook('2026-12-05', 55), outlook('2026-12-06', 12)])]));
-    const heads = [...root.querySelectorAll('h3')].map((e) => e.textContent ?? '');
-    expect(heads[0]).toMatch(/^Forecast covers all 2 ski days \(\d+ resorts?\)\. We are not very sure about any of these days\./);
+    const heads = [...root.querySelectorAll('.trip-grouphead')].map((e) => e.textContent ?? '');
+    expect(heads[0]).toMatch(/^\d+ resorts? (has|have) both ski days forecast\. Forecast: uncertain for all of these days\./);
     expect(heads.some((t) => /^No forecast for these ski days/.test(t))).toBe(true);
   });
 
