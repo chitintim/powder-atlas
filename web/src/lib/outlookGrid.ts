@@ -9,6 +9,7 @@ import { dayParts } from './format';
 import { scoreStep } from './scoreScale';
 import { newSnowText } from './snowLabel';
 import { sureWords } from './compare';
+import { freshBehind } from '../data/types';
 
 export interface GridCell {
   offset: number;
@@ -134,7 +135,7 @@ export function cellName(resortName: string, offset: number, day: OutlookDay | n
   const head = `${resortName}, ${sentenceLabel(offset)}`;
   if (!day) return `${head}: no data.`;
   const step = scoreStep(day.best_score);
-  const reading = readScore(day.class, step.label, day.new_snow_24h_cm);
+  const reading = readScore(day.class, step.label, freshBehind(day));
   const parts: string[] =
     reading.kind === 'unknown'
       ? ['no score', reading.className.toLowerCase()]

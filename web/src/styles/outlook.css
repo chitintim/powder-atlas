@@ -72,3 +72,6 @@
 .og-table td.og-picked { background: var(--color-tint-strong); }
 .og-table .og-today { border-left: 1px solid var(--color-control-border); }
 .og-table thead .og-today { color: var(--color-accent); border-bottom: 2px solid var(--color-accent); }
+
+/* Windy on top: the word in the table, a letter beside the weekday on phones. */
+.og-wind { color: var(--color-wind); font-weight: var(--fw-strong); }

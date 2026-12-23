@@ -94,9 +94,10 @@ describe('hour by hour', () => {
 });
 
 describe('forecast runs', () => {
-  it('never says 10 of 10 short of certainty', () => {
-    expect(powderSentence({ p_powder_day: 0.96, p_rain: 0.97 })).toBe('In nearly all forecast runs, a powder day. Rain in nearly all runs.');
-    expect(powderSentence({ p_powder_day: 0.949, p_rain: 0.949 })).not.toContain('10 of 10');
+  it('never says 10 in 10 or "all" short of certainty', () => {
+    expect(powderSentence({ p_powder_day: 0.96, p_rain: 0.97 })).toBe('9 in 10 forecast runs give a powder day. 9 in 10 have rain.');
+    expect(powderSentence({ p_powder_day: 0.999, p_rain: 0 })).not.toMatch(/all|10 in 10/i);
+    expect(powderSentence({ p_powder_day: 1, p_rain: 1 })).toBe('All forecast runs give a powder day. All runs have rain.');
   });
 });
 

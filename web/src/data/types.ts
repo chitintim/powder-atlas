@@ -73,6 +73,16 @@ export interface OutlookDay {
   headline: string;
   /** Added to the contract later; older files lack it. */
   confidence?: Confidence;
+  /** Modelled powder depth of the best cell, the figure the resort page judges a dry day by. Older files lack it. */
+  best_powder_depth_cm?: number | null;
+}
+
+/**
+ * The figure `readScore` takes for a list row, so a list and the resort page always pick the same word for a day.
+ * Falls back to the new snow for files without the depth.
+ */
+export function freshBehind(day: Pick<OutlookDay, 'best_powder_depth_cm' | 'new_snow_24h_cm'>): number | null {
+  return day.best_powder_depth_cm ?? day.new_snow_24h_cm;
 }
 
 export interface IndexResort {

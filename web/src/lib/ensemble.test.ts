@@ -21,7 +21,7 @@ describe('displayPct', () => {
 
 describe('outsideRangeCue', () => {
   it('says so when the detailed model is above or below the plausible range', () => {
-    expect(outsideRangeCue(38, mid(4, 18))).toBe('The detailed model’s 38\u00a0cm is outside the middle 80 % of the forecast runs (4\u00a0cm to 18\u00a0cm). Treat this day as uncertain.');
+    expect(outsideRangeCue(38, mid(4, 18))).toBe('The detailed model’s 38\u00a0cm is outside the middle 8 in 10 forecast runs (4\u00a0cm to 18\u00a0cm). Treat this day as uncertain.');
     expect(outsideRangeCue(0, mid(4, 18))).toContain('0\u00a0cm is outside');
   });
   it('stays quiet inside the range (ends included, compared in whole cm), and with no value', () => {
@@ -39,25 +39,27 @@ describe('home tag', () => {
   const homeTagText = (d: { p_powder_day: number; display_p_powder_day?: string } | null) => (d ? (runShare(d.p_powder_day, d.display_p_powder_day)?.full ?? null) : null);
   const day = (p: number) => ({ date: '2026-12-02', p_powder_day: p, p_ge_15cm: p, n_members: 51 });
   it('says "N in 10 forecast runs" from 5 % up and hides "< 5 %" and missing days', () => {
-    expect(homeTagText(day(0.2549))).toBe('In 3 of 10 forecast runs, a powder day (mid mountain)');
-    expect(homeTagText(day(0.9))).toBe('In 9 of 10 forecast runs, a powder day (mid mountain)');
-    expect(homeTagText(day(0.99))).toBe('Nearly all forecast runs give a powder day (mid mountain)');
-    expect(homeTagText(day(0.06))).toBe('In 1 of 10 forecast runs, a powder day (mid mountain)');
+    // Whole tenths, rounded down, the same rule as summary.json and the "Next snow" card.
+    expect(homeTagText(day(0.2549))).toBe('2 in 10 forecast runs give a powder day (mid mountain)');
+    expect(homeTagText(day(0.9))).toBe('9 in 10 forecast runs give a powder day (mid mountain)');
+    expect(homeTagText(day(0.99))).toBe('9 in 10 forecast runs give a powder day (mid mountain)');
+    expect(homeTagText(day(0.06))).toBeNull();
+    expect(homeTagText(day(1))).toBe('All forecast runs give a powder day (mid mountain)');
     expect(homeTagText(day(0.0245))).toBeNull();
     expect(homeTagText(day(0))).toBeNull();
     expect(homeTagText(null)).toBeNull();
   });
-  it('uses the index’s own display string when it has one, and its "< 5 %" hides the tag', () => {
-    expect(homeTagText({ ...day(0.2549), display_p_powder_day: '30 %' })).toBe('In 3 of 10 forecast runs, a powder day (mid mountain)');
-    expect(homeTagText({ ...day(0.5), display_p_powder_day: '< 5 %' })).toBeNull();
+  it('reads the raw share, not the 5 % display string, so a list and a resort page cannot differ', () => {
+    expect(homeTagText({ ...day(0.2549), display_p_powder_day: '30 %' })).toBe('2 in 10 forecast runs give a powder day (mid mountain)');
+    expect(homeTagText({ ...day(0.5294), display_p_powder_day: '55 %' })).toBe('5 in 10 forecast runs give a powder day (mid mountain)');
   });
   it('never says a bare "chance" or "probability", and never uses the old model words', () => {
     expect(homeTagText(day(0.4)) ?? '').not.toMatch(/chance|probabilit|ensemble|member|band/i);
   });
   it('runShare gives a short form for chips', () => {
-    expect(runShare(0.35)?.short).toBe('powder day in 4 of 10 runs');
-    expect(runShare(0.35)?.tenths).toBe(4);
-    expect(runShare(0.97)?.short).toBe('powder day in nearly all runs');
+    expect(runShare(0.35)?.short).toBe('powder day: 3 in 10 runs');
+    expect(runShare(0.35)?.tenths).toBe(3);
+    expect(runShare(0.97)?.short).toBe('powder day: 9 in 10 runs');
     expect(runShare(0.01)).toBeNull();
   });
 });
@@ -86,8 +88,8 @@ describe('text helpers', () => {
   it('formats thousands, ranges, the model line and the definition', () => {
     expect(thousands(1181)).toBe('1,181');
     expect(thousands(850)).toBe('850');
-    expect(rangeText('typical 12 cm, plausible range 4-25 cm')).toBe('typical 12 cm, middle 80 % of runs 4–25 cm');
-    expect(rangeText('typical 12 cm, middle 80 % of members 4-25 cm')).toBe('typical 12 cm, middle 80 % of runs 4–25 cm');
+    expect(rangeText('typical 12 cm, plausible range 4-25 cm')).toBe('typical 12 cm, middle 8 in 10 runs 4–25 cm');
+    expect(rangeText('typical 12 cm, middle 80 % of members 4-25 cm')).toBe('typical 12 cm, middle 8 in 10 runs 4–25 cm');
     expect(modelLine(file)).toBe('51 forecast runs from ECMWF, about 25 km grid');
     expect(powderDayNote(file)).toMatch(/^A powder day here means 15 cm or more of new snow.*under 1 mm of rain at that height\.$/);
   });

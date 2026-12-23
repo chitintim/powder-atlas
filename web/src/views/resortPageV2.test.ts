@@ -89,9 +89,9 @@ describe('the order of the page', () => {
     expect(hero.querySelector('.resort-actions button.fav-btn')?.getAttribute('aria-pressed')).toBe('false');
     expect(hero.querySelector('.resort-actions button.resort-share')?.textContent).toBe('Share');
     expect(hero.querySelector('.resort-actions a.resort-compare')?.textContent).toBe('Compare');
-    expect([...hero.querySelectorAll('.resort-depths dt')].map((n) => n.textContent)).toEqual(['New snow', 'Modelled powder at the best spot', 'Snow on the ground']);
+    expect([...hero.querySelectorAll('.resort-depths dt')].map((n) => n.textContent)).toEqual(['New snow, mid mountain', 'Modelled powder at the best spot', 'Snow on the ground']);
     expect(hero.querySelector('.resort-depths dd')?.textContent).toMatch(/by 09:00$|by 09:00, forecast$|not available/);
-    expect(hero.querySelector('.resort-snow-note')?.textContent).toContain('24 hours to 09:00');
+    expect(root.querySelector('.resort-day-notes .resort-snow-note')?.textContent).toContain('24 hours to 09:00');
     expect(hero.querySelector('.resort-score .score-chip')?.textContent).toMatch(/^\d+$/);
     expect(hero.querySelector('.resort-score .score-word')?.textContent).toBeTruthy();
     expect(hero.querySelectorAll('.score-legend')).toHaveLength(1);

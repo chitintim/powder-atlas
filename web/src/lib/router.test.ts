@@ -97,3 +97,16 @@ describe('new routes and absolute dates', () => {
     }
   });
 });
+
+describe('home choices in the address', () => {
+  it('reads the sort, the weekend and the map, and ignores what it does not know', () => {
+    expect(parseHash('#/?sort=3')).toEqual({ name: 'home', region: null, day: null, sort: '3' });
+    expect(parseHash('#/?weekend=1&map=today')).toEqual({ name: 'home', region: null, day: null, weekend: true, map: 'today' });
+    expect(parseHash('#/?sort=7&weekend=yes&map=7')).toEqual({ name: 'home', region: null, day: null });
+    expect(parseHash('#/?sort=chance&map=')).toEqual({ name: 'home', region: null, day: null });
+  });
+  it('writes them after the date and round-trips', () => {
+    for (const h of ['#/?sort=5', '#/?weekend=1', '#/?map=score', '#/?region=french-alps&date=2026-12-24&sort=3&map=5']) expect(buildHash(parseHash(h))).toBe(h);
+    expect(buildHash({ name: 'home', region: null, day: null })).toBe('#/');
+  });
+});

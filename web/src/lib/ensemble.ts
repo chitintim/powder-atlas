@@ -26,30 +26,41 @@ export function indexDay(index: ProbabilityIndex, resortId: string, date: string
   return index.resorts[resortId]?.find((d) => d.date === date) ?? null;
 }
 
-/** The plain share behind a powder-day chance: "4 of 10 forecast runs", or null below 5 % (the pipeline's own "< 5 %"). */
+/**
+ * The one way of saying a share of the forecast runs, everywhere on the site: whole tenths, rounded down (as
+ * summary.json's `in_10`), so 0.49 is never "5 in 10" and 10 means every run.
+ */
+export function inTen(share: number): number {
+  return share >= 1 ? 10 : Math.max(0, Math.floor(share * 10 + 1e-9));
+}
+
+/** "7 in 10", "all" only when every run, "fewer than 1 in 10" below a tenth. */
+export function inTenWords(share: number): string {
+  const n = inTen(share);
+  return n === 10 ? 'all' : n === 0 ? 'fewer than 1 in 10' : `${n} in 10`;
+}
+
+/** The plain share behind a powder-day tag, or null below one run in ten. */
 export interface RunShare {
   /** Whole tenths, 1 to 10: how many of 10 forecast runs give a powder day. */
   tenths: number;
-  /** "powder day in 4 of 10 runs" */
+  /** "powder day: 4 in 10 runs" */
   short: string;
-  /** "4 of 10 runs": for a narrow table cell */
+  /** "4 in 10 runs": for a narrow table cell */
   cell: string;
-  /** "In 4 of 10 forecast runs, a powder day (mid mountain)" */
+  /** "4 in 10 forecast runs give a powder day (mid mountain)" */
   full: string;
 }
 
-/** The pipeline's rounded figure ("30 %") when it gives one, else the fraction. */
-export function shareOf(p: number, display?: string): number {
-  const m = /^(\d+) %$/.exec(display ?? '');
-  return m ? Number(m[1]) / 100 : p;
-}
-
-export function runShare(p: number, display?: string): RunShare | null {
-  const shown = display ?? displayPct(p);
-  if (shown === '< 5 %' || !Number.isFinite(p)) return null;
-  if (shown === '> 95 %' || p >= 0.95) return { tenths: 10, short: 'powder day in nearly all runs', cell: 'nearly all runs', full: 'Nearly all forecast runs give a powder day (mid mountain)' };
-  const n = Math.min(9, Math.max(1, Math.round(shareOf(p, display) * 10)));
-  return { tenths: n, short: `powder day in ${n} of 10 runs`, cell: `${n} of 10 runs`, full: `In ${n} of 10 forecast runs, a powder day (mid mountain)` };
+/** From the raw share, never the pipeline's 5 % display string, so lists and resort pages say the same number. */
+// The second argument is accepted and ignored: callers still pass the display string.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function runShare(p: number, _display?: string): RunShare | null {
+  const n = Number.isFinite(p) ? inTen(p) : 0;
+  if (n === 0) return null;
+  const words = inTenWords(p);
+  const who = words === 'all' ? 'All' : words;
+  return { tenths: n, short: `powder day: ${words} runs`, cell: `${words} runs`, full: `${who} forecast runs give a powder day (mid mountain)` };
 }
 
 export const STALE_ENSEMBLE_HOURS = 18;
@@ -96,7 +107,7 @@ export function outsideRangeCue(deterministicCm: number | null | undefined, mid:
   if (det >= lo && det <= hi) return null;
   const gap = det < lo ? lo - det : det - hi;
   if (gap < 3 && Math.max(det, hi) < 5) return null;
-  return `The detailed model’s ${fmtSnow(det)} is outside the middle 80 % of the forecast runs (${fmtSnow(lo)} to ${fmtSnow(hi)}). Treat this day as uncertain.`;
+  return `The detailed model’s ${fmtSnow(det)} is outside the middle 8 in 10 forecast runs (${fmtSnow(lo)} to ${fmtSnow(hi)}). Treat this day as uncertain.`;
 }
 
 export function midNewSnow(bands: readonly BandSummary[]): number | null {
@@ -131,5 +142,5 @@ export function thousands(n: number): string {
 
 /** "typical 12 cm, middle 80 % of runs 4-25 cm" with a proper dash between the numbers. Older files say "plausible range". */
 export function rangeText(display: string): string {
-  return display.replace(/plausible range|middle 80 % of members/i, 'middle 80 % of runs').replace(/(\d)-(\d)/, '$1–$2');
+  return display.replace(/plausible range|middle 80 % of (members|runs)/i, 'middle 8 in 10 runs').replace(/(\d)-(\d)/, '$1–$2');
 }

@@ -449,6 +449,7 @@ for (const id of IDS) {
       return {
         date: day.date, kind: day.kind, best_score: best.score, best_cell: { band: best.band, aspect: best.aspect },
         class: best.class, confidence: day.confidence, new_snow_24h_cm: mid.new_snow_24h_cm, headline: day.headline,
+        best_powder_depth_cm: best.powder_depth_cm,
       };
     }),
   });
@@ -538,6 +539,17 @@ IDS.forEach((id, ri) => {
       }),
     };
   });
+  // Shares of runs with 5 cm or more, set by hand so the "next snow" card shows its states (index 0 is today):
+  // kiroro a two-day stretch and a later marginal one that runs to the end, chamonix almost nothing.
+  const fivePlus = { kiroro: { 1: 0.941, 2: 0.863, 5: 0.549, 6: 0.647 }, chamonix: { 1: 0.039, 4: 0.02 } }[id] ?? {};
+  for (const [i, v] of Object.entries(fivePlus)) {
+    const m = days[i].per_band[1];
+    m.p_ge_5cm = v;
+    m.p_ge_15cm = Math.min(m.p_ge_15cm, v);
+    m.p_ge_30cm = Math.min(m.p_ge_30cm, m.p_ge_15cm);
+    m.p_powder_day = Math.min(m.p_powder_day, m.p_ge_15cm);
+    for (const k of ['p_ge_5cm', 'p_ge_15cm', 'p_ge_30cm', 'p_powder_day']) m.display[k] = dispPct(m[k]);
+  }
   const file = {
     schema_version: 1, resort_id: id, generated_at: GENERATED_AT, fetched_at: GENERATED_AT,
     model: { id: 'ecmwf_ifs025_ensemble', members: N_MEMBERS, resolution_km: 25.0, provider: 'SAMPLE DATA (synthetic), not ECMWF', grid_cell_elevation_m: rf.bands[1].elevation_m },
@@ -552,3 +564,102 @@ writeFileSync(
   `${JSON.stringify({ schema_version: 1, generated_at: GENERATED_AT, fetched_at: GENERATED_AT, model: 'ecmwf_ifs025_ensemble', band: 'mid', note: 'SAMPLE DATA (synthetic). Mid band.', resorts: probIndex })}\n`,
 );
 console.log('probability:', IDS.join(', '));
+
+// ---- the all-resorts summary file (SAMPLE DATA), built from the sample index and ensemble files ----
+// The four sample resorts have their own states (a stretch, a marginal one later, nothing with some runs, almost nothing,
+// no forecast runs and a stale forecast). The extra "sample-..." entries are no resort of the index: they hold the states
+// the four cannot (one day with our forecast below the range, two days above it, a long stretch).
+const round1 = (x) => Math.round(x * 10) / 10;
+const down5 = (x) => Math.floor(x / 5) * 5;
+const up5 = (x) => Math.ceil(x / 5) * 5;
+
+/** The pipeline's definition: from tomorrow, days in a row on which at least half the runs have 5 cm or more. */
+function stretchesOf(days, hasRuns, ranges) {
+  if (!hasRuns) return { status: 'unavailable', n_runs: null, first_day: null, checked_to: null, share_runs_any_day: null, list: [] };
+  const checked = days.slice(1);
+  const last = checked.at(-1).date;
+  const groups = [];
+  let open = false;
+  for (const d of checked) {
+    const on = d.p_5cm >= 0.5;
+    if (on && open) groups.at(-1).push(d);
+    else if (on) groups.push([d]);
+    open = on;
+  }
+  const list = groups.map((g, i) => {
+    const shares = g.map((d) => d.p_5cm);
+    const short = g.length <= 3;
+    const main = round1(sum(g.map((d) => d.new_snow_cm)));
+    const [lo, hi] = ranges?.[i] ?? [down5(main * 0.5), up5(main * 1.5) + 5];
+    return {
+      start_date: g[0].date, end_date: g.at(-1).date, n_days: g.length, open_end: g.at(-1).date === last,
+      min_day_share: Math.min(...shares), max_day_share: Math.max(...shares),
+      total_p10_cm: short ? lo : null, total_p90_cm: short ? hi : null,
+      share_total_15cm: short ? share(main >= 15 ? 0.6 : 0.2) : null, main_total_cm: short ? main : null,
+    };
+  });
+  const any = share(Math.min(1, Math.max(...checked.map((d) => d.p_5cm)) * 1.2));
+  return { status: list.length ? 'found' : 'none', n_runs: N_MEMBERS, first_day: checked[0].date, checked_to: last, share_runs_any_day: any, list };
+}
+
+function summaryResort(entry) {
+  const rf = builtFiles[entry.id];
+  const from = entry.outlook.findIndex((o) => o.kind === 'today');
+  const outlook = entry.outlook.slice(from, from + 7);
+  const hasRuns = entry.id !== 'hakuba';
+  const runs = hasRuns ? JSON.parse(readFileSync(join(outDir, 'probability', `${entry.id}.json`), 'utf8')).days : [];
+  const days = outlook.map((o) => {
+    const mid = runs.find((r) => r.date === o.date)?.per_band[1];
+    const top = rf.days.find((d) => d.date === o.date).bands_summary.find((b) => b.band === 'top');
+    const q = mid?.new_snow_cm;
+    const main = o.new_snow_24h_cm;
+    return {
+      date: o.date, new_snow_cm: main, p10: q?.p10 ?? null, p50: q?.p50 ?? null, p90: q?.p90 ?? null,
+      p_5cm: mid?.p_ge_5cm ?? null, p_powder_day: mid?.p_powder_day ?? null, p_15cm: mid?.p_ge_15cm ?? null,
+      main_outside_range: q ? main <= q.p10 - 1 || main >= q.p90 + 1 : null,
+      wind_max_top_kmh: top.wind_max_kmh, score: o.best_score, class: o.class,
+    };
+  });
+  const total = (n) => (days.length >= n ? round1(sum(days.slice(0, n).map((d) => d.new_snow_cm))) : null);
+  // The flag is invented for one day, so the page that shows it can be developed.
+  const sunny = days.slice(0, 3).map((d, i) => ({
+    date: d.date, flag: entry.id === 'kiroro' && i === 0, new_snow_cm: d.new_snow_cm,
+    morning_cloud_pct: entry.id === 'kiroro' && i === 0 ? 20 : 80, morning_wind_top_kmh: 15,
+  }));
+  return {
+    status: rf.status === 'stale' ? 'stale' : 'ok', ensemble: hasRuns ? 'ok' : 'missing', mid_elevation_m: entry.elevation.mid_m, days,
+    totals: { next_3_days_cm: total(3), next_7_days_cm: total(7) },
+    stretches: stretchesOf(days, hasRuns),
+    sunny_powder: sunny,
+  };
+}
+
+/** A made-up week for one state: `p5` and `main` for today and the six days after. */
+function sampleState(t, p5, main, ranges) {
+  const days = p5.map((p, i) => ({
+    date: addDays(t, i), new_snow_cm: main[i], p10: round1(main[i] * 0.6), p50: main[i], p90: round1(main[i] * 1.6 + 1),
+    p_5cm: share(p), p_powder_day: share(p >= 0.9 && main[i] >= 15 ? 0.63 : 0), p_15cm: share(main[i] >= 15 ? 0.7 : 0),
+    main_outside_range: false, wind_max_top_kmh: 20, score: 22, class: 'powder',
+  }));
+  return { status: 'ok', ensemble: 'ok', mid_elevation_m: 1000, days, stretches: stretchesOf(days, true, ranges), sunny_powder: [] };
+}
+
+const sampleToday = indexResorts[0].outlook.find((o) => o.kind === 'today').date;
+const extraStates = {
+  'sample-one-day-below': sampleState(sampleToday, [0, 1, 0.2, 0, 0, 0, 0], [0, 8, 1, 0, 0, 0, 0], [[10, 25]]),
+  'sample-two-days-above': sampleState(sampleToday, [0.9, 0.2, 0.92, 0.9, 0, 0, 0], [8, 1, 30, 22, 0, 0, 0], [[20, 45]]),
+  'sample-long': sampleState(sampleToday, [0, 0.96, 0.86, 0.6, 0.94, 0.98, 0.8], [0, 14, 7.6, 5.2, 27, 31.6, 9]),
+};
+
+const summary = {
+  schema_version: 1,
+  generated_at: GENERATED_AT,
+  source_generated_at: { forecast: GENERATED_AT, ensemble: GENERATED_AT },
+  source_fetched_at: { forecast: GENERATED_AT, ensemble: GENERATED_AT },
+  height: 'mid',
+  method: ['SAMPLE DATA: invented for development, not a forecast.'],
+  caveats: ['SAMPLE DATA: invented for development.', 'Not avalanche information.'],
+  resorts: { ...Object.fromEntries(indexResorts.map((e) => [e.id, summaryResort(e)])), ...extraStates },
+};
+writeFileSync(join(outDir, 'summary.json'), `${JSON.stringify(summary)}\n`);
+console.log('summary:', IDS.join(', '));

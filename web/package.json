@@ -13,7 +13,8 @@
     "sample-data": "node scripts/make-sample-data.mjs",
     "check-dist": "node scripts/check-dist.mjs",
     "validate-data": "vitest run src/data/realData.test.ts",
-    "css-audit": "node scripts/css-audit.mjs"
+    "css-audit": "node scripts/css-audit.mjs",
+    "check-consistency": "node scripts/check-consistency.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

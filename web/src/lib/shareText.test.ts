@@ -68,3 +68,14 @@ describe('the share text', () => {
     expect(resortClock('2026-12-23T07:00:00Z', 'America/Denver')).toBe('Wed 23 Dec 00:00');
   });
 });
+
+describe('the next-snow line', () => {
+  const line = 'Next snow in the forecast runs: Sat 26 Dec. All runs have 5 cm or more. Most runs: 10 to 25 cm from 09:00 Fri to 09:00 Sat, mid mountain. Our main forecast: about 8 cm. Not a true chance.';
+  it('goes before the caveat, six lines at most, and is left out when there is none', () => {
+    const lines = shareText(input({ nextSnow: line }))!.split('\n');
+    expect(lines).toHaveLength(6);
+    expect(lines[2]).toBe(line);
+    expect(lines[4]).toMatch(/^Forecast made /);
+    expect(shareText(input({ nextSnow: null }))!.split('\n')).toHaveLength(5);
+  });
+});

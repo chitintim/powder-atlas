@@ -6,15 +6,25 @@
 .home .page-head .av-notice { margin: 0; }
 .home-controls { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-3); min-width: 0; }
 .home-controls .controls { margin: 0; align-items: stretch; }
-.home-controls .day-strip-wrap { flex: 1 1 100%; }
+.home-controls .day-strip-wrap { flex: 1 1 100%; min-width: 0; }
+/* "This weekend" heads the day strip. */
+.home-strip-row { display: flex; gap: var(--sp-2); align-items: stretch; min-width: 0; }
+.home-strip-row[hidden] { display: none; }
+.home-strip-row .controls { flex: 1; min-width: 0; }
+.home-weekend { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--color-control-border); border-radius: var(--r-control); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-strong); line-height: var(--lh-head); cursor: pointer; }
+.home-weekend[aria-pressed='true'] { background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); border-color: var(--color-accent); color: var(--color-accent); }
+.home-weekend:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.home-sort-note { margin: 0; font-size: var(--fs-xs); color: var(--color-muted); line-height: var(--lh-body); max-width: var(--prose); }
+.home-sort-note[hidden] { display: none; }
+.home-map-sort-note { display: none; }
 .region-chips { position: relative; display: flex; flex-wrap: nowrap; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding-block: var(--sp-1); }
 .region-chips::-webkit-scrollbar { display: none; }
 .region-chips .chip-btn { flex: none; white-space: nowrap; }
 /* One line: the region select takes what the view switch leaves. */
 .home-line { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
-.home-region-host { flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); }
+.home-region-host { flex: 1 1 8rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); }
 .home-region-label { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--color-muted); }
-.home-region { flex: 1 1 6rem; min-width: 0; padding: 0 var(--sp-2); font-size: var(--fs-sm); text-overflow: ellipsis; }
+.home-region { flex: 1 1 5rem; min-width: 0; padding: 0 var(--sp-2); font-size: var(--fs-sm); text-overflow: ellipsis; }
 .home-chips .region-chips { padding-block: 0; }
 .home-chips .chip-btn:focus-visible { outline-offset: -2px; }
 
@@ -57,22 +67,42 @@
 /* On a phone the map takes the place of the answer card and the list, right under the switch. */
 @media (max-width: 59.99rem) {
   .home.is-map .home-answer, .home.is-map .list-pane, .map-pane .skip-inline { display: none; }
+  /* The sort orders the list: with the list away it is put away too, and the day strip stays for the map. */
+  .home.is-map .home-sort-host, .home.is-map .home-sort-note[id='home-sort-note'], .home.is-map .home-day-off { display: none; }
+  .home.is-map .home-strip-row[hidden] { display: flex; }
+  .home.is-map .home-map-sort-note { display: block; }
 }
 .map-pane > h2 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--color-muted); }
 .map-body { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; flex: 1; }
-.map { height: 22rem; border-radius: var(--r-surface); background: var(--color-tint); overflow: hidden; flex: none; }
+.map { height: 28rem; border-radius: var(--r-surface); background: var(--color-tint); overflow: hidden; flex: none; }
 .map[hidden] { display: none; }
 .home .av-notice a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .skip-inline { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--fs-sm); }
 .map-marker {
-  width: var(--sp-6); height: var(--sp-6); padding: 0; border-radius: var(--r-pill);
+  width: var(--tap); height: var(--tap); padding: 0; border-radius: var(--r-pill);
   border: 2px solid var(--color-on-map);
   font: var(--fw-strong) var(--fs-sm) / 1 var(--font-sans); font-variant-numeric: lining-nums tabular-nums; cursor: pointer;
 }
-/* A touch target of 48 px around the 32 px marker (the library already positions the marker, so the pseudo-element fills it). */
-.map-marker::after { content: ''; position: absolute; inset: calc(-1 * var(--sp-2)); }
-.map-marker.is-highlighted { transform: scale(1.25); outline: 3px solid var(--color-accent); outline-offset: 2px; }
-.map-marker.is-nodata { background: var(--color-surface); color: var(--color-muted); }
+.map-marker.is-snow, .map-marker.is-nodata { background: var(--color-surface); color: var(--color-text); border-color: var(--color-control-border); }
+.map-marker.is-snow { font-size: var(--fs-xs); }
+.map-marker.is-nodata { color: var(--color-muted); }
+.map-marker.is-highlighted, .map-bubble.is-highlighted { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.map-bubble { display: flex; flex-direction: column; align-items: center; min-height: var(--tap); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--color-control-border); border-radius: var(--r-control); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-xs); line-height: var(--lh-head); white-space: nowrap; cursor: pointer; }
+.home-map-choices { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.home-map-spans { min-width: 0; max-width: 100%; }
+.home-map-spans[hidden] { display: none; }
+.home-map-choices .seg-wrap { min-width: 0; max-width: 100%; }
+.home-map-spans .region-chips { flex-wrap: wrap; overflow: visible; }
+.home-map-spans .chip-btn { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; }
+.home-map-areas { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.home-map-areas .btn { min-height: var(--tap); }
+.home-map-card { padding: var(--sp-3); border-radius: var(--r-surface); background: var(--color-surface); box-shadow: var(--shadow-card); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+.home-map-card p, .home-map-card h3 { margin: 0; }
+.home-map-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); width: 100%; }
+.home-map-card-day { font-size: var(--fs-xs); color: var(--color-muted); }
+.home-map-card-open { display: inline-flex; align-items: center; min-height: var(--tap); min-width: var(--tap); }
+.home-map-figures { font-size: var(--fs-sm); padding-left: var(--sp-5); }
+.home-map-figures a { display: inline-flex; align-items: center; min-height: var(--tap); }
 
 /* A row: score tile and word beside name, region and new snow; the sentence and the small facts below, full width. */
 .rank-list { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
@@ -105,6 +135,18 @@
 .rank-item.is-linked .rank-link { outline: 2px solid var(--color-accent); outline-offset: 0; }
 .rank-item.is-nodata .rank-link { background: var(--color-tint); box-shadow: none; }
 .rank-meta { font-size: var(--fs-sm); }
+.rank-figure { font-size: var(--fs-sm); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.rank-next { font-size: var(--fs-xs); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.rank-better { font-size: var(--fs-sm); }
+.weekend-days { display: flex; gap: var(--sp-2); }
+.weekend-day { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-width: var(--tap); max-width: 4.5rem; text-align: center; font-size: var(--fs-xs); line-height: var(--lh-head); }
+.weekend-day .score-tile { width: auto; }
+.weekend-wd { font-weight: var(--fw-strong); color: var(--color-muted); }
+.weekend-mark { color: var(--color-muted); }
+.weekend-day.is-past .score-tile { filter: grayscale(1); }
+.rank-item.is-weekend .rank-name { padding-right: 0; }
+.rank-item.is-weekend .rank-top { padding-right: var(--sp-6); }
+.rank-item.is-weekend .rank-main { flex-basis: 6rem; }
 .rank-item.is-nodata .rank-meta { color: var(--color-muted); }
 /* Inside the answer card a row is flat: no card inside a card. */
 .home-answer-item .rank-link { padding: var(--sp-2) 0; background: none; box-shadow: none; border-radius: var(--r-control); }
@@ -118,7 +160,9 @@
   .list-pane { overflow-y: auto; padding-right: var(--sp-2); }
   .map-pane { display: flex; order: 0; }
   .home-switch-map { display: none; }
-  .map { flex: 1; height: auto; min-height: 0; }
+  .map-pane { overflow-y: auto; }
+  .map { flex: 1 0 auto; height: auto; min-height: 24rem; }
+  .map-body { flex: 1 0 auto; }
 }
 
 .home-also { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }

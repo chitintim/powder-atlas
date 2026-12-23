@@ -16,6 +16,7 @@ import { keepFocus } from '../ui/keepFocus';
 import { renderDataAge } from './dataAge';
 import { RESORTS_TITLE } from './titles';
 import type { View, ViewContext } from './types';
+import { freshBehind } from '../data/types';
 
 /** "3 resorts", "1 resort". */
 export function countText(n: number, total: number, query: string): string {
@@ -40,7 +41,7 @@ export function createResortsView(ctx: ViewContext, initial: { q: string | null 
   function row(r: IndexResort): HTMLElement {
     const day = outlookAt(r.outlook, 0);
     const step = day ? scoreStep(day.best_score) : null;
-    const reading = day && step ? readScore(day.class, step.label, day.new_snow_24h_cm) : null;
+    const reading = day && step ? readScore(day.class, step.label, freshBehind(day)) : null;
     const known = day !== null && reading?.kind !== 'unknown';
     const snow = day && known && day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 0.5 ? ` · ${newSnowText(Math.round(day.new_snow_24h_cm), { forecast: isStillForecast(day.date, r.timezone, new Date((ctx.now ?? Date.now)())) })}` : '';
     const tile =

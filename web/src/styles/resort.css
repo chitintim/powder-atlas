@@ -2,12 +2,15 @@
 /* hero: the score, then the three snow depths, each on its own labelled line */
 .resort-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-2); }
 .resort-score-sub { font-size: var(--fs-sm); color: var(--color-muted); }
-.resort-depths { margin: 0; max-width: var(--prose); }
+.resort-depths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-3); margin: 0; max-width: var(--prose); }
+.resort-depths [data-depth='new'] { grid-column: 1 / -1; }
 .resort-depths div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); padding: var(--sp-1) 0; border-top: 1px solid var(--color-hairline); }
 .resort-depths dt { font-size: var(--fs-sm); color: var(--color-muted); }
 .resort-depths dd { margin: 0; font-weight: var(--fw-medium); }
-.resort-doubt { margin: var(--sp-1) 0 0; }
-.resort-doubt a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.resort-doubt { margin: 0; max-width: var(--prose); }
+.resort-day-notes { margin-bottom: var(--sp-1); }
+.resort-ground-note { margin: var(--sp-1) 0 0; max-width: var(--prose); color: var(--color-muted); }
+.resort-doubt a { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: calc(-1 * var(--sp-3)); }
 
 /* The week strip: two short lines a day. */
 .resort-week .day-btn { display: flex; flex-direction: column; justify-content: center; gap: 0; }
@@ -55,7 +58,7 @@
   border-bottom: 1px solid var(--color-hairline);
 }
 /* The jump chips wrap instead of scrolling, so the day strip is the only sideways scroller on the page. */
-.resort-chips { margin-bottom: var(--sp-3); }
+.resort-chips { margin-bottom: var(--sp-2); }
 .subbar-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .subbar-chips .chip-link { flex: none; min-height: var(--tap); min-width: var(--tap); justify-content: center; padding: 0 var(--sp-2); font-size: var(--fs-xs); }
 
@@ -70,8 +73,8 @@
 .resort-share-status:empty { display: none; }
 .resort-hero .resort-verdict { font-size: var(--fs-md); margin: var(--sp-2) 0 var(--sp-1); }
 .resort-sure { margin: 0; max-width: var(--prose); font-size: var(--fs-sm); }
-.resort-facts { margin-bottom: var(--sp-4); }
-.resort-facts p { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); color: var(--color-muted); }
+.resort-facts { margin-bottom: var(--sp-3); }
+.resort-facts p { margin: 0; font-size: var(--fs-sm); color: var(--color-muted); }
 
 /* where on the mountain */
 .resort-best { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--color-text); }
@@ -106,8 +109,8 @@
 .summary-table th, .summary-table td { padding: var(--sp-1) var(--sp-2); }
 
 /* spoilers, why, data */
-.resort-spoiler-list { margin: 0 0 var(--sp-3); padding-left: var(--sp-5); max-width: var(--prose); }
-.resort-spoiler-list li { margin: var(--sp-2) 0; }
+.resort-spoiler-list { margin: 0 0 var(--sp-2); padding-left: var(--sp-5); max-width: var(--prose); }
+.resort-spoiler-list li { margin: var(--sp-1) 0; }
 .resort-spoilers-none { margin: 0 0 var(--sp-3); }
 .resort-spoilers-note, .resort-spoilers-rules, .resort-spoilers-scope { color: var(--color-muted); max-width: var(--prose); }
 .resort-spoilers-scope a { display: inline-flex; align-items: center; min-height: var(--tap); }
@@ -170,3 +173,23 @@
   .subbar { position: static; }
   :root.has-subbar { --scroll-offset: calc(var(--header-h) + var(--sp-4)); }
 }
+
+/* Next snow under the verdict, and the lines under the week strip. */
+.resort-next .next-snow { gap: var(--sp-1); margin: 0 0 var(--sp-2); }
+.resort-strip-notes { margin: calc(-1 * var(--sp-2)) 0 var(--sp-2); }
+.resort-strip-notes:empty { display: none; }
+.resort-strip-notes p { margin: 0; max-width: var(--prose); }
+.resort-strip-key { color: var(--color-muted); }
+.resort-week .day-wind { font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--color-wind); }
+
+/* The hero is short so the week strip is in the first screen of a phone. */
+.resort-hero .resort-score { flex-wrap: nowrap; margin-bottom: var(--sp-1); }
+.resort-hero .resort-score-sub { min-width: 0; }
+.resort-hero .resort-depths div { padding-block: 0; }
+.resort-hero .resort-depths dt { font-size: var(--fs-xs); line-height: var(--lh-head); }
+.resort-hero .resort-depths dd { font-size: var(--fs-sm); line-height: var(--lh-head); }
+.resort-hero .resort-actions, .page-head.resort-hero h1 { margin-bottom: var(--sp-1); }
+.resort-hero .resort-verdict { margin-block: var(--sp-1); }
+
+/* "Did you mean" after a wrong resort id: links in a list, each a full touch target. */
+.resort > ul a { display: inline-flex; align-items: center; min-height: var(--tap); }

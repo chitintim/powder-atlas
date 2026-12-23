@@ -17,7 +17,7 @@
 .hr-band-line { stroke: var(--color-muted); stroke-width: 1; stroke-dasharray: 4 3; }
 .hr-rain-seg { stroke: var(--color-rain); stroke-width: 4; }
 .hr-fl-line { fill: none; stroke: var(--color-accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.hr-legend { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
+.hr-legend { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); font-size: var(--fs-xs); }
 .hr-legend li { display: flex; align-items: center; gap: var(--sp-2); }
 .hr-sw { flex: none; display: inline-block; width: var(--sp-5); }
 .hr-sw-fl { height: 0; border-top: 3px solid var(--color-accent); }
@@ -40,7 +40,7 @@
 .hr-bar { display: block; height: var(--sp-2); border-radius: var(--r-pill); }
 .hr-bar-snow { background: var(--color-accent); }
 .hr-bar-rain { background: var(--color-rain); height: var(--sp-1); }
-.hr-prec-text { flex: none; min-width: var(--sp-8); font-size: var(--fs-sm); text-align: right; }
+.hr-prec-text { flex: 0 1 auto; min-width: min(var(--sp-8), 100%); overflow-wrap: anywhere; font-size: var(--fs-sm); text-align: right; }
 .hr-meta { font-size: var(--fs-xs); color: var(--color-muted); }
 .hr-dry-text { text-align: left; }
 .hr-details { margin-top: var(--sp-3); }
@@ -49,4 +49,17 @@
 @media (min-width: 45rem) {
   .hr-step { grid-template-columns: var(--sp-7) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
   .hr-time { grid-row: auto; }
+}
+
+/* Day at a glance: the daily figure and three parts, two across on a phone, four on a wide screen. */
+.glance-parts { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.glance-part { min-width: 0; padding: var(--sp-2); border: 1px solid var(--color-hairline); border-radius: var(--r-surface); background: var(--color-surface); overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.glance-part p { margin: 0; }
+.glance-part .glance-hours { color: var(--color-muted); font-size: var(--fs-xs); line-height: var(--lh-head); }
+.glance-label { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--color-muted); }
+.glance-part .glance-fall { font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.glance-key, .glance-lift { margin: 0 0 var(--sp-2); color: var(--color-muted); }
+.hr-words, .hr-cutoffs { max-width: var(--prose); }
+@media (min-width: 45rem) {
+  .glance-parts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

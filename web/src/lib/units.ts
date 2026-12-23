@@ -37,6 +37,11 @@ export function fmtSnow(cm: Num, digits = 0): string {
   return getPrefs().units.snow === 'in' ? fmtInches(cmToIn(cm), digits) : fmtUnit(cm, 'cm', digits);
 }
 
+/** A threshold or a range end that is a whole step of 5 cm: in inches it reads as whole inches ("6 in", not "5.9 in"). */
+export function fmtSnowStep(cm: number): string {
+  return getPrefs().units.snow === 'in' ? fmtUnit(Math.round(cmToIn(cm)), 'in', 0) : fmtSnow(cm);
+}
+
 /** Temperature in degrees: "-6 °C" (with the real minus sign) or "21 °F". */
 export function fmtTemp(c: Num, digits = 0): string {
   if (!real(c)) return '–';
@@ -120,7 +125,8 @@ function proseFeet(m: number): string {
 
 function converter(unit: string, units: Readonly<Units>): { to: string; of: (n: number) => string } | null {
   if (unit === 'cm' && units.snow === 'in') return { to: 'in', of: (n) => proseInches(cmToIn(n)) };
-  if (unit === 'mm' && units.snow === 'in') return { to: 'in', of: (n) => proseInches(mmToIn(n)) };
+  // A rain limit such as 1 mm is "0.04 in": "under <0.1 in" reads as nonsense.
+  if (unit === 'mm' && units.snow === 'in') return { to: 'in', of: (n) => (mmToIn(n) >= 0.005 && mmToIn(n) < 0.05 ? signed(mmToIn(n), 2) : proseInches(mmToIn(n))) };
   if (unit === '°C' && units.temp === 'f') return { to: '°F', of: (n) => signed(cToF(n)) };
   if (unit === 'km/h' && units.wind === 'mph') return { to: 'mph', of: (n) => signed(kmhToMph(n)) };
   if (unit === 'm' && units.length === 'ft') return { to: 'ft', of: proseFeet };

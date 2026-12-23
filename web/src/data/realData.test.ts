@@ -1,10 +1,12 @@
 /**
- * Runs the app's own validators over the pipeline's real files in public/data/.
+ * Runs the app's own validators over the pipeline's real files in public/data/. The deploy runs this, sometimes on data
+ * built by older code, so it only asks whether the app can READ the files. Whether the figures in different files agree
+ * is `npm run check-consistency`.
  * Skipped when that folder has no index.json. Run it alone with: npm run validate-data
  * Every failure names the file and the JSON path, e.g. "resorts/kiroro.json: days[3].cells[5].score: ...".
  */
 import { describe, expect, it } from 'vitest';
-import { displayPct } from '../lib/ensemble';
+import { validateSummary } from './summary';
 import { validateModel } from './modelFile';
 import { checkDayRun, validateAvalancheFile, validateIndex, validateProbabilityFile, validateProbabilityIndex, validateResortFile, validateSlopeIndex, validateTerrain, validateTerrainIndex, validateZoneIndex } from './validate';
 
@@ -34,23 +36,13 @@ describe.skipIf(index === undefined)('real pipeline data in public/data', () => 
 
   const ids = index === undefined ? [] : (index as { resorts: { id: string }[] }).resorts.map((r) => r.id);
 
-  it.each(ids)('resorts/%s.json validates and matches the index', (id) => {
+  it.each(ids)('resorts/%s.json validates', (id) => {
     const raw = named.get(`resorts/${id}.json`);
     if (raw === undefined) throw new Error(`resorts/${id}.json: file is missing`);
     let file!: ReturnType<typeof validateResortFile>;
     check(`resorts/${id}.json`, () => {
       file = validateResortFile(raw);
       expect(file.id).toBe(id);
-      const entry = validateIndex(index).resorts.find((r) => r.id === id);
-      expect(entry).toBeDefined();
-      // Contract: the index outlook has the same dates, order and kinds as the resort file.
-      expect(entry?.outlook.map((o) => `${o.date} ${o.kind}`)).toEqual(file.days.map((d) => `${d.date} ${d.kind}`));
-      // The index summary must agree with the resort file it summarises.
-      entry?.outlook.forEach((o, i) => {
-        const day = file.days[i];
-        const best = Math.max(...(day?.cells.map((c) => c.score) ?? [0]));
-        expect(o.best_score, `${id} outlook[${i}].best_score`).toBe(best);
-      });
       checkDayRun(file.days, 'days');
     });
   });
@@ -65,24 +57,24 @@ describe.skipIf(index === undefined)('real pipeline data in public/data', () => 
   });
 });
 
+// Optional file: nothing is checked when it is not there (data published before it existed has none).
+describe.skipIf(named.get('summary.json') === undefined)('summary.json in public/data', () => {
+  it('can be read by the app', () => {
+    const file = validateSummary(named.get('summary.json'));
+    expect(file, 'summary.json: not a version 1 summary file').not.toBeNull();
+    expect(Object.keys(file?.resorts ?? {}).length).toBeGreaterThan(0);
+  });
+});
+
 describe.skipIf(named.get('probability/index.json') === undefined)('ensemble files in public/data/probability', () => {
   const pindex = named.get('probability/index.json');
-  const pindexValid = pindex === undefined ? null : validateProbabilityIndex(pindex);
   const pids = [...named.keys()].filter((k) => /^probability\/(?!index)/.test(k)).map((k) => k.slice(12).replace(/\.json$/, ''));
   it('probability/index.json validates', () => {
     check('probability/index.json', () => validateProbabilityIndex(pindex));
   });
-  it.each(pids)('probability/%s.json validates and agrees with the index', (id) => {
+  it.each(pids)('probability/%s.json validates', (id) => {
     check(`probability/${id}.json`, () => {
-      const file = validateProbabilityFile(named.get(`probability/${id}.json`));
-      expect(file.resort_id).toBe(id);
-      const idx = pindexValid?.resorts[id];
-      expect(idx?.map((d) => d.date)).toEqual(file.days.map((d) => d.date));
-      // The home tag rounds the index fractions itself: it must give the file's own strings.
-      idx?.forEach((d, i) => {
-        const mid = file.days[i]?.per_band.find((b) => b.band === 'mid');
-        expect(displayPct(d.p_powder_day), `${id} day ${i}`).toBe(mid?.display.p_powder_day);
-      });
+      expect(validateProbabilityFile(named.get(`probability/${id}.json`)).resort_id).toBe(id);
     });
   });
 });

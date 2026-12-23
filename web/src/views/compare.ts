@@ -36,6 +36,7 @@ import { renderDataAge } from './dataAge';
 import { keepFocus } from '../ui/keepFocus';
 import { COMPARE_TITLE } from './titles';
 import type { View, ViewContext } from './types';
+import { freshBehind } from '../data/types';
 
 
 const COUNTRY_WORDS: Record<string, string> = { JP: 'Japan', FR: 'France', US: 'the US' };
@@ -197,7 +198,7 @@ export function createCompareView(ctx: ViewContext, initial: { ids: string[]; da
       );
     }
     const sure = sureWords(day.confidence);
-    const reading = readScore(day.class, scoreLabel(day.best_score), day.new_snow_24h_cm);
+    const reading = readScore(day.class, scoreLabel(day.best_score), freshBehind(day));
     const tile =
       reading.kind === 'unknown'
         ? scoreTile(null, { wordText: 'no score' })

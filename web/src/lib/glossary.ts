@@ -98,6 +98,18 @@ export const GLOSSARY = {
     label: '51 forecast runs',
     text: 'We ask the weather model 51 times, each time starting from slightly different conditions. If 4 in 10 runs give a powder day, we say 4 in 10. It shows how much the forecast could change. It is a rough guide, not a true chance.',
   },
+  'next-snow': {
+    label: 'Next snow in the forecast runs',
+    text: 'The first day, or days in a row, when at least 5 in 10 forecast runs have 5 cm or more of new snow by 09:00 in the middle of the mountain. A rule of thumb. Today is not counted.',
+  },
+  'most-runs': {
+    label: 'Most runs',
+    text: '8 in 10 of the forecast runs. The other 2 in 10 are lower or higher. It is not a true chance.',
+  },
+  'powder-watch': {
+    label: 'Powder day to watch',
+    text: 'The first coming day when at least 5 in 10 forecast runs have 15 cm or more of light new snow with almost no rain. It is not the powder score, and says nothing about avalanche conditions.',
+  },
   'rain-line': {
     label: 'Rain line',
     text: 'The height where rain turns to snow. It is close to the freezing level. Below it you get rain, and rain can freeze into a hard crust.',

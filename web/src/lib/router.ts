@@ -2,6 +2,7 @@
  * Hash router: #/ , #/resort/{id} , #/about , #/trip , #/outlook , #/model , #/resorts , #/more , #/compare , #/best,
  * with an optional query: ?day=+1 (offset from each resort's own local today, -3 to +6), ?date=YYYY-MM-DD (an absolute
  * date for share links), ?region=...
+ * #/ also takes ?sort=3|5, ?weekend=1 and ?map=score|today|3|5 (see HomeChoices).
  * #/trip also takes the planner's settings (lib/trip/params.ts); #/model takes ?s=good or ?s=limits and #/about
  * takes ?s=avalanche or ?s=data (a section to open at).
  * `date` is optional on home, resort, outlook and compare; when a link carries both `date` and `day`, views use `date`.
@@ -26,8 +27,22 @@ export type AboutSection = (typeof ABOUT_SECTIONS)[number];
 /** Most resorts the compare page shows at once. */
 export const MAX_COMPARE = 4;
 
+/** Home's sort over coming mornings (`sort=`); "Best snow" is the default and stays out of the address. */
+export const HOME_SPANS = ['3', '5'] as const;
+export type HomeSpan = (typeof HOME_SPANS)[number];
+/** What the home map shows (`map=`): scores, or new snow over a span. The key is present when the map was asked for. */
+export const HOME_MAPS = ['score', 'today', '3', '5'] as const;
+export type HomeMapShow = (typeof HOME_MAPS)[number];
+
+/** Home's own choices; a key is present only when the link had a valid value. */
+export interface HomeChoices {
+  sort?: HomeSpan | undefined;
+  weekend?: true | undefined;
+  map?: HomeMapShow | undefined;
+}
+
 export type Route =
-  | { name: 'home'; region: string | null; day: number | null; date?: string | null }
+  | ({ name: 'home'; region: string | null; day: number | null; date?: string | null } & HomeChoices)
   | { name: 'outlook'; region: string | null; sort: OutlookSort | null; past: boolean | null; date?: string | null }
   | { name: 'resort'; id: string; day: number | null; date?: string | null }
   | { name: 'resorts'; q: string | null }
@@ -50,6 +65,12 @@ function dateOf(params: URLSearchParams): { date: string } | Record<never, never
   return d !== null && isIsoDate(d) ? { date: d } : {};
 }
 
+function choicesOf(params: URLSearchParams): HomeChoices {
+  const sort = HOME_SPANS.find((x) => x === params.get('sort'));
+  const map = HOME_MAPS.find((x) => x === params.get('map'));
+  return { ...(sort ? { sort } : {}), ...(params.get('weekend') === '1' ? { weekend: true as const } : {}), ...(map ? { map } : {}) };
+}
+
 /** The region filter in a link. Older links of "Best days" wrote `mine` for My resorts. */
 function regionOf(params: URLSearchParams): string | null {
   const r = params.get('region') || null;
@@ -65,7 +86,7 @@ export function parseHash(hash: string): Route {
   // A bare fragment such as #main is an in-page anchor, not a route.
   if (pathPart !== '' && !pathPart.startsWith('/')) return { name: 'anchor', id: pathPart };
   const path = pathPart.replace(/\/+$/, '') || '/';
-  if (path === '/' || path === '') return { name: 'home', region: regionOf(params), day, ...dateOf(params) };
+  if (path === '/' || path === '') return { name: 'home', region: regionOf(params), day, ...dateOf(params), ...choicesOf(params) };
   if (path === '/about') {
     const section = ABOUT_SECTIONS.find((x) => x === params.get('s'));
     return { name: 'about', ...(section ? { section } : {}) };
@@ -116,7 +137,7 @@ export function buildHash(route: Route): string {
   const date = (d: string | null | undefined): [string, string | null] => ['date', d && isIsoDate(d) ? d : null];
   switch (route.name) {
     case 'home':
-      return `#/${q([['region', route.region], day(route.day), date(route.date)])}`;
+      return `#/${q([['region', route.region], day(route.day), date(route.date), ['sort', route.sort ?? null], ['weekend', route.weekend ? '1' : null], ['map', route.map ?? null]])}`;
     case 'resort':
       return `#/resort/${route.id}${q([day(route.day), date(route.date)])}`;
     case 'outlook':

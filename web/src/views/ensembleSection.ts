@@ -14,11 +14,12 @@ import {
   powderDayNote,
   probabilityDay,
   rangeText,
-  shareOf,
+  inTen,
+  inTenWords,
 } from '../lib/ensemble';
 import { dayParts } from '../lib/format';
 import { getPrefs } from '../lib/prefs';
-import { fmtLength, fmtSnow, localiseText } from '../lib/units';
+import { fmtLength, fmtSnow, fmtSnowStep, localiseText } from '../lib/units';
 import { BAND_WORDS } from '../lib/verdict';
 import { h, setChildren } from '../ui/dom';
 import { fold } from './resortFacts';
@@ -36,7 +37,7 @@ export const OLD_RUNS_SUMMARY = 'Forecast runs: out of date.';
 
 const inches = (): boolean => getPrefs().units.snow === 'in';
 /** "Runs with 5 cm or more", or the same threshold in inches. */
-const orMore = (cm: number): string => `Runs with ${inches() ? fmtSnow(cm) : `${cm} cm`} or more`;
+const orMore = (cm: number): string => `Runs with ${inches() ? fmtSnowStep(cm) : `${cm} cm`} or more`;
 
 const columns = (): readonly { key: 'p_ge_5cm' | 'p_ge_15cm' | 'p_ge_30cm' | 'p_rain' | 'p_powder_day'; label: string }[] => [
   { key: 'p_ge_5cm', label: orMore(5) },
@@ -50,25 +51,19 @@ const columns = (): readonly { key: 'p_ge_5cm' | 'p_ge_15cm' | 'p_ge_30cm' | 'p_
 function spreadText(bd: ProbabilityBandDay): string {
   if (!inches()) return rangeText(bd.display.new_snow);
   const { p10, p50, p90 } = bd.new_snow_cm;
-  return `typical ${fmtSnow(p50)}, middle 80 % of runs ${fmtSnow(p10)} to ${fmtSnow(p90)}`;
+  return `typical ${fmtSnow(p50)}, middle 8 in 10 runs ${fmtSnow(p10)} to ${fmtSnow(p90)}`;
 }
 
-/** "4 of 10": a share of forecast runs in tenths, never "0" or "10" unless that is what the runs say. */
-export function tenths(p: number): number {
-  return Math.min(10, Math.max(0, Math.round(p * 10)));
-}
+/** Whole tenths of the runs, rounded down, as on the "Next snow" card and the lists. */
+export const tenths = inTen;
 
-/** The plain sentence for one height: "In 4 of 10 forecast runs, a powder day." Never "10 of 10" short of certainty. */
-export function powderSentence(bd: Pick<ProbabilityBandDay, 'p_powder_day' | 'p_rain'> & { display?: { p_powder_day?: string; p_rain?: string } }): string {
-  const share = shareOf(bd.p_powder_day, bd.display?.p_powder_day);
-  const powder =
-    bd.p_powder_day < 0.05
-      ? 'Hardly any forecast run gives a powder day'
-      : bd.p_powder_day >= 0.95 || share >= 0.95
-        ? 'In nearly all forecast runs, a powder day'
-        : `In ${Math.min(9, tenths(share))} of 10 forecast runs, a powder day`;
+/** The plain sentence for one height: "4 in 10 forecast runs give a powder day." */
+export function powderSentence(bd: Pick<ProbabilityBandDay, 'p_powder_day' | 'p_rain'>): string {
+  const n = inTenWords(bd.p_powder_day);
+  const powder = `${n.charAt(0).toUpperCase()}${n.slice(1)} forecast runs give a powder day`;
   if (bd.p_rain < 0.05) return `${powder}.`;
-  return `${powder}. ${bd.p_rain >= 0.95 ? 'Rain in nearly all runs.' : `Rain in ${Math.min(9, tenths(bd.p_rain))} of 10.`}`;
+  const rain = inTenWords(bd.p_rain);
+  return `${powder}. ${rain.charAt(0).toUpperCase()}${rain.slice(1)} ${bd.p_rain >= 1 ? 'runs ' : ''}have rain.`;
 }
 
 /** The block for one selected day. Plain text only: no colour scale, no bars. The numbers sit behind "Show the numbers". */
@@ -80,58 +75,64 @@ export function renderEnsembleBody(file: ProbabilityFile, day: Day, nowMs: numbe
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const label = (b: BandKey) => `${cap(BAND_WORDS[b])} (${fmtLength(elevation.get(b))})`;
   const fresh = ensembleFreshness(file, nowMs);
-  const cue = outsideRangeCue(midNewSnow(day.bands_summary), bandDay(pd, 'mid'));
+  // Old runs: the age and the warning, but no share and no range from them.
+  const old = Boolean(fresh?.warning);
+  const cue = old ? null : outsideRangeCue(midNewSnow(day.bands_summary), bandDay(pd, 'mid'));
   return h(
     'div',
     { class: 'ensemble-body' },
-    h(
-      'ul',
-      { class: 'ensemble-plain' },
-      order.map((b) => {
-        const bd = bandDay(pd, b);
-        return h('li', null, h('strong', null, `${label(b)}: `), bd ? powderSentence(bd) : 'no forecast-run result.');
-      }),
-    ),
+    old
+      ? null
+      : h(
+          'ul',
+          { class: 'ensemble-plain' },
+          order.map((b) => {
+            const bd = bandDay(pd, b);
+            return h('li', null, h('strong', null, `${label(b)}: `), bd ? powderSentence(bd) : 'no forecast-run result.');
+          }),
+        ),
     h('p', { class: 'ensemble-caveat' }, plainCaveat(file.model.members)),
     h('p', { class: 'ensemble-diff small' }, HOW_DIFFERENT_TEXT),
     fresh ? h('p', { class: 'ensemble-fresh small' }, fresh.line, '.') : null,
     fresh?.warning ? h('p', { class: 'ensemble-stale', role: 'note' }, fresh.warning) : null,
     cue ? h('p', { class: 'ensemble-cue', role: 'note' }, cue) : null,
-    h(
-      'details',
-      { class: 'ensemble-more' },
-      h('summary', null, 'Show the numbers'),
-      h(
-        'ul',
-        { class: 'ensemble-rows' },
-        order.map((b) => {
-          const bd = bandDay(pd, b);
-          return h('li', null, bd ? `${label(b)}: ${spreadText(bd)}` : `${label(b)}: no forecast-run result`);
-        }),
-      ),
-      h(
-        'div',
-        { class: 'table-wrap' },
-        h(
-          'table',
-          { class: 'data-table ensemble-table' },
-          h('caption', null, `Share of forecast runs, ${dayParts(day.date).long}`),
-          h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Height'), columns().map((c) => h('th', { scope: 'col' }, c.label)))),
+    old
+      ? null
+      : h(
+          'details',
+          { class: 'ensemble-more' },
+          h('summary', null, 'Show the numbers'),
           h(
-            'tbody',
-            null,
+            'ul',
+            { class: 'ensemble-rows' },
             order.map((b) => {
               const bd = bandDay(pd, b);
-              return h('tr', null, h('th', { scope: 'row' }, label(b)), columns().map((c) => h('td', null, bd ? bd.display[c.key] : '–')));
+              return h('li', null, bd ? `${label(b)}: ${spreadText(bd)}` : `${label(b)}: no forecast-run result`);
             }),
           ),
+          h(
+            'div',
+            { class: 'table-wrap' },
+            h(
+              'table',
+              { class: 'data-table ensemble-table' },
+              h('caption', null, `Share of forecast runs, ${dayParts(day.date).long}`),
+              h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Height'), columns().map((c) => h('th', { scope: 'col' }, c.label)))),
+              h(
+                'tbody',
+                null,
+                order.map((b) => {
+                  const bd = bandDay(pd, b);
+                  return h('tr', null, h('th', { scope: 'row' }, label(b)), columns().map((c) => h('td', null, bd ? inTenWords(bd[c.key]) : '–')));
+                }),
+              ),
+            ),
+          ),
+          h('p', { class: 'ensemble-def' }, localiseText(powderDayNote(file))),
+          h('p', { class: 'ensemble-note small' }, localiseText(caveatNote(file))),
+          h('p', { class: 'ensemble-model small' }, modelLine(file), '.'),
+          file.attribution.length > 0 ? h('p', { class: 'ensemble-attr small' }, file.attribution.join(' ')) : null,
         ),
-      ),
-      h('p', { class: 'ensemble-def' }, localiseText(powderDayNote(file))),
-      h('p', { class: 'ensemble-note small' }, localiseText(caveatNote(file))),
-      h('p', { class: 'ensemble-model small' }, modelLine(file), '.'),
-      file.attribution.length > 0 ? h('p', { class: 'ensemble-attr small' }, file.attribution.join(' ')) : null,
-    ),
   );
 }
 

@@ -19,6 +19,7 @@ import { renderDataAge } from './dataAge';
 import { keepFocus } from '../ui/keepFocus';
 import { BEST_TITLE } from './titles';
 import type { View, ViewContext } from './types';
+import { freshBehind } from '../data/types';
 
 const PAGE = 10;
 
@@ -137,7 +138,7 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
   function row(e: BestDayEntry, rank: number): HTMLElement {
     const { resort, day } = e;
     const sure = sureWords(day.confidence);
-    const reading = readScore(day.class, scoreLabel(day.best_score), day.new_snow_24h_cm);
+    const reading = readScore(day.class, scoreLabel(day.best_score), freshBehind(day));
     const link = h(
       'a',
       { class: 'best-link', href: buildHash({ name: 'resort', id: resort.id, day: null, date: day.date }) },
@@ -179,7 +180,7 @@ export function createBestDaysView(ctx: ViewContext, initial: { from: string | n
     }
     const top = entries.slice(0, shown);
     figureNotes.hidden = false;
-    const quiet = (top[0]?.day.best_score ?? 0) < QUIET_BELOW ? ' It is a quiet spell: no score reaches 40.' : '';
+    const quiet = (top[0]?.day.best_score ?? 0) < QUIET_BELOW ? ' It is quiet: no score reaches 40.' : '';
     summary.textContent = `${entries.length} results for ${span} (${rangeLength(range)} ${rangeLength(range) === 1 ? 'day' : 'days'}). ${top.length === entries.length ? 'Showing all of them.' : `Showing the highest ${top.length}.`}${quiet}`;
     setChildren(
       list,

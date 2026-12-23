@@ -192,6 +192,7 @@ describe('dry spells and unknown cells (MAJOR 16)', () => {
     const o = store.index.resorts[0]!.outlook.find((x) => x.kind === 'today')!;
     o.class = 'firm';
     o.new_snow_24h_cm = 0;
+    o.best_powder_depth_cm = 0;
     o.best_score = 48;
     const root = await mountAt('#/', { store });
     const row = root.querySelector(`.rank-item[data-resort-id="${store.index.resorts[0]!.id}"] .rank-class`)?.textContent ?? '';

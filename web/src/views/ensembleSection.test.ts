@@ -3,7 +3,7 @@ import { createApp } from '../app';
 import { rawProbability, sampleProbability, sampleProbabilityIndex, sampleResort, sampleStore } from '../testing/sampleFixtures';
 import { validateProbabilityFile } from '../data/validate';
 import { buildHash } from '../lib/router';
-import { NO_ENSEMBLE_TEXT, PAST_DAY_TEXT } from '../lib/ensemble';
+import { inTenWords, NO_ENSEMBLE_TEXT, PAST_DAY_TEXT } from '../lib/ensemble';
 import { createEnsembleSection, powderSentence, renderEnsembleBody, tenths } from './ensembleSection';
 
 // The resort page is its own chunk. Load it up front: its first import can take longer than the few ticks below, which
@@ -28,6 +28,8 @@ async function mount(hash: string, store = sampleStore()): Promise<HTMLElement> 
   await flush();
   return root;
 }
+/** An hour after a file's runs were fetched: the age at which the block shows its shares. */
+const freshAt = (f: { fetched_at?: string | null; generated_at: string }) => Date.parse(f.fetched_at ?? f.generated_at) + 3_600_000;
 const block = (root: HTMLElement) => root.querySelector('section.ensemble') as HTMLElement;
 
 describe('ensemble block on the resort page', () => {
@@ -39,11 +41,13 @@ describe('ensemble block on the resort page', () => {
     const day = file.days[1]!;
     const rows = [...b.querySelectorAll('.ensemble-rows li')].map((li) => li.textContent);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatch(/^Upper mountain \(1181\sm\): typical \d+ cm, middle 80 % of runs \d+–\d+ cm$/);
+    expect(rows[0]).toMatch(/^Upper mountain \(1181\sm\): typical \d+ cm, middle 8 in 10 runs \d+–\d+ cm$/);
     expect(rows[2]).toMatch(/^Lower mountain \(523\sm\): /);
     const cells = [...b.querySelectorAll('tbody tr:first-child td')].map((td) => td.textContent);
     const top = day.per_band[2]!.display;
-    expect(cells).toEqual([top.p_ge_5cm, top.p_ge_15cm, top.p_ge_30cm, top.p_rain, top.p_powder_day]);
+    expect(top.p_ge_5cm).toBeDefined();
+    const raw = day.per_band[2]!;
+    expect(cells).toEqual([raw.p_ge_5cm, raw.p_ge_15cm, raw.p_ge_30cm, raw.p_rain, raw.p_powder_day].map(inTenWords));
     expect([...b.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual([
       'Height', 'Runs with 5 cm or more', 'Runs with 15 cm or more', 'Runs with 30 cm or more', 'Runs with rain at this height', 'Runs with a powder day',
     ]);
@@ -69,7 +73,7 @@ describe('ensemble block on the resort page', () => {
     const b = block(await mount(buildHash({ name: 'resort', id: 'kiroro', day: 1 })));
     const lines = [...b.querySelectorAll('.ensemble-plain li')].map((li) => li.textContent ?? '');
     expect(lines).toHaveLength(3);
-    expect(lines[0]).toMatch(/^Upper mountain \(1181\sm\): (In \d+ of 10 forecast runs, a powder day|Hardly any forecast run gives a powder day)\./);
+    expect(lines[0]).toMatch(/^Upper mountain \(1181\sm\): (\d in 10|All|Fewer than 1 in 10) forecast runs give a powder day\./);
     expect(b.querySelector('details.ensemble-more > summary')?.textContent).toBe('Show the numbers');
     expect(b.querySelector('details.ensemble-more')?.hasAttribute('open')).toBe(false);
   });
@@ -82,9 +86,10 @@ describe('ensemble block on the resort page', () => {
     expect(past.textContent).toContain(PAST_DAY_TEXT);
     expect(past.querySelector('table')).toBeNull();
   });
-  it('shows "< 5 %" cells where the file says so', async () => {
+  it('words the table shares like the rest of the site, never as a percentage', async () => {
     const root = await mount(buildHash({ name: 'resort', id: 'val-disere', day: 1 }));
-    expect(block(root).textContent).toContain('< 5 %');
+    expect(block(root).querySelector('table')?.textContent).toContain('fewer than 1 in 10');
+    expect(block(root).querySelector('table')?.textContent).not.toContain('%');
   });
   it('a missing file leaves one calm line, a broken one too', async () => {
     const store = sampleStore({ probability: async () => null });
@@ -102,14 +107,14 @@ describe('ensemble block on the resort page', () => {
 describe('the "outside the plausible range" cue on the page', () => {
   it('appears on the odd sample day (tomorrow) and not on a day that agrees (today)', async () => {
     const cue = async (day: number) => block(await mount(buildHash({ name: 'resort', id: 'kiroro', day }))).querySelector('.ensemble-cue')?.textContent ?? '';
-    expect(await cue(1)).toMatch(/^The detailed model\u2019s 14\scm is outside the middle 80 % of the forecast runs \(\d+\scm to \d+\scm\)\. Treat this day as uncertain\.$/);
+    expect(await cue(1)).toMatch(/^The detailed model\u2019s 14\scm is outside the middle 8 in 10 forecast runs \(\d+\scm to \d+\scm\)\. Treat this day as uncertain\.$/);
     expect(await cue(0)).toBe('');
   });
 });
 
 describe('what the block must not look like or say', () => {
   const resort = sampleResort('kiroro');
-  const body = () => renderEnsembleBody(sampleProbability('kiroro'), resort.days.find((d) => d.kind === 'today')!);
+  const body = () => renderEnsembleBody(sampleProbability('kiroro'), resort.days.find((d) => d.kind === 'today')!, freshAt(sampleProbability('kiroro')));
   it('has no score-scale classes, inline colours, charts or bars', () => {
     const el = createEnsembleSection({ probability: Promise.resolve(sampleProbability('kiroro')) }).el;
     el.append(body());
@@ -124,7 +129,7 @@ describe('what the block must not look like or say', () => {
     const real = [sampleProbability('kiroro'), sampleProbability('val-disere')];
     for (const f of real) {
       for (const day of resort.days.filter((d) => d.kind !== 'past')) {
-        const text = renderEnsembleBody(f, day).textContent ?? '';
+        const text = renderEnsembleBody(f, day, freshAt(f)).textContent ?? '';
         expect(text).not.toMatch(/\b(safe|safely|safety|risks?|risky|danger(ous)?|guarantee[ds]?|will)\b/i);
       }
     }
@@ -144,11 +149,11 @@ describe('the about page', () => {
 });
 
 describe('the home tag', () => {
-  it('shows "powder day in N of 10 runs" on rows where the mid mountain has a fair share, for the picked day, and explains it', async () => {
+  it('shows "powder day: N in 10 runs" on rows where the mid mountain has a fair share, for the picked day, and explains it', async () => {
     const root = await mount('#/');
     const tags = (r: HTMLElement) => [...r.querySelectorAll('.rank-item')].filter((li) => li.querySelector('.rank-ensemble')).map((li) => (li as HTMLElement).dataset.resortId);
     expect(tags(root).length).toBeGreaterThan(0);
-    for (const t of root.querySelectorAll('.rank-ensemble')) expect(t.textContent).toMatch(/^powder day in (\d of 10|nearly all) runs$/);
+    for (const t of root.querySelectorAll('.rank-ensemble')) expect(t.textContent).toMatch(/^powder day: (\d in 10|all) runs$/);
     expect(root.querySelector('.ensemble-legend')?.hasAttribute('hidden')).toBe(false);
     expect(root.querySelector('.ensemble-legend')?.textContent).toContain('not part of the score and the list is not sorted by it');
     // Day 3 of the sample is "< 5 %" everywhere for kiroro.
@@ -173,7 +178,7 @@ describe('wording, order and freshness of the block', () => {
   const resort = sampleResort('kiroro');
   const today = resort.days.find((d) => d.kind === 'today')!;
   it('puts the caveat above the table and never says a bare "chance" or "probability" (caveat note excepted)', () => {
-    const body = renderEnsembleBody(sampleProbability('kiroro'), today);
+    const body = renderEnsembleBody(sampleProbability('kiroro'), today, freshAt(sampleProbability('kiroro')));
     const caveat = body.querySelector('.ensemble-caveat') as HTMLElement;
     const table = body.querySelector('table') as HTMLElement;
     expect(caveat.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -191,6 +196,9 @@ describe('wording, order and freshness of the block', () => {
     const old = renderEnsembleBody(f, today, fetched + 30 * 3_600_000);
     expect(old.querySelector('.ensemble-fresh')?.textContent).toBe('Forecast runs fetched 30 hours ago.');
     expect(old.querySelector('.ensemble-stale')?.textContent).toMatch(/30 hours old/);
+    // Old runs: no share and no range from them, open or closed.
+    expect(old.querySelector('.ensemble-plain, table, .ensemble-more, .ensemble-cue')).toBeNull();
+    expect(old.textContent).not.toMatch(/\d in 10|forecast runs give/);
   });
   it('the closed summary carries its caveat when fresh, and gives no share when the runs are old', async () => {
     const f = sampleProbability('kiroro');
@@ -225,22 +233,22 @@ describe('a file whose first day is "forecast" (US resort in its local evening)'
 });
 
 describe('the home tag uses the index display string', () => {
-  it('follows the index’s own "30 %" rather than rounding the fraction itself', async () => {
+  it('uses the raw share, rounded down, not the 5 % display string', async () => {
     const idx = sampleProbabilityIndex();
     const d = idx.resorts['kiroro']![0]!;
     d.p_powder_day = 0.41;
     d.display_p_powder_day = '30 %';
     const root = await mount('#/', sampleStore({ probabilityIndex: async () => idx }));
     const tag = root.querySelector('[data-resort-id="kiroro"] .rank-ensemble');
-    expect(tag?.textContent).toBe('powder day in 3 of 10 runs');
+    expect(tag?.textContent).toBe('powder day: 4 in 10 runs');
   });
 });
 
 describe('plain sentences for the shares', () => {
   it('rounds to tenths and keeps the extremes honest', () => {
-    expect([0, 0.04, 0.05, 0.37, 0.5, 0.96, 1].map(tenths)).toEqual([0, 0, 1, 4, 5, 10, 10]);
-    expect(powderSentence({ p_powder_day: 0.4, p_rain: 0 })).toBe('In 4 of 10 forecast runs, a powder day.');
-    expect(powderSentence({ p_powder_day: 0.01, p_rain: 0 })).toBe('Hardly any forecast run gives a powder day.');
-    expect(powderSentence({ p_powder_day: 0.2, p_rain: 0.3 })).toBe('In 2 of 10 forecast runs, a powder day. Rain in 3 of 10.');
+    expect([0, 0.04, 0.05, 0.37, 0.5, 0.96, 1].map(tenths)).toEqual([0, 0, 0, 3, 5, 9, 10]);
+    expect(powderSentence({ p_powder_day: 0.4, p_rain: 0 })).toBe('4 in 10 forecast runs give a powder day.');
+    expect(powderSentence({ p_powder_day: 0.01, p_rain: 0 })).toBe('Fewer than 1 in 10 forecast runs give a powder day.');
+    expect(powderSentence({ p_powder_day: 0.2, p_rain: 0.3 })).toBe('2 in 10 forecast runs give a powder day. 3 in 10 have rain.');
   });
 });

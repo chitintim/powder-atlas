@@ -24,6 +24,8 @@ export interface ShareInput {
   timeZone: string;
   url: string;
   now: number;
+  /** The next-snow line (`nextSnowShareLine`), already hidden by age when old. */
+  nextSnow?: string | null;
 }
 
 /** "Tue 23 Dec 16:00" in the resort's own clock. */
@@ -65,7 +67,7 @@ export function shareLines(input: ShareInput): string[] | null {
     day.date < localDateAt(input.timeZone, now)
       ? `This day has gone: archived forecast, not measurements, made ${made}`
       : `${old ? 'This is an old forecast, made' : 'Forecast made'} ${made}`;
-  return [`${input.resortName}, ${dayParts(day.date).long}`, scoreAndSnow(day, isStillForecast(day.date, input.timeZone, now)), SHARE_CAVEAT, when];
+  return [`${input.resortName}, ${dayParts(day.date).long}`, scoreAndSnow(day, isStillForecast(day.date, input.timeZone, now)), ...(input.nextSnow ? [input.nextSnow] : []), SHARE_CAVEAT, when];
 }
 
 /** The whole message, link last. */

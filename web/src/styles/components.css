@@ -175,6 +175,18 @@ details[open] > summary { margin-bottom: var(--sp-2); }
 .score-tile-lg .score-word { font-size: var(--fs-lg); }
 .score-legend { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--color-text); max-width: var(--prose); }
 
+/* ---- next snow (ui/nextSnowCard) ---- */
+.next-snow { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; max-width: var(--prose); margin: 0 0 var(--sp-6); }
+.next-snow > *, .next-snow-more > p { margin: 0; overflow-wrap: anywhere; }
+.next-snow-line { font-size: var(--fs-lg); font-weight: var(--fw-strong); line-height: var(--lh-head); }
+.next-snow-day { font-weight: var(--fw-medium); }
+.next-snow-title { font-size: var(--fs-md); line-height: var(--lh-head); }
+.next-snow-more > p, .next-snow-stale { font-size: var(--fs-sm); color: var(--color-muted); }
+.next-snow-more > summary { min-height: var(--tap); }
+.next-snow-more > p + p { margin-top: var(--sp-2); }
+.next-snow-compact { display: block; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.next-snow-sunny { max-width: var(--prose); }
+
 /* ---- could not load ---- */
 .load-failed { margin: 0 0 var(--sp-4); }
 .load-failed .btn { margin-top: var(--sp-2); }

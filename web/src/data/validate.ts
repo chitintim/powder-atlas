@@ -196,6 +196,7 @@ function outlookDay(v: unknown, path: string): OutlookDay {
     new_snow_24h_cm: rangedOrNull(o.new_snow_24h_cm ?? null, `${path}.new_snow_24h_cm`, 0, 1000),
     headline: nonEmpty(o.headline, `${path}.headline`),
     ...(o.confidence === undefined || o.confidence === null ? {} : { confidence: oneOf(o.confidence, CONFIDENCES, `${path}.confidence`) }),
+    ...(o.best_powder_depth_cm === undefined ? {} : { best_powder_depth_cm: rangedOrNull(o.best_powder_depth_cm, `${path}.best_powder_depth_cm`, 0, 2000) }),
   };
 }
 

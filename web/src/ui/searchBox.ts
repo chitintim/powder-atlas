@@ -8,6 +8,7 @@ import { scoreStep } from '../lib/scoreScale';
 import '../styles/search.css';
 import { h, nextId, setChildren } from './dom';
 import { scoreChip } from './scoreChip';
+import { freshBehind } from '../data/types';
 
 const MAX_RESULTS = 8;
 
@@ -89,7 +90,7 @@ export function createSearchBox(index: IndexFile, onPick: (id: string) => void, 
       hits.map(({ resort }, i) => {
         const day = outlookAt(resort.outlook, 0);
         const step = day ? scoreStep(day.best_score) : null;
-        const reading = day && step ? readScore(day.class, step.label, day.new_snow_24h_cm) : null;
+        const reading = day && step ? readScore(day.class, step.label, freshBehind(day)) : null;
         const today = !day ? 'no data today' : reading?.kind === 'unknown' ? 'no score today' : `today ${Math.round(day.best_score)}, ${step?.label}`;
         // The option is the link (so "open in a new tab" works); its list item is presentational.
         return h(

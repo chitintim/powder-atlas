@@ -1,6 +1,8 @@
 /** #/outlook "Week ahead": every resort by every day, offset from each resort's own local today. A grid from 600 px, a card list below. */
 import '../styles/outlook.css';
+import { loadSummary, resortOf, type SummaryFile } from '../data/summary';
 import type { OutlookDay, ProbabilityIndex } from '../data/types';
+import { snowContext, windTop, type WindTop } from '../lib/nextSnow';
 import { noticeLink } from './avalancheSection';
 import { SCORE_CAPTION, regionLabel, readScore } from '../lib/classes';
 import { dataInstant } from '../lib/dataAge';
@@ -55,7 +57,18 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
   const showPast = (): boolean => pastChoice ?? wide();
   const todayDate = commonToday(store.index.resorts);
   let probIndex: ProbabilityIndex | null = null;
+  let snowFile: SummaryFile | null = null;
+  let windNote: string | null = null;
   let destroyed = false;
+
+  /** "Windy on top" for one resort's day, or null; also remembers that the key is needed. */
+  function windy(row: GridRow, date: string): WindTop | null {
+    if (!snowFile) return null;
+    const w = windTop(resortOf(snowFile, row.resort.id), date, snowContext(snowFile, row.resort.timezone, new Date((ctx.now ?? Date.now)())));
+    if (w) windNote = w.note;
+    return w;
+  }
+  const named = (name: string, wind: WindTop | null): string => (wind ? `${name} ${wind.text}.` : name);
 
   const sortSel = h('select', { id: 'og-sort', class: 'select', 'aria-describedby': 'og-sort-help' }, OUTLOOK_SORTS.map((s) => h('option', { value: s }, SORT_LABELS[s])));
   sortSel.value = sort;
@@ -63,6 +76,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
   pastBox.checked = showPast();
   const sortHelp = h('p', { id: 'og-sort-help', class: 'small og-sort-help' });
   const summary = h('p', { class: 'og-summary', id: 'og-summary' });
+  const windHelp = h('p', { class: 'small', hidden: true });
   const status = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
   const scroller = h('div', { class: 'og-scroll', role: 'region', tabindex: '0', 'aria-label': 'Week ahead table. Scroll sideways to see more days.' });
   const cards = h('ol', { class: 'og-cards', 'aria-label': 'Resorts, best day first' });
@@ -120,8 +134,9 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     }
     const ens = ensembleBit(probIndex, row.resort.id, day.date);
     const unknown = readScore(day.class, scoreStep(day.best_score).label, day.new_snow_24h_cm).kind === 'unknown';
-    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 0.5 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
+    const snow = day.new_snow_24h_cm === null ? 'n/a' : day.new_snow_24h_cm >= 0.5 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
     const parts = dayParts(day.date);
+    const wind = windy(row, day.date);
     return h(
       'td',
       { class: cls },
@@ -130,7 +145,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
         { href, class: 'og-link' },
         // The accessible name is the full sentence as hidden text; the visible parts are hidden from screen readers,
         // so the name never disagrees with what a sighted visitor reads (WCAG 2.5.3).
-        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens, ahead(row, day.date))),
+        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, named(cellName(row.resort.name, offset, day, ens, ahead(row, day.date)), wind)),
         h(
           'span',
           { class: 'og-visible', 'aria-hidden': 'true' },
@@ -139,6 +154,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
           snow ? h('span', { class: 'og-snow' }, snow) : null,
           day.confidence === 'low' ? h('span', { class: 'og-small og-lowconf' }, 'uncertain') : null,
           ens ? h('span', { class: 'og-small og-ens', title: ens.full }, ens.cell) : null,
+          wind ? h('span', { class: 'og-small og-wind' }, 'wind') : null,
         ),
       ),
     );
@@ -154,14 +170,15 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     }
     const ens = ensembleBit(probIndex, row.resort.id, day.date);
     const unknown = readScore(day.class, scoreStep(day.best_score).label, day.new_snow_24h_cm).kind === 'unknown';
-    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 0.5 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
+    const snow = day.new_snow_24h_cm === null ? 'n/a' : day.new_snow_24h_cm >= 0.5 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
+    const wind = windy(row, day.date);
     return h(
       'li',
       { class: cls },
       h(
         'a',
         { href, class: 'og-chip-link' },
-        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens, ahead(row, day.date))),
+        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, named(cellName(row.resort.name, offset, day, ens, ahead(row, day.date)), wind)),
         h(
           'span',
           { class: 'og-visible', 'aria-hidden': 'true' },
@@ -169,6 +186,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
           h('span', { class: 'og-chip-wd' }, offset === 0 ? 'Today' : dayParts(day.date).weekday.slice(0, 2)),
           scoreChip(unknown ? null : day.best_score, 'score-chip og-chip'),
           snow ? h('span', { class: 'og-chip-snow' }, snow) : null,
+          wind ? h('span', { class: 'og-chip-snow og-wind' }, 'wind') : null,
         ),
       ),
     );
@@ -190,7 +208,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     const offsets = all.filter((o) => o >= 0 || showPast() || !all.some((x) => x >= 0));
     setChildren(summary, summarise(rows));
     setChildren(sortHelp, SORT_HELP[sort]);
-    setChildren(key, `${offsets[0] === 0 ? 'Today comes first. ' : ''}${NEW_SNOW_NOTE} A figure under a score is that new snow. No figure means none or not available.`);
+    windNote = null;
     // Dates head the columns only while every listed resort has the same today; otherwise "Tomorrow", "+2 days".
     const todays = todaysOf(shown.map((r) => r.outlook));
     const headToday = todays.length > 1 ? null : (todays[0] ?? todayDate);
@@ -259,6 +277,10 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
             );
           }),
     );
+    // After the cells: the wind key shows only when a day is marked.
+    setChildren(key, `${offsets[0] === 0 ? 'Today comes first. ' : ''}${NEW_SNOW_NOTE} A figure under a score is that new snow. No figure means none; “n/a” means not available.${windNote ? ' “wind”: windy on top.' : ''}`);
+    setChildren(windHelp, windNote);
+    windHelp.hidden = windNote === null;
     moreBtn.hidden = showAll || ordered.length <= FIRST_ROWS;
     setChildren(moreBtn, `Show all ${ordered.length}`);
     setChildren(status, announce ? `${SORT_LABELS[sort]}${region ? `, ${regionLabel(region)}` : ''}. ${summary.textContent ?? ''}` : null);
@@ -293,7 +315,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
       h('h1', { id: 'page-heading', tabindex: '-1' }, OUTLOOK_TITLE),
       h('p', { class: 'lede' }, 'Which days stand out at each resort, at a glance.'),
       age.line,
-      h('details', { class: 'hero-details' }, h('summary', null, 'How to read this'), h('p', { class: 'small' }, CELL_EXPLAINER, ' Dates are local to each resort, so they can differ between Japan and France.'), sortHelp),
+      h('details', { class: 'hero-details' }, h('summary', null, 'How to read this'), h('p', { class: 'small' }, CELL_EXPLAINER, ' Dates are local to each resort, so they can differ between Japan and France.'), sortHelp, windHelp),
       store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
     ),
     h('div', { class: 'home-controls' }, chipsHost, switcher.el),
@@ -333,6 +355,13 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
       }, () => el.querySelector<HTMLElement>('#page-heading'));
       pushHash();
     } else if (hadAny !== (p.favourites.length > 0)) renderChips();
+  });
+
+  // The summary arrives later and is optional: without it no day is marked windy.
+  void loadSummary(undefined, store.sample).then((file) => {
+    if (destroyed || !file) return;
+    snowFile = file;
+    keepFocus(el, () => render(false), () => el.querySelector<HTMLElement>('#page-heading'));
   });
 
   // The runs share arrives later and is optional: with no file, nothing changes.

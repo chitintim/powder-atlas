@@ -81,7 +81,7 @@ describe('cell wording and ensemble bit', () => {
     expect(cellName('Kiroro', 1, null, null)).toBe('Kiroro, Tomorrow: no data.');
   });
   it('has an ensemble tag only from 5 %', () => {
-    expect(ensembleBit(fixtureProbability(), 'kiroro', '2026-12-01')).toMatchObject({ short: 'powder day in 4 of 10 runs', cell: '4 of 10 runs', full: 'In 4 of 10 forecast runs, a powder day (mid mountain)' });
+    expect(ensembleBit(fixtureProbability(), 'kiroro', '2026-12-01')).toMatchObject({ short: 'powder day: 3 in 10 runs', cell: '3 in 10 runs', full: '3 in 10 forecast runs give a powder day (mid mountain)' });
     expect(ensembleBit(fixtureProbability(), 'kiroro', '2026-12-02')).toBeNull();
     expect(ensembleBit(null, 'kiroro', '2026-12-01')).toBeNull();
   });

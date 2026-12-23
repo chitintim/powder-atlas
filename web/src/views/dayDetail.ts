@@ -1,5 +1,7 @@
 import { BAND_KEYS, type BandKey, type ResortFile } from '../data/types';
 import { buildSteps, mergeDry, BAND_ORDER_TOP_DOWN, BAND_WORDS, dayWindow, daysCovered, OVERNIGHT_HOURS, round50, stepRange, stepRangeSpoken, summariseDay, WINDOW_HOURS, WINDOW_START_HOUR, windowSeries, type HourStep, type ListStep, type StepHours } from '../lib/hourly';
+import { dayGlanceBlock, glanceCutoffs } from './dayGlance';
+import { dayGlance } from '../lib/dayGlance';
 import { compass16, dayParts } from '../lib/format';
 import { getPrefs, subscribe } from '../lib/prefs';
 import { addDays } from '../lib/shareDate';
@@ -57,6 +59,10 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number; ti
 
   // Not a live region: the page announces a short line when the day changes.
   const summary = h('p', { class: 'day-detail-summary' });
+  const glanceHost = h('div', { class: 'hr-glance' });
+  /** The longer words (freezing level, wind with its hour), with the hours. */
+  const words = h('p', { class: 'hr-words' });
+  const cutoffs = h('p', { class: 'small hr-cutoffs' });
   const note = h('p', { class: 'small hr-note' });
   const chartHost = h('div', { class: 'hr-chart-host' });
   const rowsHost = h('div', { class: 'hr-rows' });
@@ -94,21 +100,22 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number; ti
     tl.reveal();
   }
 
+  const top = h('div', { class: 'hr-top' }, h('div', { class: 'hr-controls' }, picker.el), glanceHost);
   body.append(
-    h('div', { class: 'hr-controls' }, picker.el),
-    h('h3', { class: 'hr-sub' }, 'Freezing level and the mountain'),
+    // The chart's own key and axis names say what it shows; the heading is for those who cannot see it.
+    h('h3', { class: 'hr-sub visually-hidden' }, 'Freezing level and the mountain'),
     chartHost,
-    h('details', { class: 'hr-details hr-list-fold' }, h('summary', null, 'Show the hours as a list'), stepBtn, rowsHost, tableDetails),
+    h('details', { class: 'hr-details hr-list-fold' }, h('summary', null, 'Show the hours as a list'), words, cutoffs, stepBtn, rowsHost, tableDetails, wholeDetails),
   );
 
   const el = h(
     'section',
     { class: 'day-detail', 'aria-labelledby': 'day-detail-heading', 'data-resort-id': file.id },
     h('h2', { id: 'day-detail-heading' }, 'The day, hour by hour'),
-    summary,
     note,
+    top,
+    summary,
     body,
-    wholeDetails,
   );
 
   const elev = (k: BandKey): number => file.bands.find((b) => b.key === k)?.elevation_m ?? NaN;
@@ -275,19 +282,27 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number; ti
     const steps = date ? buildSteps(file.hourly, date, band, step) : [];
     if (!date || !day || steps.length === 0) {
       body.hidden = true;
+      top.hidden = true;
       setSummary(date ? 'The hourly forecast does not reach this day. The daily numbers above still apply.' : '');
       note.textContent = '';
       return;
     }
     body.hidden = false;
+    top.hidden = false;
     const kind = day.kind;
     const forecast = opts.timeZone ? isStillForecast(date, opts.timeZone, new Date(now())) : kind === 'forecast';
     const dailyNewSnowCm = band === 'mid' ? (day.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm ?? null) : null;
-    setSummary(summariseDay(file.hourly, date, file.bands, { kind, band, forecast, dailyNewSnowCm }) ?? '');
+    words.textContent = summariseDay(file.hourly, date, file.bands, { kind, band, forecast, dailyNewSnowCm }) ?? '';
+    const glance = dayGlance({ hourly: file.hourly, date, band, elevations: { base: elev('base'), mid: elev('mid'), top: elev('top') }, past: kind === 'past', newCm: day.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm ?? null });
+    clear(glanceHost);
+    if (glance) glanceHost.append(dayGlanceBlock(glance, day.lift_notes));
+    cutoffs.textContent = `${glanceCutoffs()} In it, snow is for mid mountain and temperature for the ${BAND_WORDS[band]}.`;
+    setSummary(glance ? glance.sentence : words.textContent);
     note.textContent =
       kind === 'past'
-        ? 'This is a past day: it shows archived forecasts, not measurements. Hours are local.'
-        : 'Model estimates, rounded, in local hours, for the height you pick.';
+        ? 'This is a past day: archived forecasts, not measurements. Local hours.'
+        : '';
+    note.hidden = note.textContent === '';
     stepBtn.setAttribute('aria-pressed', String(step === 1));
     clear(chartHost);
     const chart = buildChart(date);
@@ -313,6 +328,7 @@ export function createDayDetail(file: ResortFile, opts: { now?: () => number; ti
   });
   setSummary('');
   body.hidden = true;
+  top.hidden = true;
 
   return {
     el,

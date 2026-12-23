@@ -149,21 +149,34 @@ export function renderSpoilers(day: Day, spot: SpoilerSpot): HTMLElement {
   const items = spoilerItems(day, spot);
   const hasLift = (day.lift_notes ?? []).length > 0;
   const context = renderContext(day, 3);
+  // Several lines about the surface at one spot read much alike: the first stays out, the rest are one tap away.
+  const more = items.filter((it) => it.id.startsWith('flag-')).slice(1);
+  const line = (it: Spoiler): HTMLElement => h('li', { 'data-spoiler': it.id }, it.text);
+  // The words explained sit together under "About these lines", so each list line stays short.
+  const terms = [...new Map(items.flatMap((it) => (it.term ? [[it.term.id, it.term] as const] : []))).values()];
   return h(
     'div',
     { class: 'resort-spoilers' },
     items.length === 0
       ? h('p', { class: 'resort-spoilers-none' }, h('strong', null, NOTHING_OBVIOUS), ' ', NOTHING_OBVIOUS_NOTE)
       : [
-          h(
-            'ul',
-            { class: 'resort-spoiler-list' },
-            items.map((it) => h('li', { 'data-spoiler': it.id }, it.text, it.term ? [' ', helpTerm(it.term.id, it.term.label)] : null)),
-          ),
-          h('p', { class: 'small resort-spoilers-rules' }, RULES_OF_THUMB),
+          h('ul', { class: 'resort-spoiler-list' }, items.filter((it) => !more.includes(it)).map(line)),
+          more.length === 0
+            ? null
+            : h('details', { class: 'resort-spoilers-more' }, h('summary', null, `${more.length} more about the surface there`), h('ul', { class: 'resort-spoiler-list' }, more.map(line))),
           h('p', { class: 'small resort-spoilers-scope' }, SPOILERS_SCOPE, jumpLink('avalanche-heading', 'For avalanche information see below.')),
         ],
+    // That we do not know lift status is never folded away.
     hasLift ? h('p', { class: 'small resort-spoilers-note' }, LIFT_NOTES_STANDING) : null,
+    items.length === 0
+      ? null
+      : h(
+          'details',
+          { class: 'resort-spoilers-about' },
+          h('summary', null, 'About these lines'),
+          h('p', { class: 'small resort-spoilers-rules' }, RULES_OF_THUMB),
+          terms.map((t) => h('p', { class: 'small' }, helpTerm(t.id, t.label))),
+        ),
     // Background only, and long: one tap away.
     context ? h('details', { class: 'resort-context' }, h('summary', null, CONTEXT_TITLE), context) : null,
   );

@@ -54,7 +54,7 @@ export const ROUTES: readonly AnyRouteDef[] = [
     path: '/',
     nav: { label: 'Best snow', icon: 'snow', also: ['outlook'] },
     needsStore: true,
-    create: (env, r) => createHomeView(viewContext(env), { region: r.region, day: r.day, ...(r.date ? { date: r.date } : {}) }),
+    create: (env, r) => createHomeView(viewContext(env), r),
   }),
   def({
     name: 'resorts',
