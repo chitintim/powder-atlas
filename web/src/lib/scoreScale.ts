@@ -1,7 +1,8 @@
 /**
  * The one score colour scale. Five steps, sequential in lightness (light = poor,
  * dark = exceptional), so it survives colour-vision differences and greyscale.
- * The score number is always printed next to the colour.
+ * The score number is always printed next to the colour. The blues mean "snow score" and nothing else: the
+ * site's accent is a different hue (tokens.css).
  */
 export interface ScoreStep {
   readonly id: 'poor' | 'fair' | 'good' | 'very-good' | 'exceptional';
@@ -28,6 +29,15 @@ export function scoreStep(score: number): ScoreStep {
 }
 
 export const scoreLabel = (score: number): string => scoreStep(score).label;
+
+/**
+ * A score tile keeps a boundary of at least 3:1 against the card it sits on (WCAG 1.4.11). Where its own fill
+ * does not reach that (the pale steps on a light card, the darkest step on a dark card) it needs a 1 px edge in
+ * the control-border colour; components.css draws it and tokens.test.ts checks both lists agree.
+ */
+export function tileNeedsEdge(step: ScoreStep, surface: string): boolean {
+  return contrastRatio(step.fill, surface) < 3;
+}
 
 /** "0-19" style range text for the legend. */
 export function stepRange(step: ScoreStep): string {

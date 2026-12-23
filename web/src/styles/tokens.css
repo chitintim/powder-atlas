@@ -1,5 +1,5 @@
 /* The one token file. Every other stylesheet reads these values and invents none.
-   Five type sizes, eight spacing steps, three radii, one accent, two neutral families.
+   Five type sizes, eight spacing steps, three radii, one accent (teal: "you can tap this"; blue is left to the score scale), two neutral families.
    Contrast of every text/background pair and of every meaningful boundary is generated in tokens.test.ts. */
 :root {
   color-scheme: light dark;
@@ -7,9 +7,9 @@
   /* Type: system stack, five sizes, three weights. */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --fs-xs: 0.78125rem; /* 12.5 px: eyebrows, tags, table notes */
-  --fs-sm: 0.875rem; /* 14 px: secondary text, tables */
-  --fs-md: 1rem; /* 16 px: body, inputs */
+  --fs-xs: 0.8125rem; /* 13 px: eyebrows, tags, table notes */
+  --fs-sm: 0.9375rem; /* 15 px: secondary text, tables */
+  --fs-md: 1.0625rem; /* 17 px: body, inputs */
   --fs-lg: 1.25rem; /* 20 px: section titles, score numerals */
   --fs-xl: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem); /* 28 to 40 px: page statements */
   --fw-regular: 400;
@@ -59,14 +59,14 @@
   --color-hairline: rgba(13, 23, 38, 0.1);
   --color-tint: color-mix(in srgb, var(--color-text) 4%, var(--color-surface));
   --color-tint-strong: color-mix(in srgb, var(--color-text) 8%, var(--color-surface));
-  --color-accent: #2f6fae;
+  --color-accent: #0b6670;
   --color-accent-contrast: #ffffff;
   --color-focus: var(--color-accent);
   /* Boundary of a control that carries meaning (WCAG 1.4.11: 3:1 on surface and page). */
   --color-control-border: #6b7a90;
   --color-rain: #a8480a;
-  --color-wind: #2f6f68;
-  --color-warn-bg: #fff4d6;
+  --color-wind: #6a4c9c;
+  --color-warn-bg: #fbf3df;
   --color-warn-text: #4a3500;
   --color-warn-border: #d9a400;
   --color-on-map: #ffffff;
@@ -80,13 +80,13 @@
     --color-text: #eaf0f8;
     --color-muted: #9aa9bf;
     --color-hairline: rgba(234, 240, 248, 0.12);
-    --color-accent: #6da7d2;
+    --color-accent: #6cc3c9;
     --color-accent-contrast: #0a101b;
     --color-control-border: #7f90a9;
     --color-rain: #f0a35c;
-    --color-wind: #7cc2b8;
-    --color-warn-bg: #3a2f0a;
-    --color-warn-text: #ffe9a8;
+    --color-wind: #b9a4e6;
+    --color-warn-bg: #322a12;
+    --color-warn-text: #f5e3ad;
     --color-warn-border: #a37d00;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
   }
