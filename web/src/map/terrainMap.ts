@@ -63,7 +63,7 @@ function hillshadePaint(sun: SunPosition): Record<string, unknown> {
     'hillshade-illumination-altitude': Math.max(2, light.altitude),
     'hillshade-exaggeration': sun.elevation > 0 ? 0.6 : 0.4,
     'hillshade-highlight-color': 'rgba(255, 255, 255, 0.35)',
-    'hillshade-shadow-color': 'rgba(12, 20, 40, 0.5)',
+    'hillshade-shadow-color': 'rgba(12, 20, 40, 0.35)',
     'hillshade-accent-color': 'rgba(12, 20, 40, 0.3)',
   };
 }
@@ -396,7 +396,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   map.on('error', (e) => {
     const sourceId = (e as { sourceId?: string }).sourceId;
     // Tile errors from either copy of the elevation tiles count towards the same fallback.
-    const next = failover.onError(sourceId === TERRAIN_SOURCE ? DEM_SOURCE : sourceId, (e as { error?: { status?: number } }).error?.status);
+    // Both copies ask for the same tile, so it is counted once, by its address.
+    const err = (e as { error?: { status?: number; url?: string } }).error;
+    const next = failover.onError(sourceId === TERRAIN_SOURCE ? DEM_SOURCE : sourceId, err?.status, err?.url);
     if (next) {
       if (loaded) switchDem(next);
       return;
@@ -467,9 +469,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       visible[which] = on;
       if (loaded) applyVisibility();
     },
-    setView(bearing, pitch, ms, center) {
+    setView(bearing, pitch, ms, center, zoom) {
       if (!loaded) return;
-      map.easeTo({ ...home(), ...(center ? { center } : {}), bearing, pitch, ...(opts.reducedMotion ? { duration: 0 } : { duration: ms ?? 900 }) });
+      map.easeTo({ ...home(), ...(center ? { center } : {}), ...(zoom === undefined ? {} : { zoom }), bearing, pitch, ...(opts.reducedMotion ? { duration: 0 } : { duration: ms ?? 900 }) });
     },
     getCamera() {
       if (!loaded) return null;

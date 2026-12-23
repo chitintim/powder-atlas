@@ -3,24 +3,24 @@ import type { Cell, ResortFile, ZoneIndex } from '../data/types';
 import type { CreateTerrainMap, TerrainMapHandle, TerrainMapOptions } from '../map/terrainMapTypes';
 import { getPrefs, reloadPrefs, setPrefs } from '../lib/prefs';
 import { PLAY_STEP_MS } from '../lib/mapFrames';
-import { TOUR_DWELL_MS, TOUR_MOVE_MS } from '../lib/mapTour';
+import { TOUR_DWELL_MS, TOUR_MOVE_MS, TOUR_NOTE, TOUR_PITCH } from '../lib/mapTour';
 import { sampleResort, sampleTerrain, sampleTerrainIndex } from '../testing/sampleFixtures';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
-import { createTerrainSection, TOUR_LABEL, type TerrainSection } from './terrainSection';
+import { createTerrainSection, TOUR_LABEL, TOUR_SLOPE_REASON, type TerrainSection } from './terrainSection';
 
 const file = sampleResort('kiroro') as ResortFile;
 const cells: Cell[] = (file.days[0] as (typeof file.days)[number]).cells;
 const first = (file.days[0] as (typeof file.days)[number]).date;
 const CORNERS: [[number, number], [number, number], [number, number], [number, number]] = [[140.97, 43.08], [141.04, 43.08], [141.04, 43.04], [140.97, 43.04]];
-const ZONES: ZoneIndex = { resorts: { kiroro: { png: 'zones/kiroro.png', width: 4, height: 2, corners: CORNERS, band_thresholds_m: { base_mid: 700, mid_top: 1000 }, ground_resolution_m: 14 } } };
+const ZONES: ZoneIndex = { resorts: { kiroro: { png: 'zones/kiroro.png', width: 40, height: 10, corners: CORNERS, band_thresholds_m: { base_mid: 700, mid_top: 1000 }, ground_resolution_m: 14 } } };
 const CAMERA = { center: [140.99, 43.06] as [number, number], zoom: 13.4, bearing: 20, pitch: 55 };
 
 const flush = async () => {
   for (let i = 0; i < 8; i++) await vi.advanceTimersByTimeAsync(0);
 };
 
-// Eight pixels: two each of upper north, upper east, mid south and lower west.
-const ZONE_PIXELS = new Uint8ClampedArray([17, 17, 19, 19, 13, 13, 7, 7].flatMap((code) => [code, 0, 0, 255]));
+// Four blocks of 10 by 10 pixels: upper north, upper east, mid south and lower west.
+const ZONE_PIXELS = new Uint8ClampedArray(Array.from({ length: 400 }, (_, i) => [17, 19, 13, 7][Math.floor((i % 40) / 10)] as number).flatMap((code) => [code, 0, 0, 255]));
 
 async function open(reduced = false, extra: { onDayChange?: (date: string, s: TerrainSection) => void } = {}) {
   document.body.innerHTML = '';
@@ -40,7 +40,7 @@ async function open(reduced = false, extra: { onDayChange?: (date: string, s: Te
     {
       webgl2: () => true,
       loadMap: async () => ({ createTerrainMap: ((_: HTMLElement, o: TerrainMapOptions) => ((options = o), handle)) as CreateTerrainMap }),
-      loadZones: async () => (async () => ({ width: 4, height: 2, rgba: ZONE_PIXELS, toUrl: () => 'data:,' })) as never,
+      loadZones: async () => (async () => ({ width: 40, height: 10, rgba: ZONE_PIXELS, toUrl: () => 'data:,' })) as never,
       now: () => new Date(`${first}T01:00:00Z`),
       reducedMotion: () => reduced,
       autoLoad: () => false,
@@ -147,7 +147,7 @@ describe('one chosen day for the page and the map', () => {
 describe('wind', () => {
   it('follows the hour and turns with the map', async () => {
     const t = await open();
-    expect(t.q('.map-wind').textContent).toMatch(/^Wind, upper mountain: (from the .+, \d+\s?km\/h|not available)$/);
+    expect(t.q('.map-wind').textContent).toMatch(/^Model wind, upper mountain, \d\d:00: (from the .+, \d+\s?km\/h|not available)$/);
     const arrow = t.q('.map-wind-arrow') as unknown as SVGElement;
     const before = arrow.style.transform;
     t.options().onBearing?.(90);
@@ -177,8 +177,9 @@ describe('Show me round', () => {
     expect(t.handle.setView).not.toHaveBeenCalled();
     t.q('.map-tour').click();
     await flush();
-    expect(t.handle.setView).toHaveBeenLastCalledWith(180, 60, TOUR_MOVE_MS, expect.any(Array));
-    expect(caption(t).textContent).toMatch(/^Upper mountain, north-facing: .+ View 1 of 4\.$/);
+    expect(t.handle.setView).toHaveBeenLastCalledWith(180, TOUR_PITCH, TOUR_MOVE_MS, expect.any(Array), expect.any(Number));
+    expect(caption(t).textContent).toMatch(/^Upper mountain, north-facing ground: .+ View 1 of 4\./);
+    expect(caption(t).textContent).toContain(TOUR_NOTE);
     await vi.advanceTimersByTimeAsync((TOUR_MOVE_MS + TOUR_DWELL_MS) * 4);
     expect(t.handle.setView).toHaveBeenCalledTimes(4);
     expect(t.handle.setCamera).toHaveBeenLastCalledWith(CAMERA);
@@ -212,23 +213,47 @@ describe('Show me round', () => {
     expect(t.handle.setCamera).toHaveBeenLastCalledWith(CAMERA);
   });
 
-  it('is not offered while the slope-angle layer is on', async () => {
+  it('goes back to the start when Stop is pressed', async () => {
+    const t = await open();
+    t.q('.map-tour').click();
+    await flush();
+    expect(t.q('.map-tour').textContent).toBe('Stop');
+    t.q('.map-tour').click();
+    expect(t.handle.setCamera).toHaveBeenLastCalledWith(CAMERA);
+    expect(caption(t).hidden).toBe(true);
+  });
+
+  it('switches the patches to the score before it captions scores', async () => {
+    const t = await open();
+    t.q('[data-map-view="depth"]').click();
+    t.q('.map-tour').click();
+    await flush();
+    expect(t.q('[data-map-view="score"]').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('is shown but disabled, with the reason in words, while the slope-angle layer is on', async () => {
     localStorage.setItem('powder-atlas.map-layers.v1', JSON.stringify({ slope: true }));
     document.body.innerHTML = '';
     const slope = { schema_version: 1 as const, attribution: {}, resorts: { kiroro: { png: 'slope/kiroro.png', corners: CORNERS, ground_resolution_m: 14, dem_source: 'x', classes: [{ min_deg: 30, max_deg: null, color: '#c0a0f6', alpha: 0.7 }], share_by_class: {} } } };
     const t = await openWithSlope(slope as never);
-    expect((t.querySelector('.map-tour') as HTMLElement).hidden).toBe(true);
+    const button = t.querySelector('.map-tour') as HTMLButtonElement;
+    expect(button.hidden).toBe(false);
+    expect(button.disabled).toBe(true);
+    const reason = document.getElementById(button.getAttribute('aria-describedby') as string) as HTMLElement;
+    expect(reason.textContent).toBe(TOUR_SLOPE_REASON);
+    expect(reason.hidden).toBe(false);
     const box = t.querySelector('input.slope-toggle') as HTMLInputElement;
     box.checked = false;
     box.dispatchEvent(new Event('change'));
-    expect((t.querySelector('.map-tour') as HTMLElement).hidden).toBe(false);
+    expect(button.disabled).toBe(false);
+    expect(reason.hidden).toBe(true);
   });
 });
 
 async function openWithSlope(slope: never): Promise<HTMLElement> {
   const s = createTerrainSection(
     { resort: { id: 'kiroro', name: 'Kiroro', lat: 43, lon: 141, timezone: 'Asia/Tokyo', elevations: { base: 570, mid: 800, top: 1180 } }, terrain: Promise.resolve(sampleTerrain('kiroro')), terrainIndex: Promise.resolve(null), slopeIndex: async () => slope, zoneIndex: async () => ZONES, date: first, cells },
-    { webgl2: () => true, loadMap: async () => ({ createTerrainMap: (() => ({ setRuns: vi.fn(), setSelected: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setRunColour: vi.fn(), destroy: vi.fn() })) as never }), autoLoad: () => false, reducedMotion: () => false, loadZones: async () => (async () => ({ width: 4, height: 2, rgba: ZONE_PIXELS, toUrl: () => 'data:,' })) as never },
+    { webgl2: () => true, loadMap: async () => ({ createTerrainMap: (() => ({ setRuns: vi.fn(), setSelected: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setRunColour: vi.fn(), destroy: vi.fn() })) as never }), autoLoad: () => false, reducedMotion: () => false, loadZones: async () => (async () => ({ width: 40, height: 10, rgba: ZONE_PIXELS, toUrl: () => 'data:,' })) as never },
   );
   document.body.append(s.el);
   await flush();

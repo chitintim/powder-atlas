@@ -142,7 +142,11 @@ export function reliefStops(elev: { base: number; mid: number; top: number }, da
 
 // ---- text -------------------------------------------------------------------------------
 
-/** The short explanation under the map. `resolutionM` is the terrain-model resolution, or null when unknown. */
+/** Always in view under the open map: what the colours are, and what they are not. */
+export const MAP_WHAT =
+  'A model of snow quality: 3 height bands, 8 facings, from one weather-grid square, not slope by slope. It says nothing about avalanche conditions, closures or whether terrain is controlled.';
+
+/** The longer explanation, in "About this map". `resolutionM` is the terrain-model resolution, or null when unknown. */
 export function mapExplainer(resolutionM: number | null): string[] {
   return [
     'Each coloured patch is the score of its height on the mountain and its facing, for the day you picked, on a 30° reference slope. It is a model of snow quality, not a statement about avalanche conditions, closures or whether terrain is controlled.',

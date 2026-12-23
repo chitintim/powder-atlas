@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Cell, Hourly } from '../data/types';
+import type { Cell, Hourly, ImageCorners } from '../data/types';
 import { createDemFailover, FAILOVER_WINDOW_MS } from './demFailover';
 import { DEM, DEM_FALLBACK } from '../config/sources';
 import { liftKind, liftText } from './liftKinds';
 import { createPlayer, mapFrames, PLAY_STEP_MS } from './mapFrames';
 import { compositeHex, depthStep, depthStepLabels, MAP_LAND, MAP_RAMP, mapRamp, mapNoValue, rampColour } from './mapRamp';
 import { renderMapLegend } from '../views/mapLegend';
-import { aboutHeight, patchText, powderText } from './mapReadout';
-import { tourStops } from './mapTour';
+import { aboutHeight, PATCH_NOTE, patchText, powderText, scoreText } from './mapReadout';
+import { TOUR_MIN_CLEAR, TOUR_NOTE, tourPatches, tourStops } from './mapTour';
 import { windArrowAngle, windAt, windText } from './mapWind';
 import { contrastRatio, SCORE_STEPS } from './scoreScale';
 import { cameraLimits } from './terrainRuns';
 import { ZONE_DEFAULT_OPACITY } from './zoneConstants';
-import { buildZoneLut, zoneCode, zoneTerrain } from './zones';
+import { buildZoneLut, zoneAt, zoneCode, zoneTerrain } from './zones';
 
 const cell = (band: Cell['band'], aspect: Cell['aspect'], score: number, depth: number | null = 20, cls: Cell['class'] = 'settled_powder'): Cell => ({
   band,
@@ -100,7 +100,7 @@ describe('a day with no snow data', () => {
 
 describe('tap card words', () => {
   it('gives place, height, score and modelled powder', () => {
-    expect(patchText({ band: 'mid', aspect: 'NE' }, cell('mid', 'NE', 62), 1243)).toBe('Mid mountain, north-east facing, about 1,240\u00a0m. Score 62, very good. About 20\u00a0cm of modelled powder (15 to 30).');
+    expect(patchText({ band: 'mid', aspect: 'NE' }, cell('mid', 'NE', 62), 1243)).toBe('Mid mountain, north-east facing, about 1,240\u00a0m. Score 62. Settled powder, very good. About 20\u00a0cm of modelled powder (15 to 30).');
     expect(patchText({ band: 'top', aspect: 'S' }, null, null)).toBe('Upper mountain, south facing. No score for this day.');
     expect(aboutHeight(1066)).toBe('about 1,070\u00a0m');
   });
@@ -111,14 +111,25 @@ describe('tap card words', () => {
   });
 });
 
+describe('tap card words for a poor score', () => {
+  it('keeps the scale word beside the class, so a 10 is never just "settled powder"', () => {
+    expect(scoreText(cell('top', 'NE', 10))).toBe('Score 10. Settled powder, poor.');
+    expect(scoreText(cell('top', 'NE', 4, 0, 'firm'))).toBe('Score 4, no fresh snow.');
+  });
+  it('says off-piste terrain is not assessed', () => {
+    expect(PATCH_NOTE).toBe('This describes the whole patch, not this exact spot. Off-piste terrain is not assessed.');
+    expect(TOUR_NOTE).toBe('A look round the mountain, not a route. Colours are for marked height bands and facings; off-piste terrain is not assessed.');
+  });
+});
+
 describe('wind line', () => {
   const hourly = { time: ['2026-12-23T13:00+09:00', '2026-12-23T14:00+09:00'], bands: { top: { wind_dir_deg: [270, null], wind_kmh: [40, 10] } } } as unknown as Hourly;
   it('reads the hour on the slider, rounding down, and says when there is none', () => {
-    expect(windText(windAt(hourly, '2026-12-23', 13 * 60 + 30))).toBe('Wind, upper mountain: from the west, 40\u00a0km/h');
+    expect(windText(windAt(hourly, '2026-12-23', 13 * 60 + 30), 13 * 60 + 30)).toBe('Model wind, upper mountain, 13:00: from the west, 40\u00a0km/h');
     expect(windAt(hourly, '2026-12-23', 14 * 60)).toBeNull();
     expect(windAt(hourly, '2026-12-24', 13 * 60)).toBeNull();
-    expect(windText(null)).toBe('Wind, upper mountain: not available');
-    expect(windText({ dirDeg: 350, kmh: 5 })).toContain('from the north,');
+    expect(windText(null, 14 * 60)).toBe('Model wind, upper mountain, 14:00: not available');
+    expect(windText({ dirDeg: 350, kmh: 5 }, 0)).toContain('from the north,');
   });
   it('turns the arrow with the map, wrapping round', () => {
     expect(windArrowAngle(270, 0)).toBe(270);
@@ -128,30 +139,50 @@ describe('wind line', () => {
 });
 
 describe('show me round', () => {
-  const patch = (band: Cell['band'], aspect: Cell['aspect'], share: number) => ({ band, aspect, share, center: [140, 43] as [number, number] });
+  const patch = (band: Cell['band'], aspect: Cell['aspect'], share: number) => ({ band, aspect, share, center: [140, 43] as [number, number], clear: 10, span: 20 });
   const cells = [cell('top', 'N', 78), cell('top', 'W', 99), cell('mid', 'E', 10, 0, 'firm'), cell('base', 'S', 41)];
   const all = [patch('top', 'N', 0.2), patch('mid', 'NE', 0.05), patch('mid', 'E', 0.2), patch('base', 'SE', 0.15), patch('base', 'S', 0.2), patch('top', 'W', 0.12), patch('mid', 'W', 0.06), patch('top', 'NW', 0.02)];
 
   it('goes clockwise from north over the facings with real ground, at more than one height', () => {
-    const stops = tourStops(all, cells);
+    const stops = tourStops(all, cells, 14);
     // North-east (5 percent) and north-west (2 percent) are too small to visit.
     expect(stops.map((x) => x.aspect)).toEqual(['N', 'E', 'SE', 'S', 'W']);
     expect(new Set(stops.map((x) => x.band)).size).toBeGreaterThanOrEqual(2);
     expect(stops.map((x) => x.bearing)).toEqual([180, 270, 315, 0, 90]);
-    expect(stops[0]?.caption).toBe('Upper mountain, north-facing: 78, very good');
-    expect(stops[1]?.caption).toBe('Mid mountain, east-facing: 10, no fresh snow');
-    expect(stops[2]?.caption).toBe('Lower mountain, south-east-facing: no score');
+    expect(stops[0]?.caption).toBe('Upper mountain, north-facing ground: snow score 78, very good');
+    expect(stops[1]?.caption).toBe('Mid mountain, east-facing ground: snow score 10, no fresh snow');
+    expect(stops[2]?.caption).toBe('Lower mountain, south-east-facing ground: no score');
   });
 
   it('never changes its views or their order with the scores', () => {
     const better = cells.map((c) => ({ ...c, score: 100 - c.score }));
-    expect(tourStops(all, better).map((x) => `${x.band}/${x.aspect}`)).toEqual(tourStops(all, cells).map((x) => `${x.band}/${x.aspect}`));
+    expect(tourStops(all, better, 14).map((x) => `${x.band}/${x.aspect}`)).toEqual(tourStops(all, cells, 14).map((x) => `${x.band}/${x.aspect}`));
   });
 
   it('adds other heights when few facings have ground, and has nothing to show without ground', () => {
-    const stops = tourStops([patch('top', 'N', 0.3), patch('mid', 'N', 0.3), patch('mid', 'S', 0.2), patch('base', 'S', 0.2)], cells);
+    const stops = tourStops([patch('top', 'N', 0.3), patch('mid', 'N', 0.3), patch('mid', 'S', 0.2), patch('base', 'S', 0.2)], cells, 14);
     expect(stops.map((x) => `${x.band}/${x.aspect}`)).toEqual(['top/N', 'mid/N', 'mid/S', 'base/S']);
-    expect(tourStops([], cells)).toEqual([]);
+    expect(tourStops([], cells, 14)).toEqual([]);
+  });
+
+  it('aims at the largest connected part, never at the empty ground between two parts, and skips specks', () => {
+    const width = 40;
+    const height = 12;
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    const fill = (x0: number, x1: number, y0: number, y1: number, code: number) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgba.set([code, 0, 0, 255], (y * width + x) * 4);
+    };
+    fill(0, 9, 0, 9, zoneCode('top', 'N'));
+    fill(28, 40, 0, 12, zoneCode('top', 'N'));
+    fill(16, 18, 0, 2, zoneCode('mid', 'S'));
+    const raster = { rgba, width, height, corners: [[10, 46], [11, 46], [11, 45], [10, 45]] as ImageCorners };
+    const found = zoneTerrain(raster);
+    const big = found.find((p) => p.aspect === 'N')!;
+    expect(zoneAt(big.center[0], big.center[1], raster)).toEqual({ band: 'top', aspect: 'N' });
+    expect(big.center[0]).toBeGreaterThan(10.7); // inside the larger, eastern part
+    expect(big.clear).toBeGreaterThanOrEqual(TOUR_MIN_CLEAR);
+    expect(found.find((p) => p.aspect === 'S')!.clear).toBeLessThan(TOUR_MIN_CLEAR);
+    expect(tourPatches(found).map((p) => p.aspect)).toEqual(['N']);
   });
 
   it('reads each height and facing and its middle from the zone image', () => {
@@ -163,7 +194,7 @@ describe('show me round', () => {
     const found = zoneTerrain({ rgba, width: 4, height: 2, corners: [[10, 46], [11, 46], [11, 45], [10, 45]] });
     expect(found.map((p) => `${p.band}/${p.aspect}`)).toEqual(['base/S', 'top/N']);
     expect(found[1]?.share).toBeCloseTo(2 / 3);
-    expect(found[1]?.center[0]).toBeCloseTo(10.25);
+    expect(found[1]?.center[0]).toBeCloseTo(10.125);
     expect(found[1]?.center[1]).toBeCloseTo(45.75, 1);
   });
 });

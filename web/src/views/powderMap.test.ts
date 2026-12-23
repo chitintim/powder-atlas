@@ -140,7 +140,7 @@ describe('the map block and its toolbar', () => {
     const stage = q<HTMLElement>(t.s, '.powder-map > .map-stage') as HTMLElement;
     expect(stage).not.toBeNull();
     expect(stage.querySelector(':scope > .map-frame > .terrain-map')).not.toBeNull();
-    expect(stage.querySelectorAll(':scope > .map-toolbar')).toHaveLength(1);
+    expect(stage.querySelectorAll(':scope > .map-below > .map-toolbar')).toHaveLength(1);
     expect(stage.querySelector('.map-legend')).not.toBeNull();
     const about = q<HTMLElement>(t.s, '.map-about') as HTMLElement;
     expect(about.textContent).toContain('What this map shows');
@@ -364,9 +364,9 @@ describe('reading a patch', () => {
     t.fake.options().onPointer?.({ lon: 140.99, lat: 43.07, pinned: true, elevation: 1043 });
     const cell = dayOf('2026-11-30').find((c) => c.band === 'top' && c.aspect === 'NE') as Cell;
     const main = () => q(t.s, '.map-readout-text')?.textContent ?? '';
-    expect(main()).toMatch(new RegExp(`^Upper mountain, north-east facing, about 1,040\\u00a0m\\. Score ${cell.score}, `));
+    expect(main()).toMatch(new RegExp(`^Upper mountain, north-east facing, about 1,040\\u00a0m\\. Score ${cell.score}\\. `));
     expect(main()).toMatch(/modelled powder|Modelled powder/);
-    expect(readout.textContent).toContain('not the exact spot');
+    expect(readout.textContent).toContain('not this exact spot. Off-piste terrain is not assessed.');
     expect(t.fake.handle.setMarker).toHaveBeenLastCalledWith([140.99, 43.07]);
     (q(t.s, '.map-to-rose') as HTMLElement).click();
     expect(t.onSelectCell).toHaveBeenCalledWith({ band: 'top', aspect: 'NE' });

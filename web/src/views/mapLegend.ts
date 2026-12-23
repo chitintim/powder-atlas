@@ -3,6 +3,7 @@
  * words as well as colours: nothing here relies on colour alone. Patch swatches show the colour
  * as it appears on the map (blended over the basemap at the current opacity).
  */
+import { SCORE_CAPTION } from '../lib/classes';
 import { difficultyLegend, type PisteScheme } from '../lib/cartography';
 import { LIFT_LEGEND } from '../lib/liftKinds';
 import type { RunColourMode } from '../lib/mapPrefs';
@@ -24,6 +25,8 @@ export interface MapLegendState {
   /** What the patches show; score when left out. */
   view?: ZoneView;
   opacity?: number;
+  /** Heights where the powder figure may be too high, already worded. */
+  doubts?: readonly string[];
   dark?: boolean;
 }
 
@@ -48,7 +51,7 @@ export function renderMapLegend(st: MapLegendState): HTMLElement {
     const title = depth
       ? `Modelled powder by height and facing. ${dark ? 'On this dark map, brighter is more.' : 'Darker is more.'}`
       : st.powder
-        ? `Score by height and facing${byScore ? ', patches and runs' : ''}. ${better}`
+        ? `Score. ${better}`
         : `Runs: score of their height and facing. ${better}`;
     const shade = (c: string) => (st.powder ? compositeHex(c, st.dark ? MAP_LAND.dark : MAP_LAND.light, st.opacity ?? ZONE_DEFAULT_OPACITY) : c);
     const rows: Row[] = (depth ? depthStepLabels() : scoreStepLabels()).map((text, i) => ({ swatch: swatch('step', shade(mapRamp(dark)[i] as string)), text }));
@@ -64,6 +67,9 @@ export function renderMapLegend(st: MapLegendState): HTMLElement {
   if (st.lifts) parts.push(group(null, list('Lifts', LIFT_LEGEND.map((l) => ({ swatch: swatch(`lift legend-lift-${l.kind}`, null), text: l.text })))));
   if (st.slope) parts.push(group(null, h('p', { class: 'small' }, 'Slope angle shading is on: its key is below the map. It shows steepness only.')));
   if (parts.length === 0) parts.push(h('p', { class: 'small' }, 'No layers are switched on.'));
-  parts.push(h('p', { class: 'small map-legend-note' }, 'Powder quality for skiing. Not a safety rating.'));
+  if (depth) parts.push(h('p', { class: 'small map-legend-wind' }, 'Snow moved by wind is included in this estimate. It is not an avalanche assessment.'));
+  for (const w of depth ? (st.doubts ?? []) : []) parts.push(h('p', { class: 'small note map-doubt' }, w));
+  // Lift status is only in question while lifts are drawn.
+  parts.push(h('p', { class: 'small map-legend-note' }, st.lifts ? SCORE_CAPTION : SCORE_CAPTION.replace(' Not lift status.', '')));
   return h('div', { class: 'map-legend-body' }, parts);
 }

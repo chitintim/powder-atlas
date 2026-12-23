@@ -32,6 +32,7 @@ import { renderBandSummary, type BandChoice } from './bandSummary';
 import { noteItems, renderGroundEvidence, renderProvenance } from './provenance';
 import { createRose, type Rose } from './roseView';
 import { createResortFacts, fold, type ResortFactsSection } from './resortFacts';
+import { depthDoubt } from '../lib/mapReadout';
 import { coverMismatch, groundEvidence, renderSpoilers, SPOILERS_TITLE } from './spoilers';
 import { createSpotPicker, type SpotPicker } from './spotPicker';
 import { createTerrainSection, type TerrainSection } from './terrainSection';
@@ -106,7 +107,7 @@ export const DATE_GONE_TEXT = 'That day is not in the forecast, so this page sho
 
 export const NOT_AVAILABLE = 'not available';
 /** Under the depth figures when the ground there holds less than the powder modelled: the two cannot both be right. */
-export const depthDoubt = (ground: string, powder: string): string => `Snow on the ground (about ${ground}) is lower than the modelled powder (about ${powder}), so the powder figure may be too high. `;
+export { depthDoubt };
 
 /**
  * The three kinds of snow depth, each under its own name so no two read alike: the new snow by 09:00, the soft snow the
@@ -496,6 +497,7 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       resort: terrainResort,
       terrain: store.getTerrain(id),
       terrainIndex: store.getTerrainIndex(),
+      officialUrl,
       slopeIndex: () => store.getSlopeIndex(),
       zoneIndex: () => store.getZoneIndex(),
       onSelectCell(c) {

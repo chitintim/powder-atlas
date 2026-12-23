@@ -6,15 +6,39 @@
    round-the-mountain caption, and all of it goes full screen together. */
 .map-stage { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-surface); overflow: hidden; background: var(--color-surface); color: var(--color-text); }
 .map-frame { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
-/* Tall on a phone (at least 26.5rem, 424 px), but never more than the screen can show when it is short. */
-.map-stage .terrain-map { grid-area: 1 / 1; height: clamp(min(26.5rem, 80vh), 52vh, 47.5rem); min-width: 0; border-radius: 0; }
-.tour-caption { grid-area: 1 / 1; align-self: start; justify-self: start; z-index: 2; margin: var(--sp-2) var(--sp-8) 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control); background: var(--color-surface); box-shadow: var(--shadow-card); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-.map-stage.is-fullscreen { height: 100vh; border-radius: 0; overflow: auto; }
-.map-stage.is-fullscreen .map-frame { flex: 1 0 55vh; grid-template-rows: minmax(0, 1fr); }
+/* Tall on a phone (at least 25rem, 400 px), but never more than the screen can show when it is short. */
+.map-stage .terrain-map { grid-area: 1 / 1; height: clamp(min(25rem, 80vh), 49vh, 47.5rem); min-width: 0; border-radius: 0; }
+/* Strips directly under the map: the look-round caption, the slope-angle key, what the colours are. Nothing covers the terrain. */
+.tour-caption { padding: var(--sp-2) var(--sp-3) 0; font-size: var(--fs-sm); }
+.tour-caption p { margin: 0; }
+.tour-view { font-weight: var(--fw-medium); }
+.tour-note { color: var(--color-muted); font-size: var(--fs-xs); }
+.map-what { margin: 0; padding: var(--sp-2) var(--sp-3) 0; font-size: var(--fs-xs); }
+.map-stage .terrain-map-note { margin: 0; padding: var(--sp-2) var(--sp-3) 0; }
+.map-stage .slope-panel.is-under-map { margin: 0; padding: var(--sp-2) var(--sp-3) 0; font-size: var(--fs-xs); }
+.map-stage .slope-panel.is-under-map :is(p, h4) { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); }
+.map-stage .slope-panel.is-under-map .slope-info { margin: 0; }
+.map-stage .slope-panel.is-under-map .legend { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); margin: 0 0 var(--sp-1); }
+.map-doubt { margin: 0 0 var(--sp-1); }
+.map-below { min-width: 0; }
+/* The open map needs less air round it than the "Show 3D map" box. */
+.terrain-3d-mount:has(.map-stage) { margin: var(--sp-2) 0; }
+/* Full screen: the safety line is pinned on top, the map and its strips stay, and only the rest scrolls. */
+.map-safety { flex: none; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); font-weight: var(--fw-medium); background: var(--color-warn-bg); color: var(--color-warn-text); }
+.map-safety p { margin: 0; }
+.map-safety a { display: inline-flex; align-items: center; min-height: var(--tap); color: inherit; }
+.map-stage.is-fullscreen { height: 100vh; height: 100dvh; border-radius: 0; overflow: hidden; }
+.map-stage.is-fullscreen .map-frame { flex: 1 1 auto; min-height: 30vh; grid-template-rows: minmax(0, 1fr); }
 .map-stage.is-fullscreen .terrain-map { height: 100%; min-height: 0; }
+.map-stage.is-fullscreen .tour-caption { flex: none; }
+.map-stage.is-fullscreen .map-what { flex: 0 1 auto; min-height: var(--tap); overflow: auto; }
+/* The same sentence is pinned above the map in full screen. */
+.map-stage.is-fullscreen .slope-panel.is-under-map .slope-note { display: none; }
+.map-stage.is-fullscreen .slope-panel.is-under-map { flex: 0 1 auto; min-height: var(--tap); max-height: 25vh; overflow: auto; }
+.map-stage.is-fullscreen .map-below { flex: 0 1 auto; min-height: 6rem; max-height: 30vh; overflow: auto; }
 
-.map-toolbar { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; padding: var(--sp-2) var(--sp-3); }
-.map-bottom { min-width: 0; padding: 0 var(--sp-3) var(--sp-2); }
+.map-toolbar { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; margin: 0; padding: var(--sp-1) var(--sp-3); }
+.map-bottom { min-width: 0; padding: 0 var(--sp-3); }
 
 .map-time .field { display: flex; flex-direction: row; align-items: center; gap: var(--sp-3); margin: 0; max-width: none; font-size: var(--fs-sm); }
 /* The slider's name is kept for screen readers; the clock beside it says what it moves. */
@@ -29,7 +53,7 @@
 .map-wind { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-xs); }
 .map-wind-arrow { flex: none; }
 
-.map-readout { padding: var(--sp-2) var(--sp-3) 0; font-size: var(--fs-sm); min-width: 0; }
+.map-readout { padding: var(--sp-1) var(--sp-3) 0; font-size: var(--fs-sm); min-width: 0; }
 .map-readout p { margin: 0 0 var(--sp-1); }
 .map-readout-name { font-weight: var(--fw-strong); }
 .map-readout-text { font-weight: var(--fw-medium); }
@@ -51,10 +75,10 @@
 .map-legend-body { display: flex; flex-direction: column; gap: var(--sp-1); }
 .map-legend-group { min-width: 0; }
 .map-legend-title { margin: 0; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--color-muted); }
-.map-legend .legend { display: flex; flex-wrap: wrap; margin: 0; gap: 0 var(--sp-3); font-size: var(--fs-xs); }
+.map-legend .legend { display: flex; flex-wrap: wrap; margin: 0; gap: 0 var(--sp-2); font-size: var(--fs-xs); }
 .map-legend-note { margin: 0; }
 .map-legend .legend-swatch { width: var(--sp-3); height: var(--sp-3); }
-.map-legend .legend-swatch.legend-lift { width: var(--sp-5); height: 0; }
+.map-legend .legend-swatch.legend-lift { width: var(--sp-4); height: 0; }
 .legend-step { border-radius: var(--r-control); }
 .legend-line { border-radius: var(--r-control); height: var(--sp-1); width: var(--sp-5); border-color: transparent; }
 .legend-dashed { border: 0; border-top: 2px dashed var(--color-muted); border-radius: 0; height: 0; width: var(--sp-5); background: none; align-self: center; }

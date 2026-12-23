@@ -11,10 +11,7 @@
  * S, SW, W, NW. A pixel that is not classified is fully transparent.
  */
 import { ASPECTS, BAND_KEYS, type Aspect, type BandKey, type Cell, type ImageCorners } from '../data/types';
-import { BAND_LABELS, readScore } from './classes';
 import { depthStep, mapNoValue, mapRamp, rampColour } from './mapRamp';
-import { scoreStep } from './scoreScale';
-import { facing } from './verdict';
 
 export const ZONE_CODE_COUNT = BAND_KEYS.length * ASPECTS.length;
 
@@ -97,38 +94,116 @@ export function zoneCodeAt(rgba: Uint8ClampedArray, width: number, height: numbe
 const mercY = (lat: number): number => Math.log(Math.tan(Math.PI / 4 + (Math.max(-85, Math.min(85, lat)) * Math.PI) / 360));
 const mercX = (lon: number): number => (lon * Math.PI) / 180;
 
-/** How much of the coloured ground is one height and facing, and where its middle is. */
+/** How much of the coloured ground is one height and facing, and where the clearest piece of it is. */
 export interface ZonePatch extends ZoneHit {
   /** Share of all classified pixels, 0 to 1. */
   share: number;
+  /** A pixel of the largest connected part, as far from that part's edges as any: always this height and facing. */
   center: [number, number];
+  /** How far, in pixels, that point is from the nearest ground of another kind. */
+  clear: number;
+  /** The longer side of the largest connected part, in pixels. */
+  span: number;
+}
+
+/** Distance in pixels (3-4 chamfer) from every pixel to the nearest edge of its own patch. */
+function edgeDistance(codes: Uint8Array, width: number, height: number): Int32Array {
+  const d = new Int32Array(width * height);
+  const BIG = 1 << 29;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const c = codes[i] as number;
+      const inside = x > 0 && y > 0 && x < width - 1 && y < height - 1 && codes[i - 1] === c && codes[i + 1] === c && codes[i - width] === c && codes[i + width] === c;
+      d[i] = c === 0 ? 0 : inside ? BIG : 3;
+    }
+  }
+  const relax = (i: number, j: number, cost: number) => {
+    if ((d[j] as number) + cost < (d[i] as number)) d[i] = (d[j] as number) + cost;
+  };
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      relax(i, i - 1, 3);
+      relax(i, i - width, 3);
+      relax(i, i - width - 1, 4);
+      relax(i, i - width + 1, 4);
+    }
+  }
+  for (let y = height - 2; y > 0; y--) {
+    for (let x = width - 2; x > 0; x--) {
+      const i = y * width + x;
+      relax(i, i + 1, 3);
+      relax(i, i + width, 3);
+      relax(i, i + width + 1, 4);
+      relax(i, i + width - 1, 4);
+    }
+  }
+  return d;
 }
 
 /** Every height and facing that has any ground in the image. Terrain only: no scores. */
 export function zoneTerrain(raster: ZoneRasterData): ZonePatch[] {
   const { rgba, width, height, corners } = raster;
-  const sums = Array.from({ length: ZONE_CODE_COUNT + 1 }, () => ({ n: 0, x: 0, y: 0 }));
+  const size = width * height;
+  const codes = new Uint8Array(size);
+  const counts = new Array<number>(ZONE_CODE_COUNT + 1).fill(0);
   let total = 0;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const code = zoneCodeAt(rgba, width, height, x, y);
-      if (code === 0) continue;
-      const at = sums[code] as { n: number; x: number; y: number };
-      at.n += 1;
-      at.x += x + 0.5;
-      at.y += y + 0.5;
-      total += 1;
-    }
+  for (let i = 0; i < size; i++) {
+    const code = zoneCodeAt(rgba, width, height, i % width, Math.floor(i / width));
+    if (code === 0) continue;
+    codes[i] = code;
+    counts[code] = (counts[code] as number) + 1;
+    total += 1;
   }
+  // Largest connected part (sides or corners touching) of each code.
+  const seen = new Uint8Array(size);
+  const largest = new Array<number[] | undefined>(ZONE_CODE_COUNT + 1);
+  for (let start = 0; start < size; start++) {
+    const code = codes[start] as number;
+    if (code === 0 || seen[start]) continue;
+    const part = [start];
+    seen[start] = 1;
+    for (let n = 0; n < part.length; n++) {
+      const x = (part[n] as number) % width;
+      const y = Math.floor((part[n] as number) / width);
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(height - 1, y + 1); yy++) {
+        for (let xx = Math.max(0, x - 1); xx <= Math.min(width - 1, x + 1); xx++) {
+          const j = yy * width + xx;
+          if (!seen[j] && codes[j] === code) {
+            seen[j] = 1;
+            part.push(j);
+          }
+        }
+      }
+    }
+    if (part.length > (largest[code]?.length ?? 0)) largest[code] = part;
+  }
+  const dist = edgeDistance(codes, width, height);
   const [tl, tr, , bl] = corners;
   const top = mercY(tl[1]);
   const bottom = mercY(bl[1]);
-  return sums.flatMap((s, code) => {
-    if (s.n === 0) return [];
-    const lon = tl[0] + (s.x / s.n / width) * (tr[0] - tl[0]);
-    const merc = top + (s.y / s.n / height) * (bottom - top);
+  return largest.flatMap((part, code) => {
+    if (!part) return [];
+    let mx = 0;
+    let my = 0;
+    let [x0, x1, y0, y1] = [width, 0, height, 0];
+    for (const i of part) {
+      const x = i % width;
+      const y = Math.floor(i / width);
+      mx += x;
+      my += y;
+      [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+    }
+    mx /= part.length;
+    my /= part.length;
+    // The deepest point; among equally deep ones, the nearest to the part's middle.
+    const off = (i: number) => Math.hypot((i % width) - mx, Math.floor(i / width) - my);
+    const best = part.reduce((a, b) => ((dist[b] as number) > (dist[a] as number) || (dist[b] === dist[a] && off(b) < off(a)) ? b : a));
+    const lon = tl[0] + (((best % width) + 0.5) / width) * (tr[0] - tl[0]);
+    const merc = top + ((Math.floor(best / width) + 0.5) / height) * (bottom - top);
     const lat = (Math.atan(Math.sinh(merc)) * 180) / Math.PI;
-    return [{ ...(decodeZoneCode(code) as ZoneHit), share: s.n / total, center: [lon, lat] as [number, number] }];
+    return [{ ...(decodeZoneCode(code) as ZoneHit), share: (counts[code] as number) / total, center: [lon, lat] as [number, number], clear: (dist[best] as number) / 3, span: Math.max(x1 - x0, y1 - y0) + 1 }];
   });
 }
 
@@ -173,14 +248,4 @@ export function zoneAt(lon: number, lat: number, raster: ZoneRasterData): ZoneHi
   const p = pixelAt(lon, lat, raster.corners, raster.width, raster.height);
   if (!p) return null;
   return decodeZoneCode(zoneCodeAt(raster.rgba, raster.width, raster.height, p.x, p.y));
-}
-
-/** "Upper mountain, north-east-facing — score 62, settled powder, good": the same words as the rose (`readScore().text`), so a poor score never reads as a bare class. */
-export function zoneReadout(hit: ZoneHit, cell: Cell | null): string {
-  const where = `${BAND_LABELS[hit.band]}, ${facing(hit.aspect)}`;
-  if (!cell) return `${where} — no score for this day`;
-  const reading = readScore(cell.class, scoreStep(cell.score).label, cell.powder_depth_cm);
-  // A dry or unknown cell keeps its short name: its full text is a sentence, and it carries no scale word.
-  const words = reading.kind === 'normal' ? reading.text.replace(/^./, (c) => c.toLowerCase()) : reading.className.toLowerCase();
-  return `${where} — score ${cell.score}, ${words}`;
 }

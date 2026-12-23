@@ -20,10 +20,12 @@ export function windAt(hourly: Hourly, date: string, minutes: number): Wind | nu
   return typeof dirDeg === 'number' && typeof kmh === 'number' && Number.isFinite(dirDeg) && Number.isFinite(kmh) ? { dirDeg, kmh } : null;
 }
 
-export function windText(wind: Wind | null): string {
-  if (!wind) return 'Wind, upper mountain: not available';
+/** `minutes` is the time on the slider: the model's hour it falls in is named. */
+export function windText(wind: Wind | null, minutes: number): string {
+  const at = `Model wind, upper mountain, ${String(Math.floor(minutes / 60)).padStart(2, '0')}:00`;
+  if (!wind) return `${at}: not available`;
   const from = ASPECT_WORDS[ASPECTS[Math.round((((wind.dirDeg % 360) + 360) % 360) / 45) % 8] as (typeof ASPECTS)[number]];
-  return `Wind, upper mountain: from the ${from}, ${fmtWind(wind.kmh)}`;
+  return `${at}: from the ${from}, ${fmtWind(wind.kmh)}`;
 }
 
 /** Turn, in degrees, of an arrow that points down at 0: it then points the way the wind blows on the turned map. */

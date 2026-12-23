@@ -24,7 +24,7 @@ export function liftText(name: string, aerialway: string): string {
 }
 
 export const LIFT_LEGEND: readonly { kind: LiftKind; text: string }[] = [
-  { kind: 'cable', text: 'Gondola or cable car' },
+  { kind: 'cable', text: 'Gondola, cable car' },
   { kind: 'chair', text: 'Chairlift' },
   { kind: 'drag', text: 'Drag lift' },
 ];

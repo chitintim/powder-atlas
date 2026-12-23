@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Cell, ImageCorners } from '../data/types';
 import { validateZoneIndex } from '../data/validate';
-import { readScore } from './classes';
-import { scoreStep } from './scoreScale';
 import { MAP_NO_VALUE, MAP_RAMP } from './mapRamp';
-import { buildZoneLut, decodeZoneCode, pixelAt, recolourZones, zoneAt, zoneCode, zoneCodeAt, zoneReadout } from './zones';
+import { buildZoneLut, decodeZoneCode, pixelAt, recolourZones, zoneAt, zoneCode, zoneCodeAt } from './zones';
 
 const cell = (band: Cell['band'], aspect: Cell['aspect'], score: number, cls: Cell['class'] = 'settled_powder'): Cell => ({
   band,
@@ -145,20 +143,6 @@ describe('pixel lookup', () => {
     expect(zoneAt(12.5, 40.1, raster)).toBeNull(); // unclassified
     expect(zoneAt(20, 40.1, raster)).toBeNull(); // outside
     expect(zoneCodeAt(rgba, 4, 2, 9, 9)).toBe(0);
-  });
-});
-
-describe('readout text', () => {
-  it('reads like "Upper mountain, north-east-facing — score 62, settled powder"', () => {
-    expect(zoneReadout({ band: 'top', aspect: 'NE' }, cell('top', 'NE', 62))).toBe('Upper mountain, north-east-facing — score 62, settled powder, very good');
-  });
-  it('a poor score keeps the scale word the rose uses, so a 10 is never just "settled powder"', () => {
-    const text = zoneReadout({ band: 'top', aspect: 'NE' }, cell('top', 'NE', 10));
-    expect(text).toBe('Upper mountain, north-east-facing — score 10, settled powder, poor');
-    expect(text).toContain(readScore('settled_powder', scoreStep(10).label, 10).text.toLowerCase());
-  });
-  it('says so when the day has no cell', () => {
-    expect(zoneReadout({ band: 'base', aspect: 'S' }, null)).toBe('Lower mountain, south-facing — no score for this day');
   });
 });
 

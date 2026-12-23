@@ -10,7 +10,18 @@ import { ASPECT_BEARING } from './solar';
 import { ASPECT_WORDS } from './verdict';
 import type { ZonePatch } from './zones';
 
-export const TOUR_PITCH = 60;
+export const TOUR_PITCH = 50;
+export const TOUR_MIN_ZOOM = 13;
+export const TOUR_MAX_ZOOM = 14.5;
+/** About this many screen pixels for the longer side of the patch being named. */
+const TOUR_PATCH_PX = 180;
+/**
+ * A patch is shown only when its largest connected part has a point at least this many image pixels from any other
+ * kind of ground (a clear spot about 7 pixels, 90 m or more, across). Smaller ones could not be told apart on screen.
+ */
+export const TOUR_MIN_CLEAR = 3.5;
+/** Said under every caption. */
+export const TOUR_NOTE = 'A look round the mountain, not a route. Colours are for marked height bands and facings; off-piste terrain is not assessed.';
 export const TOUR_MOVE_MS = 1800;
 export const TOUR_DWELL_MS = 3200;
 export const TOUR_MAX_STOPS = 6;
@@ -24,8 +35,9 @@ export interface TourStop {
   aspect: Aspect;
   /** Map bearing: the camera stands on the side it looks at. */
   bearing: number;
-  /** The middle of that ground. */
+  /** A point on the largest connected part of that ground: it is what the camera looks at. */
   center: [number, number];
+  zoom: number;
   caption: string;
 }
 
@@ -42,7 +54,7 @@ export function tourPatches(terrain: readonly ZonePatch[]): ZonePatch[] {
   const extra = Math.max(TOUR_MIN_STOPS - main.length, Math.min(2, TOUR_MAX_STOPS - main.length));
   const facings = [...main, ...others.slice(0, extra)];
   const heights = HEIGHTS.filter((b) => sum((p) => p.band === b) >= 0.05);
-  const on = (aspect: Aspect) => terrain.filter((p) => p.aspect === aspect && p.share >= TOUR_MIN_PATCH).sort((a, b) => b.share - a.share);
+  const on = (aspect: Aspect) => terrain.filter((p) => p.aspect === aspect && p.share >= TOUR_MIN_PATCH && p.clear >= TOUR_MIN_CLEAR).sort((a, b) => b.share - a.share);
   const ordered = ASPECTS.filter((a) => facings.includes(a));
   const stops = ordered.flatMap((a, i) => {
     const here = on(a);
@@ -63,15 +75,23 @@ export function tourPatches(terrain: readonly ZonePatch[]): ZonePatch[] {
   return stops.sort((a, b) => ASPECTS.indexOf(a.aspect) - ASPECTS.indexOf(b.aspect) || HEIGHTS.indexOf(a.band) - HEIGHTS.indexOf(b.band));
 }
 
-export function tourStops(terrain: readonly ZonePatch[], cells: readonly Cell[]): TourStop[] {
-  return tourPatches(terrain).map(({ band, aspect, center }) => {
+/** Zoom that shows a patch `metres` long at about TOUR_PATCH_PX, within the tour's limits. */
+function patchZoom(metres: number, lat: number): number {
+  const zoom = Math.log2((78271.5 * Math.cos((lat * Math.PI) / 180) * TOUR_PATCH_PX) / Math.max(1, metres));
+  return Math.round(Math.min(TOUR_MAX_ZOOM, Math.max(TOUR_MIN_ZOOM, zoom)) * 100) / 100;
+}
+
+/** `resolutionM` is the ground size of one zone-image pixel. */
+export function tourStops(terrain: readonly ZonePatch[], cells: readonly Cell[], resolutionM: number): TourStop[] {
+  return tourPatches(terrain).map(({ band, aspect, center, span }) => {
     const cell = cells.find((c) => c.band === band && c.aspect === aspect);
     let value = 'no score';
     if (cell) {
       const step = scoreStep(cell.score);
       const kind = readScore(cell.class, step.label, cell.powder_depth_cm).kind;
-      value = kind === 'unknown' ? 'no snow data' : `${cell.score}, ${kind === 'dry' ? 'no fresh snow' : step.label}`;
+      value = kind === 'unknown' ? 'no snow data' : `snow score ${cell.score}, ${kind === 'dry' ? 'no fresh snow' : step.label}`;
     }
-    return { band, aspect, bearing: (ASPECT_BEARING[aspect] + 180) % 360, center, caption: `${BAND_LABELS[band]}, ${ASPECT_WORDS[aspect]}-facing: ${value}` };
+    // The camera stands on the side the slope faces and looks back at it.
+    return { band, aspect, bearing: (ASPECT_BEARING[aspect] + 180) % 360, center, zoom: patchZoom(span * resolutionM, center[1]), caption: `${BAND_LABELS[band]}, ${ASPECT_WORDS[aspect]}-facing ground: ${value}` };
   });
 }

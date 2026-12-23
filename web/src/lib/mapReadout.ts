@@ -7,7 +7,10 @@ import { cmToIn, fmtSnow, mToFt } from './units';
 import { ASPECT_WORDS } from './verdict';
 import type { ZoneHit } from './zones';
 
-export const PATCH_NOTE = 'This is the whole patch at that height and facing, not the exact spot.';
+export const PATCH_NOTE = 'This describes the whole patch, not this exact spot. Off-piste terrain is not assessed.';
+
+/** The warning for a height where less snow lies on the ground than the powder modelled: the resort page's sentence too. */
+export const depthDoubt = (ground: string, powder: string): string => `Snow on the ground (about ${ground}) is lower than the modelled powder (about ${powder}), so the powder figure may be too high. `;
 
 /** "about 1,240 m" (to the nearest 10 m, or 50 ft). */
 export function aboutHeight(metres: number): string {
@@ -31,12 +34,12 @@ export function powderText(cell: Pick<Cell, 'powder_depth_cm' | 'powder_depth_lo
   return `About ${fmtSnow(cm)} of modelled powder${range}.`;
 }
 
-/** "Score 62, very good." A day with no fresh snow or no data says that instead of a scale word. */
+/** "Score 62. Settled powder, very good." A day with no fresh snow or no data says that instead. */
 export function scoreText(cell: Cell): string {
   const step = scoreStep(cell.score);
   const reading = readScore(cell.class, step.label, cell.powder_depth_cm);
   if (reading.kind === 'unknown') return 'No snow data for this day.';
-  return `Score ${cell.score}, ${reading.kind === 'dry' ? 'no fresh snow' : step.label}.`;
+  return reading.kind === 'dry' ? `Score ${cell.score}, no fresh snow.` : `Score ${cell.score}. ${reading.text}.`;
 }
 
 /** "Mid mountain, north-east facing, about 1,240 m." The height is left out when the map cannot give one. */
