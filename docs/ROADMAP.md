@@ -14,6 +14,34 @@ checked twice, on quiet stretches, with little snow to check. The first real tes
 rule, failed: a constant 10:1 beats it on the Swiss measured data. Most of the work below is about finding out how
 good the numbers are, and making them better where they are not.
 
+## Done on 2026-12-23 (push 2 of 3)
+
+"When is the next snow?". It goes live with the first `Site` run after it is pushed. Checked by tests, a review and a
+run through the running page; nothing judged by eye, nothing compared with observed snow. Details and limits:
+[STATUS.md](STATUS.md).
+
+- **`summary.json`**, one file for all resorts, and the next snow in the forecast runs: stretches of days on which at
+  least half the runs have 5 cm or more ([design 12](design/12_summary_file.md); thresholds are rules of thumb).
+- **Resort page:** the "Next snow" card, a "Powder day to watch" line, the day at a glance, a "wind" word on the week
+  strip, a sunny-with-fresh-snow note with the bulletin link, and the next-snow line in the share text. The day at a
+  glance only describes; it has no score.
+- **Home:** sort by new snow over the next 3 or 5 mornings, "This weekend", a snow map with numbered markers grouped
+  by region, next-snow lines on a few rows. The sort, weekend and map choices are in the address.
+- **Trips:** flights inside Japan from a Wikipedia reading, a larger airport preferred when it has a listed nonstop,
+  Tokyo and Sapporo starts that fly on inside Japan, a "9 nights" preset, run shares worded as elsewhere.
+- **Lists and resort pages use the same score word** for the same day (`best_powder_depth_cm` in `index.json`).
+
+Cut from the first design of this push, after review:
+
+- **Matching snowy spells run by run.** It could describe a small spell that most runs did not have and hide a large
+  one that all runs had. Every share and total is now over all usable runs.
+- **Parts of the day and timing wording** ("Friday night", "runs disagree on timing"). The model has 3 and 6 hour steps
+  and a coarse grid; dates are as fine as we go.
+- **The "best chance of a powder day" sort**, and the "possible" and "none" powder states. The line now appears only
+  when a day qualifies.
+- **Run-based amounts in list rows and map popups.** An amount needs its window, its share and the main forecast
+  beside it, and a row has no room.
+
 ## Done on 2026-12-23 (push 1 of 3)
 
 "Easier to read, and leave from anywhere". Checked by tests, four reviews and reading the running page as text and
@@ -31,7 +59,7 @@ numbers in an emulated browser. Nothing judged by eye. Details and limits: [STAT
 
 Also the same day:
 
-- **Scheduled refresh.** The `Site` workflow runs four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes, and can still be run by hand. Cost: none (standard GitHub-hosted runners are free for public repositories; about 3,000 of the free 10,000 weighted Open-Meteo calls a day, non-commercial use only). The forecast step tries up to 3 times, 5 minutes apart. Added 2026-12-23, not yet observed over several days.
+- **Scheduled refresh.** The `Site` workflow runs four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes, and can still be run by hand. Cost: none (standard GitHub-hosted runners are free for public repositories; about 3,000 of the free 10,000 weighted Open-Meteo calls a day, non-commercial use only). When a runner gets no forecast, up to two more new runners try; if none can, the new site code is published over the live data. The run is then marked failed or green with a warning (rules in [03 §8](design/03_data_architecture.md)). Added 2026-12-23; the schedule and the fallback path are not yet observed.
 
 ## Done on 2026-12-22
 
@@ -84,14 +112,6 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 - CI with all dependency groups, a skip allow-list and a duplicate test-name guard; `check-dist`, `validate-data`;
   the manual `Site` workflow.
 
-## Next: push 2, "When is the next snow?"
-
-Built in part on a branch, not merged. On the branch (pipeline only): the ensemble stage finds snowy spells and
-matches them across the runs, and writes one `summary.json` for all resorts, built in the Site workflow. Planned for
-the page, not yet built on that branch: a storm card, the next likely powder day, sort options, "This weekend", a home
-snow map with numbered bubbles and a day at a glance. Why: the data already says it, and a phone should not fetch 36
-resort files to learn it.
-
 ## Next: push 3, "The mountain in 3D"
 
 Built on a branch, not merged: readable powder colours, controls under the map, tap anywhere for a card, a modelled
@@ -101,7 +121,9 @@ of the resort page.
 
 ## Now (this month, the season is starting)
 
-- **Watch the scheduled `Site` runs.** Not yet observed over several days. GitHub can start them late, Open-Meteo sometimes refuses
+- **Check "next snow" against what fell.** Save a week of cards and compare them with observations, then the
+  thresholds over a season. FIRST_TASKS tasks 25 and 26.
+- **Watch the scheduled `Site` runs.** Not yet observed over several days, and the fallback path never on GitHub. GitHub can start them late, Open-Meteo sometimes refuses
   shared runner addresses (HTTP 429), and GitHub switches the schedule off after 60 days with no repository activity.
 - **Look at the published site and fix it by eye.** A real phone first, then a laptop, 3D map above all. Re-measure the layout and run Lighthouse and axe on the new pages; the earlier scores were for the previous interface, and no score says how it looks.
 - **Have a skier read the wording.** Verdicts, score words and "what might spoil the skiing" were written without one. FIRST_TASKS task 18.
@@ -179,7 +201,7 @@ of the resort page.
 
 Not built. Each has a reason.
 
-Cut on 23 December:
+Cut on 23 December (the next-snow cuts are listed under push 2 above):
 
 - **Offline use (service worker).** A cached page must never show an old bulletin or forecast as current, and that needs its own design.
 - **Calendar file for a powder day.** A calendar entry outlives the forecast it came from.
@@ -195,7 +217,8 @@ Still deferred from 22 December:
 - **Alerts without a server.** No clear way to send one with no server, account or key.
 - **Other languages.** Wording is still changing, and translated safety text needs a fluent reader.
 - **"I'm already there, where tomorrow", with a resort-to-resort table.** Needs road times between resorts, which we have not routed.
-- **Time-of-day score bars.** Needs a pipeline change: scores exist only for the 09:00 snapshot.
+- **Time-of-day score bars.** Needs a pipeline change: scores exist only for the 09:00 snapshot. The day at a glance
+  added on 23 December is descriptive only (snow, rain, temperature, cloud, wind), with no score.
 - **km or miles for distances.** The units setting covers snow, temperature, wind and height only.
 - **Verified flight times.** Partly done: one published time each for 19 listed routes, and a formula fitted to 149 published flights. Not done: hand-set anchors beyond London, an independent test of the formula, timetables. FIRST_TASKS task 19.
 - **Rail times for Honshu.** No key-less source is in use; they must be read by hand. FIRST_TASKS task 20.

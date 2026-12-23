@@ -8,7 +8,7 @@ picture. New here? Read the root [README](../README.md), then
 
 - [STATUS.md](STATUS.md): the handover. What works, what was verified, what was decided.
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with the reason for each item.
-- [FIRST_TASKS.md](FIRST_TASKS.md): twenty-four starter tasks, from an afternoon to a couple of weekends.
+- [FIRST_TASKS.md](FIRST_TASKS.md): twenty-six starter tasks, from an afternoon to a couple of weekends.
 - [ARCHITECTURE.md](ARCHITECTURE.md): data flow, packages, files, time zones, caches.
 - [../DATA_LICENSES.md](../DATA_LICENSES.md): every data source, its licence, the credit we show, and what is unconfirmed.
 - [../CONTRIBUTING.md](../CONTRIBUTING.md): set-up, the checks CI runs, branch and test rules.
@@ -29,6 +29,7 @@ Decisions and designs. Where a design and the code disagree, the code is the fac
 - [09_regional_context.md](design/09_regional_context.md): the weather-context sentences per day: what is shown and what never is.
 - [10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive: what each run stores, lead times, parameter hash, how skill is checked later.
 - [11_lift_day_notes.md](design/11_lift_day_notes.md): the lift-day notes and their rules of thumb.
+- [12_summary_file.md](design/12_summary_file.md): the all-resorts `summary.json` and the "next snow" definition.
 - [review_2026-11-30.md](design/review_2026-11-30.md): a review of the designs, 40 findings and how each was resolved.
 
 ## research/

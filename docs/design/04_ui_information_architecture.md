@@ -1,6 +1,6 @@
 # UI information architecture
 
-Status: updated 2026-11-30 to match the built pages; page orders and the trip route updated 2026-12-23. Field names come from `00_contract_v0.md`; avalanche
+Status: updated 2026-11-30 to match the built pages; page orders and the trip route updated 2026-12-23, and again that day for the next-snow features. Field names come from `00_contract_v0.md`; avalanche
 wording from `06_safety_and_risk.md`; score and classes from
 `02_powder_quality_model.md`. Vanilla TypeScript, MapLibre GL JS 6, hash routing
 (decision D2).
@@ -9,7 +9,7 @@ wording from `06_safety_and_risk.md`; score and classes from
 
 | Route | Page | Shareable state (hash query) |
 |---|---|---|
-| `#/` | Map, ranked list, day strip, region filter | `day=YYYY-MM-DD`, `region=french-alps\|hokkaido\|tohoku\|niigata-nagano` |
+| `#/` | Map, ranked list, day strip, region filter | `date=YYYY-MM-DD`, `region=french-alps\|hokkaido\|tohoku\|niigata-nagano`, `sort=3\|5`, `weekend=1`, `map=score\|today\|3\|5` |
 | `#/resort/{id}` | One resort | `day`, `band=base\|mid\|top`, `aspect=N\|NE\|...` |
 | `#/about` | Method in plain words, limits, sources and licences, disclaimer, privacy; sections for the ensemble block, the weather context and the trip planner | none |
 | `#/trip` | Trip planner, loaded lazily; `07_trip_planner.md` | `from`, `leave`, `back`, `drive`, `door`, `days`, `conn` (rules also kept in `localStorage`) |
@@ -19,7 +19,13 @@ The full route list, including Week ahead, Compare, Best days and More, is in [A
 An unknown id shows the "not found" state (§9) with a link to `#/`.
 
 Home: a day strip opened on today, then one control line: a region select (four regions plus All; My resorts
-when something is starred; the Utah benchmarks are "used to check the model") and List / Week ahead / Map. The top
+when something is starred; the Utah benchmarks are "used to check the model"), Sort (Best snow, or most new snow over
+the next 3 or 5 mornings, counted from 09:00 today) and List / Week ahead / Map; "This weekend" sits beside the day
+strip and ranks by the better of Saturday and Sunday still ahead. A multi-day sort turns the day choice off, and the
+other sorts are off without `summary.json` or with a forecast over 24 hours old. At most three rows carry a "next
+snow" line (dates and share of runs, no amounts). The map puts a number on each resort (score, or new snow), one
+bubble per region when zoomed out; it is points on a flat base map, not a snow map of the area, and a tapped marker
+opens a small card. The top
 three resorts are the answer card and are not repeated; rows 4 to 12 follow, then "Show all 36". A row gives name,
 region, the score as a tile with its word, new snow and one short line. A legend line, "Powder score, 0 to 100. Darker
 is better.", appears where scores first appear. The notice "Read the avalanche bulletin first." appears once on each
@@ -29,8 +35,9 @@ phone the first 12, then "Show all".
 
 Resort, top to bottom: notices about old data or a date that is not there (above the score); header (name, local name,
 region, Save, Share, Compare); score tile and word; new snow, modelled powder and ground depth; verdict and "Forecast:
-confident / fairly confident / uncertain"; the avalanche notice linking to the full section; the week strip; section
-links; the day hour by hour; where on the mountain (rose, folded away when the scores differ by less than 3 points; table
+confident / fairly confident / uncertain"; the avalanche notice linking to the full section; the week strip (with the
+word "wind" on days of about 40 km/h or more on top); the "Next snow in the forecast runs" card with its "Powder day to
+watch" line; section links; the day at a glance ("New by 09:00", morning, midday, afternoon) and then hour by hour; where on the mountain (rose, folded away when the scores differ by less than 3 points; table
 and "Snow by height" closed; one height at a time on a phone); what might spoil the skiing; the 3D resort map; the full
 avalanche section, **always open**; then closed sections: fresh snow across the forecast runs (its summary line says
 the figure is a share of runs, not a true chance, and says so when the runs are old), why this score, resort facts and
@@ -172,8 +179,8 @@ text): text contrast 4.5 to 1 or more, graphics and focus outlines 3 to 1.
 ## 6. Mobile layout
 
 - Single column. The day strip scrolls sideways with visible edges and keyboard
-  access; the date is also in the heading. Home: list first, map panel about 40
-  percent high that expands, List / Map switch at narrow widths.
+  access; the date is also in the heading. Home: list first; a List / Map switch at
+  narrow widths, where the map takes the list's place.
 - Resort: sections stack in the order of §1; the band table shows one height at a time on a phone; the hourly timeline scrolls in its own labelled box with a table
   fallback; touch targets 44 px or more; nothing hover-only.
 - 3D needs WebGL2 (research 06 §D1) and phone speed is unmeasured: limit pitch,

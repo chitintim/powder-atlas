@@ -17,19 +17,28 @@ The site is built for a phone first and has four pages: **Best snow**, **Resorts
   the French Alps and two Utah benchmarks (Alta, Snowbird).
 - **Best snow**: pick a day and see the top three as one answer card, then rows 4 to 12 and "Show all 36".
   Switch to **Week ahead** (one row per resort, a small score tile per day) or a **Map**. Filter by region or
-  to your own resorts.
+  to your own resorts. You can also **sort by new snow** over the next 3 or 5 mornings (from tomorrow; 5 is marked
+  rough), or choose **This weekend** (the better of Saturday and Sunday still ahead).
+- **Snow map**: a number on each resort (score or new snow), one bubble per region when zoomed out. These are
+  points, not a snow map of the area, and the map is flat.
+- **Next snow in the forecast runs**: the first day, or days in a row, when at least 5 in 10 of 51 forecast runs
+  have 5 cm or more at mid mountain, with a range for up to three days and our main forecast beside it. On the
+  resort page, on a few list rows and in the share text. A share of runs, not a chance; the thresholds are rules of
+  thumb and nothing has been checked against observations ([how](docs/design/12_summary_file.md)).
 - **Score tiles**: the score is shown with its word ("91 Exceptional"), with one line saying 0 to 100, darker is
   better. New snow is always the model's figure for mid mountain for the 24 hours to 09:00 resort time, marked
   "forecast" until that 09:00 has passed. Teal marks things you can tap; blue is only the score.
 - **Find and keep resorts**: search, an A to Z directory, and **My resorts** (a star,
   kept in your browser; there are no accounts).
 - **Resort page**: a score and one-line verdict, a "Forecast: confident / fairly confident / uncertain" line (about
-  the weather forecast, not the score), the day hour by hour, the best height and facing, what might spoil the
+  the weather forecast, not the score), the next snow and a "Powder day to watch" line, the day at a glance ("New by
+  09:00", morning, midday, afternoon) and hour by hour, the best height and facing, what might spoil the
   skiing, the resort map and the avalanche information, which is always open. Closed until you open them: the
-  forecast runs, why this score, resort facts and links, data and limits.
+  forecast runs, why this score, resort facts and links, data and limits. Days with strong wind on top say "wind";
+  a day that could be sunny with fresh snow says so (rule of thumb), with the avalanche bulletin link beside it.
 - **Resort facts and links**: heights, lifts and marked runs counted from OpenStreetMap, and hand-collected links to
   the resort's own website, lift times, webcams and piste map where we found them. We do not know what is open.
-- **Share**: a text with the score, the new snow, when the forecast was made and "Not a safety rating. Read the
+- **Share**: a text with the score, the new snow, the next snow when there is one, when the forecast was made and "Not a safety rating. Read the
   official avalanche bulletin." A "Was this right?" link opens a public GitHub issue (account needed).
 - **A score from 0 to 100 for every cell**: 3 elevation bands (lower, mid, upper
   mountain) by 8 slope aspects (N to NW) per resort, per day.
@@ -49,7 +58,9 @@ The site is built for a phone first and has four pages: **Best snow**, **Resorts
   Each result says whether a nonstop flight is listed (read from Wikipedia airport pages on 23 Dec 2026, not a
   timetable), and links to Google Flights and Skyscanner searches with the airports and dates filled in. No prices,
   no timetables, no affiliate or tracking tags. Flight times are hand-set for London, one published time for a few
-  pairs, and otherwise a rough estimate from distance.
+  pairs, and otherwise a rough estimate from distance. Small Japanese airports say how people get there from Tokyo,
+  and if you are already in Tokyo or Sapporo the planner adds a listed domestic flight (rough time; the way back is
+  assumed to be listed too).
   See [docs/design/07_trip_planner.md](docs/design/07_trip_planner.md).
 - **Avalanche information.** For the French Alps the official Météo-France bulletin
   (BRA) is shown as published, with strict expiry handling: an expired rating is
@@ -68,11 +79,13 @@ Nobody has yet judged the look of the site by eye.
 | | |
 |---|---|
 | Works end to end locally | Yes: fetch, ensemble, model, score, JSON, web app, tests, CI. |
-| Deployed | Yes, on GitHub Pages (first deploy 2026-12-21). The `Site` workflow runs on a timer four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes; it can also be run by hand. Data is normally under about 6 hours old. GitHub can start runs late, and a failed run leaves the previous data up, shown with its age. The timer was added 2026-12-23 and has not yet been observed over several days. |
+| Deployed | Yes, on GitHub Pages (first deploy 2026-12-21). The `Site` workflow runs on a timer four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes; it can also be run by hand. Data is normally under about 6 hours old. GitHub can start runs late. If the weather service refuses a runner, up to two new runners try; if none can fetch, the new site is published over the forecast already live, shown with its age. The schedule and that fallback have not yet been observed on GitHub ([details](docs/design/03_data_architecture.md#8-refresh-cadence)). |
 | How good are the scores? | A first physics-based version. Checked against observations twice, on quiet stretches: late November ([first check](docs/evaluation/02_first_observation_check.md)) and ten days in December ([second check](docs/evaluation/06_second_observation_check.md)). Not validated. |
 | Known weaknesses | Precipitation comes from one weather-model grid cell for all bands. A gap in the Utah regional model's recent-past precipitation is now repaired by a narrow rule ([note](docs/evaluation/07_precipitation_blend.md)); the coarse models still under-predict at altitude. The thin-cover rule now uses the French bulletins' snow-depth tables ([note](docs/evaluation/08_ground_evidence.md)); in Japan and Utah it still rests on the coarse model cell with an uncalibrated 5 cm threshold. The crust and wind rules are HEURISTIC, with no fitted thresholds. The density rule blend is worse than a constant 10:1 on the Swiss measured data (error about 30 against 26 kg/m³). |
 | Density model | Evaluated, not used: no statistical model passed the acceptance rule ([evaluation](docs/evaluation/03_density_model.md)). The rules stay. |
-| Interface | Rebuilt on 21 and 22 December, made shorter and easier to read on 23 December. Reviewed by tests, reading and DOM measurements in an emulated browser. Not judged by eye, not tried on a real phone or with a screen reader. |
+| Interface | Rebuilt on 21 and 22 December, made shorter and easier to read on 23 December, with the next-snow features the same day. Reviewed by tests, reading and DOM measurements in an emulated browser. Not judged by eye, not tried on a real phone or with a screen reader. |
+| Next snow | Built 2026-12-23. 51 runs of one coarse model, rule-of-thumb thresholds, not checked against observations. |
+| 3D map improvements | Built on a branch, not merged and not shipped. |
 | Trip planner | Built on unverified assumptions (flight times, buffers). The route list was not audited against timetables. Rail times are missing. 57 road routes carry a winter-check note. |
 
 More detail: [docs/STATUS.md](docs/STATUS.md), [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -99,6 +112,7 @@ without them. CI runs with all groups and fails on an unexpected skip.
 uv run python -m powder_atlas.avalanche.run     # French bulletins -> web/public/data/avalanche/ (first: the next step reads their snow-depth tables)
 uv run python -m powder_atlas.pipeline          # forecasts -> model -> web/public/data/
 uv run python -m powder_atlas.probability.run   # ensemble "chance of fresh snow" -> web/public/data/probability/
+uv run python -m powder_atlas.summary           # all-resorts file for "next snow" -> web/public/data/summary.json (no network)
 npm --prefix web install
 npm --prefix web run dev                        # http://localhost:5173
 ```
@@ -143,7 +157,8 @@ uv run --group terrain python -m powder_atlas.terrain.slope         # slope PNGs
 uv run --group terrain python -m powder_atlas.terrain.zones         # zone rasters for the powder map
 ```
 
-To check the generated files against the contract: `npm --prefix web run validate-data`.
+To check the generated files against the contract: `npm --prefix web run validate-data`. To check that they agree
+with each other: `npm --prefix web run check-consistency`.
 
 ## How the score works
 
@@ -194,17 +209,19 @@ items we have not confirmed are in [DATA_LICENSES.md](DATA_LICENSES.md).
 ## Repository map
 
 - `src/powder_atlas/` Python package: `registry`, `fetch`, `physics`, `snow`,
-  `score`, `export`, `context`, `probability`, `avalanche`, `terrain`, `logistics`,
+  `score`, `export`, `context`, `probability`, `summary`, `avalanche`, `terrain`, `logistics`,
   `meta`, `evaluation`, `ml` and `pipeline.py`.
   See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- `tests/` Python tests, one folder per package.
+- `tests/` Python tests, one folder per package (`tests/ci/` covers the workflow scripts).
+- `scripts/` small standard-library scripts the `Site` workflow runs.
 - `web/` the static front end (TypeScript, Vite, MapLibre). Tests: Vitest. Committed
   data: `web/public/terrain/` (runs, lifts, slope and zone PNGs), `web/public/logistics/` and `web/public/meta/`.
 - `registry/` the resort list (`seed.json` by hand, `resorts.json` built from it) and hand-kept inputs: gateways,
   departure cities, listed routes, official links, avalanche areas.
 - `docs/` research notes, design documents, evaluations. Start at [docs/README.md](docs/README.md).
 - `data/cache/` downloaded data. Git-ignored, never committed.
-- `.github/workflows/` `ci.yml` (checks) and `site.yml` (build and publish to GitHub Pages, on a timer or by hand).
+- `.github/workflows/` `ci.yml` (checks), `site.yml` (build and publish to GitHub Pages, on a timer or by hand)
+  and `site-data.yml` (one attempt at fetching data, called by `site.yml`).
 
 New here? Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/FIRST_TASKS.md](docs/FIRST_TASKS.md).
 

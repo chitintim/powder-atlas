@@ -1,8 +1,8 @@
 # First tasks
 
-Twenty-four starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
+Twenty-six starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold, 17 to 21 about the interface released on 22 December, and 22 to 24 about what changed on 23 December. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold, 17 to 21 about the interface released on 22 December, 22 to 24 about what changed on 23 December, and 25 and 26 about "next snow". Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
@@ -21,7 +21,7 @@ Two warnings that apply to all of them:
 
 **Do.**
 1. Follow the quick start: `uv sync --all-groups`, the tests (`uv run --all-groups pytest -q`), then `uv run python -m powder_atlas.pipeline`,
-   `uv run python -m powder_atlas.avalanche.run` and `uv run python -m powder_atlas.probability.run`, then `npm --prefix web run dev`. The pipeline uses about 380
+   `uv run python -m powder_atlas.avalanche.run` and `uv run python -m powder_atlas.probability.run` and `uv run python -m powder_atlas.summary`, then `npm --prefix web run dev`. The pipeline uses about 380
    Open-Meteo calls and the ensemble about 370; do each once and use `--offline` after that.
 2. Choose a resort and a recent day you actually skied (Les Arcs, Chamonix, Niseko United, Hakuba, anywhere in the 36).
    The data covers about the last 10 days, so do this soon after a trip. Open `web/public/data/resorts/<id>.json`
@@ -319,7 +319,7 @@ confirm as unverified.
 
 ## 17. Read the site on a real phone (an afternoon)
 
-**Why.** Nobody has judged the look of the interface by eye, or tried it on a real phone. The pages were changed again on 2026-12-23 and checked only by reading the page in an emulated browser.
+**Why.** Nobody has judged the look of the interface by eye, or tried it on a real phone. The pages were changed twice on 2026-12-23 (the second time adding the next-snow card, the day at a glance, the sorts, "This weekend" and the snow map) and checked only by tests and by reading the page in an emulated browser.
 
 **Do.** After the release is published, open the live site on your phone. Do four things: find the best snow for Saturday, check one resort, plan a trip from your city (type in the city box with the phone keyboard open: can you see the list?), open the 3D map and the home map, share a resort, change units. Then repeat on a laptop. Note anything cramped, hidden, confusing or ugly, and anything odd with the tab bar, date pickers, the map and dark mode.
 
@@ -333,7 +333,7 @@ confirm as unverified.
 
 **Why.** The verdicts, score words, "How sure" reasons and "what might spoil the skiing" lines have never been read by a skier who did not write them.
 
-**Files.** `web/src/lib/verdict.ts`, `lib/classes.ts`, `lib/glossary.ts`, `web/src/views/spoilers.ts`, `src/powder_atlas/score/explain.py`.
+**Files.** `web/src/lib/verdict.ts`, `lib/nextSnow.ts` and `lib/dayGlance.ts` (added 2026-12-23), `lib/classes.ts`, `lib/glossary.ts`, `web/src/views/spoilers.ts`, `src/powder_atlas/score/explain.py`.
 
 **Done when.** One line per sentence you would change, with your wording. Do not suggest anything that reads as go or no-go advice or an all-clear.
 
@@ -375,7 +375,7 @@ confirm as unverified.
 
 ## 22. Audit ten listed routes against airline timetables (an afternoon, by hand, no scraping)
 
-**Why.** `registry/routes.json` was read from Wikipedia airport pages on 2026-12-23 and has not been audited against any timetable. "Seasonal" there does not say which season.
+**Why.** `registry/routes.json` was read from Wikipedia airport pages on 2026-12-23 and has not been audited against any timetable. It now also holds flights inside Japan (`domestic`), whose return direction is assumed: check a few of those too. "Seasonal" there does not say which season.
 
 **Files.** `registry/routes.json`, `tests/logistics/test_logistics_routes.py`; rebuild with `uv run python -m powder_atlas.logistics.origins`.
 
@@ -409,3 +409,34 @@ confirm as unverified.
 
 **Done when.** A list with page, device, settings and what happened.
 
+---
+
+## 25. Compare a week of next-snow cards with what fell (a few minutes a day for a week, then an afternoon)
+
+**Why.** "Next snow in the forecast runs" has never been compared with observed snow.
+
+**Read first.** [12_summary_file.md](design/12_summary_file.md), [06_second_observation_check.md](evaluation/06_second_observation_check.md).
+
+**Do.** In a snowy week, once a day, save `data/summary.json` from the live site (keep it out of git). Afterwards,
+compare each stretch shown with measured snow (SNOTEL for Utah, AMeDAS in Japan, French bulletins or stations): did the
+days with 5 cm or more happen, did the total fall inside the range, and how did the main forecast do beside it? Note how
+often a stretch changed between updates.
+
+**Done when.** A note in `docs/evaluation/` with a table, including the misses, and how few cases it rests on.
+
+**Pitfalls.** Stations are not at mid mountain. Gauges under-catch snow in wind. One week is not a calibration.
+
+---
+
+## 26. Check the snowy-stretch thresholds against a season of observations (two weekends, late season)
+
+**Why.** 5 cm, half the runs, one to three days for a total and 15 cm for a powder day are all rules of thumb
+(`src/powder_atlas/probability/stretches.py`, [design 12](design/12_summary_file.md)).
+
+**Do.** With saved summaries or the forecast archive over a season, tabulate how often days at each share of runs really
+had 5 cm or more, and how often totals fell inside the printed range (it is built to hold at least 8 in 10 runs, which
+is not the same as 8 in 10 real outcomes). Say which thresholds you would change, or that the data cannot say.
+
+**Done when.** A note in `docs/evaluation/` with a reliability table and a keep or change line per threshold.
+
+**Pitfalls.** Decide the measures before looking. The scheduled runs do not keep an archive, so save data as you go.

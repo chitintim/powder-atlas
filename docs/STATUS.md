@@ -14,7 +14,8 @@ A working, free, key-less web app that scores powder quality for 36 ski areas
 (18 in Japan, 16 in the French Alps, 2 in Utah as a benchmark). A Python
 pipeline fetches weather from Open-Meteo, runs a snow-surface model for 3
 elevation bands by 8 slope aspects, and writes static JSON. A TypeScript site
-(Vite, MapLibre) reads those files. Its interface was rebuilt on 21 and 22
+(Vite, MapLibre) reads those files, including one small all-resorts file,
+`summary.json`, for "Next snow in the forecast runs". Its interface was rebuilt on 21 and 22
 December, phone first, and made easier to read on 23 December, around four pages: **Best snow** (the best three for a
 day, a ranked list, a week-ahead view and a map), **Resorts** (search and an A
 to Z), **Trips** (which resorts you can reach, from 76 departure cities or 8
@@ -30,13 +31,19 @@ online run in a forecast archive for later skill checks.
 four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes. It can still be
 run by hand: on GitHub, Actions, Site, Run workflow, tick "publish", Run
 workflow. So the data on the public site is normally under about 6 hours old.
-GitHub can start scheduled runs late, and a failed run leaves the previous data
-in place, shown with its age. The timer has not yet been observed over several
-days. **This release (push 1 of 3, 2026-12-23: easier to read, and leave from
-anywhere) goes live with the first `Site` run after it is pushed.** It was checked
-by tests, by four reviews and by reading the running page as text and numbers.
-Nobody has judged the look by eye. The score has never been compared with a
-skier's judgement.
+GitHub can start scheduled runs late. When a run cannot get a new forecast it
+publishes the new site code over the forecast that is already live, shown with
+its age (limit 12). The reworked workflow ran once on GitHub on 2026-12-23
+(a run by hand): fresh data on the first attempt, success. No scheduled run had
+appeared by 16:54 UTC that day.
+
+**Push 1 of 3** (easier to read, and leave from anywhere) is live.
+**Push 2 of 3, "When is the next snow?"** (2026-12-23), goes live with the first
+`Site` run after it is pushed. If that run has to re-publish old data, the next
+snow figures read "Not available" until a run fetches fresh data. Both were
+checked by tests, reviews and reading the running page as text and numbers.
+Nobody has judged the look by eye. Neither the score nor any next-snow figure
+has been compared with what a skier found or with what fell.
 
 ## Run it in three commands
 
@@ -47,6 +54,9 @@ uv sync --all-groups && uv run python -m powder_atlas.pipeline
 npm --prefix web install
 npm --prefix web run dev        # open http://localhost:5173
 ```
+
+After it, `uv run python -m powder_atlas.probability.run` and then
+`uv run python -m powder_atlas.summary` add the forecast runs and `summary.json`.
 
 The first command fetches real forecasts and writes `web/public/data/`. Without
 that data the dev server shows bundled sample data with a banner; a production build shows "No forecast data has been published yet".
@@ -62,9 +72,11 @@ Optional extras:
 |---|---|
 | `uv run python -m powder_atlas.avalanche.run` | French avalanche bulletins (a few small files, no Open-Meteo calls). Run it BEFORE the pipeline: the pipeline reads the bulletins' snow-depth tables as ground evidence |
 | `uv run python -m powder_atlas.probability.run` | "Chance of fresh snow" from the 51-member ensemble (about 370 calls) |
+| `uv run python -m powder_atlas.summary` | `summary.json` for all resorts, from the files already written (no network) |
 | `uv run --all-groups pytest -q` | Python tests |
 | `npm --prefix web test` | Front-end tests |
 | `npm --prefix web run validate-data` | Check generated files against the contract |
+| `npm --prefix web run check-consistency` | Check that the data files agree with each other (same figure for the same day) |
 | `npm --prefix web run check-dist` | Check a production build holds no sample data |
 
 Rebuilding terrain, slope and trip-planner files is only needed when a resort is
@@ -83,6 +95,7 @@ own reasoning.
 | Snow model and score | Layered snow replay per band and aspect; score is six factors multiplied, times 100 | `physics/`, `snow/`, `score/` | Tested, physics hand-checked. Observed once for weather inputs only. Score itself: assumptions |
 | Explanations and regional context | Plain "why" sentences, day headlines and a few sentences on the weather pattern. Since 23 December headlines say when powder is not fresh ("No new snow. The model still has about N cm ...") and name the height when the new-snow amount is not the mid-mountain one. They never change a score. Data written before the change keeps the old wording until the next pipeline run | `score/explain.py`, `export/`, `context/` | Tested. Wording not reviewed by a skier |
 | Ensemble outlook | Share of 51 ECMWF members giving a 15 cm light-snow day. Raw, uncalibrated | `probability/` | Tested. Not compared with outcomes |
+| Next snow in the forecast runs | Stretches of days on which at least 5 in 10 runs have 5 cm or more at mid mountain; one total range for stretches of 1 to 3 days; a "powder day to watch" line. Written to `summary.json` for all resorts | `probability/stretches.py`, `summary/`, `web/src/lib/nextSnow.ts`, `web/src/ui/nextSnowCard.ts`, [design/12](design/12_summary_file.md) | Tested, including on a frozen real file. Thresholds are rules of thumb. Nothing compared with observations; see limit 18 |
 | Avalanche information | France: official bulletin shown as published, with strict expiry. Japan and Utah: links. Elsewhere: "no source" message | `avalanche/`, `registry/avalanche_regions.json` | Tested. 14 of 36 area assignments need a human check |
 | Terrain, 3D resort map, zone rasters, slope overlay | 3D map with a powder map over the terrain (from zone rasters: one image per resort that assigns each patch of ground to one of the 24 cells), runs coloured by score or difficulty, lifts, sun time, opacity, viewpoints, full screen, slope bands from 30 degrees up. The map loads by itself on wide screens | `terrain/` (`zones*.py`, `slope.py`), `web/public/terrain/zones/`, `web/` | Tested. Slope overlay compared numerically with per-run slopes. Zone rasters checked against run aspects (below). Never looked at |
 | Navigation and pages | Four destinations: Best snow, Resorts, Trips, More. A bottom tab bar under 720 px, the same four in the header above it. Hash links carry the date, region and trip settings; old `day=+N` links still work. Back returns to the scroll position | `web/src/app.ts`, `routes.ts`, `lib/router.ts`, `ui/tabBar.ts` | Tested. Back and the layout targets read in a browser on 22 Dec (second run-through, below); changes made after it are covered by tests only |
@@ -90,21 +103,23 @@ own reasoning.
 | My resorts | A star on each resort. Kept in this browser only (`localStorage`); no account, nothing sent anywhere | `lib/prefs.ts`, `ui/favButton.ts` | Tested |
 | Units | cm or inches, °C or °F, km/h or mph, m or ft. Numbers in pipeline sentences are converted in the browser by pattern. Avalanche bulletins are never converted | `lib/units.ts`, `ui/prefsControl.ts` | Tested, including against the sentences in one local data set. Gaps listed below |
 | Best snow home page | Day strip opened on today; a region select and a List / Week ahead / Map switch; the top three as the answer card (not repeated below), rows 4 to 12, then "Show all 36". Scores are tiles with their word; new snow is the model's mid-mountain figure for the 24 hours to 09:00, marked "forecast" until then | `views/home.ts`, `views/homeSwitch.ts`, `lib/snowLabel.ts` | Tested. Not seen by eye |
+| Home sorts, "This weekend", snow map | Sort by new snow over the next 3 or 5 mornings (from tomorrow); "This weekend" ranks by the better of Saturday and Sunday still ahead; map markers with a number per resort (score or new snow), one bubble per region when zoomed out; next-snow lines on at most 3 rows. The choices are in the address | `lib/homeSort.ts`, `lib/weekend.ts`, `map/homeMap*.ts`, `views/homeLater.ts` | Tested. The map is points, not a snow map of the area, and has no 3D terrain. Drawing seen in one browser test by size and marker reads only |
+| Day at a glance | On the resort page: "New by 09:00" (the published daily figure), then morning 09:00 to 12:00, midday 12:00 to 15:00 and afternoon 15:00 to 18:00, with one sentence built by rule. It describes; there is no score per part | `lib/dayGlance.ts`, `views/dayGlance.ts` | Tested. The cloud and wind cut-offs are rules of thumb |
 | Week ahead | `#/outlook`: a table on wide screens; on a phone one compact row per resort with a small score tile per day, the first 12 then "Show all" | `views/outlook.ts`, `lib/outlookGrid.ts` | Tested. Not seen by eye |
-| Resort page | Order: old-data notices, score tile, snow figures, verdict and "Forecast: confident / fairly confident / uncertain" (about the weather forecast only), week strip, the day hour by hour, where on the mountain (rose folded away when all scores are within 3 points; one height at a time on a phone), what might spoil the skiing, resort map, avalanche information (always open), then closed sections: forecast runs, why this score, resort facts and links, data and limits | `views/resort.ts`, `views/spoilers.ts`, `lib/verdict.ts` | Tested. Spoiler thresholds are rules of thumb. Not seen by eye |
-| The day, hour by hour | When it snows, freezing level against the mountain's heights, wind and temperature, from 10:00 the day before to 16:00 | `views/dayDetail.ts`, `lib/hourly.ts` | Tested. Sums matched the daily numbers on 36 real files (largest difference 0.6 cm) |
+| Resort page | Order: old-data notices, score tile, snow figures, verdict and "Forecast: confident / fairly confident / uncertain" (about the weather forecast only), week strip (with the word "wind" on days of about 40 km/h or more on top), the "Next snow in the forecast runs" card, the day hour by hour, where on the mountain (rose folded away when all scores are within 3 points; one height at a time on a phone), what might spoil the skiing (with a note "Could be sunny with fresh snow (rule of thumb)" and the bulletin link beside it, today and two more days), resort map, avalanche information (always open), then closed sections: forecast runs, why this score, resort facts and links, data and limits | `views/resort.ts`, `views/spoilers.ts`, `lib/verdict.ts` | Tested. Spoiler thresholds are rules of thumb. Not seen by eye |
+| The day, hour by hour | The day at a glance, then when it snows, freezing level against the mountain's heights, wind and temperature, from 10:00 the day before to 16:00 | `views/dayDetail.ts`, `lib/hourly.ts` | Tested. Sums matched the daily numbers on 36 real files (largest difference 0.6 cm) |
 | Compare | `#/compare`: 2 to 4 resorts side by side for a day; shows the highest score, never a "winner" | `views/compare.ts`, `lib/compare.ts` | Tested. Not seen by eye |
 | Best days for my dates | `#/best`: pick dates and a region, get resort days ranked by score, today or later only | `views/bestDays.ts`, `lib/bestDays.ts` | Tested. Not seen by eye |
 | Model card and "The geeky stuff" | The pipeline writes `web/public/data/model.json`: the six component curves sampled from the real functions, the density rules and their known weakness, and every model parameter with its source or a HEURISTIC label. `#/model` draws it, plain summary and limits first | `src/powder_atlas/export/model_card.py`, `web/src/views/model.ts` | Tested. Not seen by eye |
 | Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline on their own machine; runs on GitHub do not keep it | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. 4 runs archived so far; none compared with observations |
 | Lift-day notes | Lines on the resort page, under what might spoil the skiing, with rules of thumb: gusts that often put upper lifts on hold, snow or rain in lift hours, deep cold. Never change a score | `src/powder_atlas/context/lift_notes.py`, `web/src/views/liftNotesBlock.ts` | Tested. Thresholds are rules of thumb, not checked with resort staff |
-| Trip planner | Which resorts you can reach, from 76 departure cities or 8 "already there" starting points, with a searchable picker, a first guess from the device time zone (nothing is sent), date presets and the forecast on each result. Flight times: London by hand, one published time for some pairs, otherwise an estimate from distance. Google Flights and Skyscanner searches with airports and dates. No prices or timetables | `logistics/`, `registry/origins.json`, `web/public/logistics/`, `web/src/lib/trip/` | Tested. Times and buffers are assumptions; see limit 9 |
-| Route table | Which nonstop flights are listed from the departure cities to the gateways (355 city-to-airport rows, 35 flagged as possibly suspended), and usual changing places | `registry/routes.json`, `logistics/routes.py`, `web/public/logistics/routes.json` (CC BY-SA 4.0) | Read from Wikipedia airport pages on 23 Dec 2026. Shape tested; a sample of rows was spot-checked against the same pages. **Not audited against timetables** |
+| Trip planner | Which resorts you can reach, from 76 departure cities or 8 "already there" starting points, with a searchable picker, a first guess from the device time zone (nothing is sent), date presets and the forecast on each result. Flight times: London by hand, one published time for some pairs, otherwise an estimate from distance. From "already there" in Tokyo or Sapporo it adds a listed flight inside Japan. Google Flights and Skyscanner searches with airports and dates. No prices or timetables | `logistics/`, `registry/origins.json`, `web/public/logistics/`, `web/src/lib/trip/` | Tested. Times and buffers are assumptions; see limit 9 |
+| Route table | Which nonstop flights are listed from the departure cities to the gateways (355 city-to-airport rows, 35 flagged as possibly suspended), usual changing places, and 16 flights inside Japan from Tokyo or New Chitose | `registry/routes.json`, `logistics/routes.py`, `web/public/logistics/routes.json` (CC BY-SA 4.0) | Read from Wikipedia airport pages on 23 Dec 2026. Shape tested; a sample of rows was spot-checked against the same pages. **Not audited against timetables** |
 | Resort facts and official links | Heights, lifts and marked runs counted from OpenStreetMap via OpenSkiMap; hand-collected links to the resorts' own sites (131 for 36 resorts) | `meta/`, `registry/links.json`, `web/public/meta/resorts.json` | Facts tested. Links fetched once on 23 Dec 2026, status only (129 answered, 2 refused with HTTP 403); page content mostly not read |
-| Share and feedback | A share text with the forecast time and "Not a safety rating. Read the official avalanche bulletin."; "Was this right?" opens a public GitHub issue (account needed) | `lib/shareText.ts`, `ui/feedbackLink.ts` | Tested. The phone share sheet was not tried |
+| Share and feedback | A share text with the forecast time, the next-snow line when there is one, and "Not a safety rating. Read the official avalanche bulletin."; "Was this right?" opens a public GitHub issue (account needed) | `lib/shareText.ts`, `ui/feedbackLink.ts` | Tested. The phone share sheet was not tried |
 | Ground evidence for the thin-cover rule | The early-season gate (new snow over bare ground) reads the French bulletins' snow-depth tables from the cache when they are at most 7 days old, else the weather model's cell depth (threshold 5 cm), else the snow our own model keeps below the powder. Adds optional `ground_depth_cm`, `ground_depth_source` and `ground_depth_date` to each day's band summary. The UI shows the depth with its source and date, as a clue about cover, not an amount of powder | `src/powder_atlas/snow/ground.py`, `snow/snapshot.py`, [evaluation 08](evaluation/08_ground_evidence.md) | Tested. Thresholds are HEURISTIC; nothing compared with ground observations |
 | Precipitation rule for Utah | In the Utah plan only: a complete past day on which HRRR gives exactly 0.0 mm and two other models each give more than 1 mm takes the median of those two. A note names the days. Other plans unchanged | `src/powder_atlas/fetch/blend.py`, `fetch/plan.py`, [evaluation 07](evaluation/07_precipitation_blend.md) | Tested. Passed its acceptance test on two December storms at four stations |
-| Deployment | `Site` workflow (on a timer four times a day, or by hand): avalanche step, forecast step, ensemble step, data check, web build, `check-dist`, deploy to Pages (optional on a run by hand). Pages source is "GitHub Actions" | `.github/workflows/site.yml` | Run on GitHub; first deploy 2026-12-21. Site audited (below). Timer added 2026-12-23, not yet observed over several days |
+| Deployment | `Site` workflow (on a timer four times a day, or by hand): a data job (avalanche, forecast, ensemble, `summary.json`) with up to two more attempts on new runners, then data check, `validate-data`, web build, `check-dist`, deploy to Pages (optional on a run by hand), and a last job that decides whether the run failed. Pages source is "GitHub Actions" | `.github/workflows/site.yml`, `site-data.yml`, `scripts/` | Script tests in `tests/ci/`. Reworked workflow run once on GitHub (2026-12-23, success). Fallback path and schedule not yet observed |
 | Evaluation | First observation check, density dataset, density model study, band-temperature experiment, second observation check, precipitation study, ground-evidence study | `evaluation/`, `ml/`, `docs/evaluation/` | Notes 01 to 08. See below |
 | Density model | Statistical model for new-snow density | `ml/` | Evaluated. Not used: nothing passed |
 | CI and workflows | `ci.yml` on every push; `site.yml` build and publish, on a timer or by hand | `.github/workflows/` | Both have run on GitHub |
@@ -114,12 +129,26 @@ own reasoning.
 
 Counts are from runs on 2026-12-23 unless a date is given.
 
-- **Python tests:** 1,467 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** 1,355 passed in 110 files (`npm --prefix web test`).
+- **Python tests:** 1,613 passed (`uv run --all-groups pytest -q`).
+- **Front-end tests:** 1,496 passed in 123 files (`npm --prefix web test`).
 - **Other checks:** lint, type check, build, `check-dist`, `css-audit` (the built styles use
   only the design tokens) and `validate-data` all pass.
-- **Size:** first-load script 50.3 kB gzip (45.4 kB before this release). The resort page
-  is a separate chunk, loaded when a resort is opened.
+- **Size:** first-load script 52.0 kB gzip with push 2 (50.3 at push 1, 45.4 before). The resort page
+  is a separate chunk, loaded when a resort is opened. A test keeps the code for the other
+  sorts, the weekend and the map out of the first load (`web/src/entryImports.test.ts`).
+- **Push 2 (2026-12-23): a review of code, safety wording and honesty** (2 blockers, 11
+  majors, 18 minors) **and a run through the running page** (1 blocker, 7 major, 12 minor).
+  The worst: the first design described the earliest snowy spell even when most runs did
+  not have it, and hid a large one that all runs had. It was replaced by the stretch
+  definition in [design/12](design/12_summary_file.md), which uses all runs and matches
+  nothing between them. After the fixes, one more pass read the running page as text and
+  numbers: the next-snow card for all 36 resorts matched the design's wording, and the same
+  figures agreed across pages (0 contradictions over 360 resort-days). That pass was made by
+  the same person who closed the last gaps, so it is not an independent review, and the new
+  design itself has had no independent review.
+- **Push 2 could not test:** looks; a real phone, touch or keyboard; screen readers;
+  base-map drawing; 3D terrain; the sunny note on a real flagged day (none was flagged);
+  a tab left open over midnight; external links.
 - **Offline pipeline run (2026-12-21):** `36 resorts written, 0 failed.` (from cache, no network).
 - **Push 1 (2026-12-23): four reviews** (code; safety and honesty; accessibility and plain
   language; a run through the running page). Findings as reported:
@@ -276,11 +305,15 @@ Most important first.
      Japan and most of Europe. On the 149 published flights it was fitted to: median 24
      minutes out, 9 in 10 within 71, worst 138. Not an independent test. The 90 minute
      detour rests on only 7 Europe to East Asia pairs.
-   - **Recorded times** are one flight each, some from another season, applied to every
-     airport of the city.
+   - **Recorded times** are one flight each, some from another season, used for the city's
+     main airport only.
    - **Search links:** neither Google Flights nor Skyscanner documents the format.
-   - No prices, timetables or visas. Starting in Tokyo does not reach Hokkaido, and starting
-     in Sapporo does not reach Honshu. Rail times for Honshu are missing. 57 road routes
+   - No prices, timetables or visas.
+   - **Flights inside Japan** (added 2026-12-23): read from Wikipedia airport pages, not
+     checked against timetables, and the return direction is assumed to be listed too. Their
+     times are estimates from distance. No Tokyo flight is listed to Hanamaki, Sendai, Niigata
+     or Matsumoto, and we have no train times. Preferring a larger airport with a listed
+     nonstop (up to 30 minutes later door to slopes) is our own judgement. Rail times for Honshu are missing. 57 road routes
      carry a winter-check note and need a person.
 10. **Avalanche area assignments.** 14 of 36 rows in `registry/avalanche_regions.json`
     are marked `needs-human-check` (resort to massif or Japanese area). No
@@ -288,11 +321,7 @@ Most important first.
 11. **Licences.** DATA_LICENSES.md lists 19 unconfirmed items, for example the
     per-resort Mapterhorn credits, the FOSSGIS routing policy, the share-alike reading
     for the route files (no legal review) and the terms of the schedule news pages.
-12. **Scheduled refresh has limits.** Added 2026-12-23, not yet observed over several
-    days. GitHub can start runs late, and switches the schedule off after 60 days with
-    no repository activity (re-enable it from the Actions tab). Open-Meteo sometimes
-    refuses shared runner addresses (HTTP 429); the forecast step tries up to 3 times,
-    5 minutes apart. A failed run leaves the previous data in place.
+12. **Scheduled refresh has limits.** Added 2026-12-23. GitHub can start runs late, and switches the schedule off after 60 days with no repository activity (re-enable it from the Actions tab). Open-Meteo sometimes refuses shared runner addresses (HTTP 429); the run then tries up to two more new runners, and if all are refused it publishes the new site code over the live data. The run fails on any other forecast error, on re-published data over 30 hours old, when the avalanche bulletins cannot be fetched, or if the site code cannot read the data. The fallback path has not yet been observed on GitHub.
 13. **Registry quirks.** Val d'Isere and Tignes share one OpenSkiMap area. Flaine
     covers the whole Grand Massif (its 682 m base is really Samoens). Piste data is
     sparse at Asahidake and Hakkoda.
@@ -307,6 +336,21 @@ Most important first.
     it shows what its label says.
 17. **Resort facts** count marked runs and lifts on OpenStreetMap. They say nothing about
     off-piste ground or what is open; 3 of 36 resorts have few mapped runs.
+18. **Next snow is a thin figure** ([design/12](design/12_summary_file.md)).
+    - It is 51 runs of one coarse model (grid about 25 km). It tends to give too little in
+      big mountain snowfalls (unverified here).
+    - Shares are shares of runs, not chances. They are not calibrated.
+    - Every threshold (5 cm, half the runs, 1 to 3 days for a total, 15 cm for a powder day)
+      is a rule of thumb.
+    - A day near half can count in one update and not in the next, so a stretch can appear,
+      vanish, split or change length.
+    - Nothing has been checked against observations.
+    - A total is given only for stretches of one to three days.
+    - The share is per day. It does not say the same runs have snow on every day.
+    - It is hidden when the runs are over 18 hours old or the forecast over 24.
+19. **The sunny note, the "wind" word and the day at a glance** use rule-of-thumb cut-offs.
+    Cloud forecasts days ahead are weak and mountain fog is not resolved. None of them says
+    anything about avalanche conditions.
 
 ## What we found out
 
@@ -460,13 +504,15 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
 - The trip planner now lists nonstop routes but has no timetables. Would a
   bring-your-own-key mode be acceptable later? (Candidates are in research 09 and
   design 07; none used.)
-- The resort page is still over its 7,000 px target at 375 px: shorten the map block,
-  or accept it?
+- The resort page is still over its 7,000 px target at 375 px (about 8,500 to 9,300 px for four
+  resorts in the push 2 run-through, before its fix pass): shorten the map block, or accept it?
 - The forecast-run shares now sit in a closed section with a short caveat in its summary
   line. Is that enough?
 - Keep the name `powder-atlas`?
 - Lift-day notes (gusts that often put upper lifts on hold, snow or rain during lift hours, deep cold) are built as rules of thumb. Are the thresholds (50 and 70 km/h gusts, 5 cm, -20 C) sensible for the resorts you know?
 - Is 5 cm the right model-cell threshold for the thin-cover rule in Japan and Utah? (evaluation 08)
+- Are 5 cm, half the runs and one to three days the right cuts for "next snow"? Only a season of observations can say.
+- Is it right to show no single total for four days or more?
 
 ## Needs an owner's click or decision
 
@@ -480,12 +526,6 @@ Pages is enabled and the site is published. None of the items below has been don
 
 ## Next
 
-**Push 2, "When is the next snow?"** Built in part on a branch, not merged. The branch has
-the pipeline side: the ensemble stage finds snowy spells and matches them across the runs,
-and writes one `summary.json` for all resorts, with a step in the Site workflow and a design
-note. The page side (storm card, next likely powder day, sort options, "This weekend", a home
-snow map with numbered bubbles, day at a glance) is planned, not on that branch.
-
 **Push 3, "The mountain in 3D".** Built on a branch, not merged: readable powder colours,
 controls under the map, tap anywhere for a card, a modelled powder view, day stepping, wind,
 lift types, run and lift names and a look round the mountain.
@@ -496,25 +536,28 @@ map fallback, first-visit questions, share-this-view and prices of any kind.
 
 Also next:
 
-1. Look at the published site on a real phone, then a laptop, and say what is wrong
+1. Merge push 3.
+2. Compare a week of next-snow cards with what fell (FIRST_TASKS tasks 25 and 26).
+3. Look at the published site on a real phone, then a laptop, and say what is wrong
    ([FIRST_TASKS](FIRST_TASKS.md) task 17). Re-measure the fixes made after the reviews,
    and run Lighthouse and axe on the new pages.
-2. Watch the scheduled `Site` runs for several days: whether they start on time and
-   how often Open-Meteo refuses them.
-3. Have a skier read the wording (task 18).
-4. Audit listed routes and flight times against airline sites (tasks 19 and 22).
-5. Decide the interim density rule and rerun the density experiments (tasks 2 and 3).
+4. Watch the scheduled `Site` runs for several days: whether they start on time, how often
+   Open-Meteo refuses them, and whether the fallback path works when it does.
+5. Have a skier read the wording (task 18).
+6. Audit listed routes and flight times against airline sites (tasks 19 and 22).
+7. Decide the interim density rule and rerun the density experiments (tasks 2 and 3).
    Precipitation at altitude (task 6) follows.
 
 ## Where to read more
 
 - [README.md](../README.md): what it is, quick start, how the score works
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with reasons
-- [FIRST_TASKS.md](FIRST_TASKS.md): 24 starter tasks with sizes
+- [FIRST_TASKS.md](FIRST_TASKS.md): 26 starter tasks with sizes
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit
 - [design/02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec, with worked examples
 - [design/review_2026-11-30.md](design/review_2026-11-30.md): the design review and its Resolution
 - [design/10_forecast_archive.md](design/10_forecast_archive.md): the forecast archive
+- [design/12_summary_file.md](design/12_summary_file.md): `summary.json` and what a snowy stretch is
 - [evaluation/01_density_dataset.md](evaluation/01_density_dataset.md), [02_first_observation_check.md](evaluation/02_first_observation_check.md), [03_density_model.md](evaluation/03_density_model.md), [04_model_handover.md](evaluation/04_model_handover.md), [05_band_temperature_below_cell.md](evaluation/05_band_temperature_below_cell.md), [06_second_observation_check.md](evaluation/06_second_observation_check.md), [07_precipitation_blend.md](evaluation/07_precipitation_blend.md), [08_ground_evidence.md](evaluation/08_ground_evidence.md)
 - [DATA_LICENSES.md](../DATA_LICENSES.md): every data source, credit string and unconfirmed item
 - [CONTRIBUTING.md](../CONTRIBUTING.md)

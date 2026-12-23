@@ -29,6 +29,10 @@ flowchart LR
   MC --> MJ["web/public/data/model.json"]
   EXPORT --> ARC["archive: compact run,<br/>lead times, params hash"]
   ENS --> ARC
+  DATA --> SUM["summary: gather<br/>one file for all resorts<br/>(no network)"]
+  PJ --> SUM
+  SUM --> SMJ["web/public/data/summary.json"]
+  SMJ --> WEB
   ARC --> AD["data/archive/<br/>git-ignored"]
   FETCH -.cached band weather.-> ENS
   ENS --> PJ["web/public/data/probability/id.json"]
@@ -85,13 +89,18 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 | `export` | Runs the model for one resort, validates against pydantic models of the contract, writes JSON atomically. `model_card.py` writes `model.json`: the component curves sampled from the real functions, the density rules and every parameter with its basis. | `build_resort()`, `model_card.py` | `tests/export/` |
 | `pipeline.py` | Registry to forecast to model to score to JSON, one resort at a time; one failure does not stop the rest. | `python -m powder_atlas.pipeline` | `tests/test_pipeline.py` |
 | `archive` | Keeps each online pipeline run and ensemble run compactly under `data/archive/` with lead times and a hash of the model parameters, so skill by lead time can be checked later. Has a loader. See [design/10](design/10_forecast_archive.md). | `archive/cli.py`, `write.py`, `read.py` | `tests/archive/` |
-| `probability` | The "chance of fresh snow": per ensemble member and band, rain/snow split, density and fresh depth, then shares of members per day. Raw shares, not calibrated; never part of the score. | `python -m powder_atlas.probability.run` | `tests/probability/` |
+| `probability` | The "chance of fresh snow": per ensemble member and band, rain/snow split, density and fresh depth, then shares of members per day. Raw shares, not calibrated; never part of the score. `stretches.py` finds the stretches of days for "next snow" while the hourly series of each run is still at hand ([design/12](design/12_summary_file.md)). | `python -m powder_atlas.probability.run` | `tests/probability/`, `tests/summary/` |
+| `summary` | Reads `index.json`, the resort files and the run files and writes `summary.json` for all resorts: days, stretches, totals and the sunny flag. No network. Runs from files over 18 hours old are left out. | `python -m powder_atlas.summary` | `tests/summary/` |
 | `avalanche` | Finds Météo-France BRA bulletins, parses them, maps resorts to massifs, decides current or expired, writes one file per resort. A bulletin that cannot be parsed completely becomes a link. Links only for Japan and Utah; elsewhere the "no bulletin source" wording. | `python -m powder_atlas.avalanche.run` | `tests/avalanche/` |
 | `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles (`slope.py`, checked by `slope_check.py`), and zone rasters (`zones.py`, checked by `zones_check.py`) that give each patch of ground its elevation band and facing direction. | `terrain.build`, `terrain.slope`, `terrain.zones` | `tests/terrain/` |
 | `logistics` | Gateway airports (OurAirports), road transfers routed once on the FOSSGIS OSRM server, winter-pass flags. Writes the committed `transfers.json` for the trip planner. Rail times are not in it. `origins.py` writes departure cities and flight-time estimates (`origins.json`); `routes.py` checks `registry/routes.json` and writes the listed-nonstop table (`routes.json`), with no network beyond OurAirports. | `python -m powder_atlas.logistics.build`, `python -m powder_atlas.logistics.origins` | `tests/logistics/` |
 | `meta` | Resort facts counted from the terrain files plus the hand-collected official links, written to `web/public/meta/resorts.json`. No network. | `python -m powder_atlas.meta` | `tests/meta/` |
 | `evaluation` | The observation checks: SNOTEL, BRA and AMeDAS compared with cached model output (`first_check`, `second_check`), plus the band-temperature and precipitation-blend studies. Reads caches only; the studies' optional probe flags make a few small API calls. | `python -m powder_atlas.evaluation.first_check`, `second_check`, `precip_blend_study` | `tests/evaluation/` |
 | `ml` | The density dataset (SLF Switzerland, SNOTEL, Open-Meteo features) and the density model evaluation (ridge, additive and boosted models against the rules). Offline only. No model passed the acceptance rule, so nothing is exported or used. | `build_dataset`, `stage2`, `stage2_report` | `tests/ml/` |
+
+Outside the package, `scripts/` holds three standard-library scripts for the `Site` workflow: `check_data.py` (is the
+data complete), `fetch_published.py` (download the live data when no runner can fetch) and `run_status.py` (why a
+fetch failed, and whether the run ends red). Tests: `tests/ci/`.
 
 Front end, in `web/src/`: `data/` (load and validate the JSON, including probability and logistics),
 `views/` (home with the ensemble tag, resort, why panel, band table, weather-context block, ensemble
@@ -111,6 +120,7 @@ to the code as `*.test.ts`. The trip planner runs entirely in the browser and lo
 | `web/public/data/index.json` | pipeline (git-ignored) | web home page and map |
 | `web/public/data/resorts/{id}.json` | pipeline (git-ignored) | web resort page |
 | `web/public/data/model.json` | pipeline, `export/model_card.py` (git-ignored) | web "The geeky stuff" page |
+| `web/public/data/summary.json` | `summary` (git-ignored) | web home sorts, map, week ahead "wind", resort page |
 | `data/archive/` | pipeline and `probability.run`, via `archive` (git-ignored) | `archive` loader; skill reports |
 | `web/public/data/avalanche/{id}.json`, `index.json` | `avalanche.run` (git-ignored) | web avalanche section |
 | `web/public/data/probability/{id}.json`, `index.json` | `probability.run` (git-ignored) | web ensemble section and the home-list tag |
@@ -163,14 +173,22 @@ Everything under `data/cache/` is git-ignored. Delete a folder to force a refres
 uv run python -m powder_atlas.avalanche.run   # bulletins -> web/public/data/avalanche/ (first: the pipeline reads their depth tables)
 uv run python -m powder_atlas.pipeline        # forecasts (online, about 380 weighted calls) -> web/public/data/
 uv run python -m powder_atlas.probability.run # ensemble (online, about 370 weighted calls) -> web/public/data/probability/
+uv run python -m powder_atlas.summary         # gathers summary.json (no network)
 npm --prefix web run dev                      # the site at http://localhost:5173
 ```
 
 Add `--offline` to each (and `--allow-stale` to the pipeline) to rebuild from the cache without any network.
 `fetch.run` alone only fills the cache. The logistics file is not part of a refresh: it is committed, and
-`logistics.build` runs only when a resort or gateway changes. The workflow `.github/workflows/site.yml`
-does the same steps in CI in the same order (avalanche, forecast, ensemble, data check, `npm run build`, `check-dist`; the ensemble step may fail without stopping the build; the forecast step tries up to 3 times, 5 minutes apart).
-It runs on a timer four times a day (04:47, 10:47, 16:47, 22:47 UTC) and deploys to GitHub Pages: the site is live at https://chitintim.github.io/powder-atlas/ (Pages source "GitHub Actions"). It can also be run by hand; that uploads the site as an artifact and deploys only with the `publish` input ticked.
+`logistics.build` runs only when a resort or gateway changes.
+
+The workflow `.github/workflows/site.yml` does the same in CI. A `data` job (the reusable workflow `site-data.yml`:
+avalanche, forecast, ensemble, summary; the last two may fail without stopping it) has up to two more attempts, each on
+a new runner, when it gets no forecast. The `build` job takes the fresh data, or else downloads what the live site is
+serving and fetches the bulletins again; then it checks the data, `validate-data`, build and `check-dist`. `deploy`
+publishes, and `status` decides last whether the run ends red. It runs on a timer four times a day (04:47, 10:47,
+16:47, 22:47 UTC): the site is live at https://chitintim.github.io/powder-atlas/ (Pages source "GitHub Actions"). It
+can also be run by hand; that uploads the site as an artifact and deploys only with the `publish` input ticked.
+Details: [design/03](design/03_data_architecture.md) sections 8 and 9.
 
 ## Front end: routes, settings, modules (2026-12-22, updated 2026-12-23)
 
@@ -179,7 +197,7 @@ The four destinations are Best snow, Resorts, Trips and More (a tab bar under 72
 
 | Address | Page | Tab |
 |---|---|---|
-| `#/?region=&date=` | Best snow | Best snow |
+| `#/?region=&date=&sort=3\|5&weekend=1&map=score\|today\|3\|5` | Best snow | Best snow |
 | `#/outlook?region=&sort=&past=&date=` | Week ahead | Best snow |
 | `#/resorts?q=` | Resorts directory | Resorts |
 | `#/resort/{id}?date=` | One resort | Resorts |
@@ -204,3 +222,14 @@ Modules added with this interface: `lib/{units,prefs,glossary,search,bestOf,best
 `views/{more,resortsDirectory,compare,bestDays,dayDetail,spoilers,spotPicker,homeSwitch,titles}.ts`.
 Added 2026-12-23: `lib/{snowLabel,shareText}.ts`, `lib/trip/{flights,picker}.ts`, `data/{routesData,resortMeta}.ts`,
 `views/{tripPicker,resortFacts}.ts`, `ui/feedbackLink.ts`.
+Added for push 2 (2026-12-23):
+
+- `data/summary.ts` (tolerant reader of `summary.json`: a missing field is null, never zero).
+- `lib/nextSnow.ts`: every next-snow, powder-day, sunny and wind word, with the honesty rules inside; views print what
+  it returns. `ui/nextSnowCard.ts` draws it.
+- `lib/dayGlance.ts` and `views/dayGlance.ts`: the day at a glance.
+- `lib/homeSort.ts`, `lib/weekend.ts`, `views/{homeLater,homeMapPanel,homeTile}.ts`, `map/{homeMap,homeMapModel,
+  homeMapCard}.ts`: Home's sorts, weekend and snow map. They load after the first list (`entryImports.test.ts`).
+- `lib/trip/listings.ts`: listed routes, place names and flights inside Japan.
+- `web/scripts/check-consistency.mjs` (`npm run check-consistency`) and the frozen fixture
+  `testing/fixtures/summary-2026-12-23.json`.

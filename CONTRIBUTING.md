@@ -58,15 +58,24 @@ npm --prefix web run typecheck
 npm --prefix web test
 npm --prefix web run build
 npm --prefix web run check-dist       # fails if sample data leaked into the build
+npm --prefix web run css-audit        # fails if the built styles use anything but the design tokens
 ```
 
-Not run by CI, but run it after you generate data: `npm --prefix web run validate-data`
-checks the real files in `web/public/data/` against the validators the site uses.
+Not run by CI, but run these after you generate data:
 
-The `Site` workflow (`.github/workflows/site.yml`) runs on a timer four times a day and
-publishes to GitHub Pages. It can also be run by hand: that builds the data and the site,
-uploads them as an artifact, and publishes only if "publish" is ticked. It has no push or
-pull request trigger.
+- `npm --prefix web run validate-data` checks the real files in `web/public/data/` against the validators the site uses.
+- `npm --prefix web run check-consistency` checks that the files agree: the same figure for the same resort and day in
+  the index, the resort files, the run files and `summary.json`, and every stretch against its own days.
+
+`web/src/testing/fixtures/summary-2026-12-23.json` is a frozen copy of real output, used by tests. Do not regenerate
+it to make a test pass; tests read their expected values from it. The development sample data comes from
+`npm --prefix web run sample-data` and is invented.
+
+The `Site` workflow (`.github/workflows/site.yml`) runs on a timer four times a day and publishes to GitHub Pages. It
+can also be run by hand, and then publishes only if "publish" is ticked. It has no push or pull request trigger. One
+attempt at fetching data is the reusable workflow `site-data.yml`; the logic around it is in `scripts/`
+(`check_data.py`, `fetch_published.py`, `run_status.py`), tested in `tests/ci/`. The scripts run on the runner's own
+`python3`, so keep them to the standard library. The header comments of `site.yml` say when a run ends red.
 
 ## Branches and pull requests
 
@@ -87,12 +96,13 @@ then the **why** in the body: what problem, what you tried, what you decided. Th
 |---|---|
 | Python code | `src/powder_atlas/<package>/` |
 | Python tests | `tests/<package>/`, same name as the package |
+| Workflow scripts and their tests | `scripts/`, `tests/ci/` |
 | Web code and its tests | `web/src/`, tests next to the file (`*.test.ts`) |
 | Design decisions | `docs/design/` |
 | Sourced research notes | `docs/research/` |
 | Evaluations and checks | `docs/evaluation/NN_topic.md` (failures included) |
 | Downloaded data | `data/cache/` (git-ignored, **never committed**) |
-| Built site data | `web/public/data/` (forecasts, `avalanche/`, `probability/`; git-ignored, **never committed**) |
+| Built site data | `web/public/data/` (forecasts, `avalanche/`, `probability/`, `summary.json`; git-ignored, **never committed**) |
 | Terrain files | `web/public/terrain/` (**committed** output, so CI and the site need no tile downloads) |
 | Logistics files | `web/public/logistics/transfers.json` (**committed**; built once from `registry/gateways.json`), `origins.json` and `routes.json` (**committed**; built from `registry/origins.json` and `registry/routes.json`) |
 | Resort facts and links | `web/public/meta/resorts.json` (**committed**; `uv run python -m powder_atlas.meta`, from `registry/links.json` and the terrain files; do not edit by hand) |
@@ -113,7 +123,8 @@ Keep the repo lean. Check file sizes before committing anything under `web/publi
   The wording is in [docs/design/06_safety_and_risk.md](docs/design/06_safety_and_risk.md).
 - **Changing the JSON contract** (the files the pipeline writes and the site reads) means editing
   [docs/design/00_contract_v0.md](docs/design/00_contract_v0.md) in the same pull request as the Python and
-  the TypeScript code on both sides.
+  the TypeScript code on both sides. `summary.json` is specified in
+  [docs/design/12_summary_file.md](docs/design/12_summary_file.md).
 - **Licences.** If you add a data source, add it to `DATA_LICENSES.md` with its credit string in the same pull request.
 
 ## Add a resort

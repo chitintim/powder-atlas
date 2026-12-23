@@ -1,7 +1,7 @@
 # Trip planner: "can I get there?"
 
 Status: first version built as a beta page (`#/trip`), 2026-11-30 (decision D12). The
-design below is the plan; section 0 says which parts exist and section 13 what changed on 2026-12-23. Facts come from
+design below is the plan; section 0 says which parts exist and sections 13 and 14 what changed on 2026-12-23. Facts come from
 research 09. Nothing here needs a key, an account or a payment.
 
 ## 0. Built, assumed, and still to decide
@@ -360,7 +360,8 @@ and saves nothing until the visitor changes something. Nothing is looked up or s
 
 1. a hand-set anchor (London only, unchanged);
 2. a recorded block time: one published nonstop flight, from a row of `registry/routes.json` that is usable (below).
-   It may be another season or the other direction's twin, and it is applied to every airport of the departure city.
+   It may be another season or the other direction's twin, and it is used for the departure city's main (first) airport
+   only (changed later on 2026-12-23).
    There are 20 recorded times in the table, 19 of them on usable rows (from AeroRoutes, Mainly Miles and Air New
    Zealand pages, listed in each row);
 3. the estimate `min(35 + 60*d/700, 50 + 60*d/830)` minutes, `d` = great-circle km, plus 90 minutes when one end is
@@ -406,3 +407,25 @@ and recorded times. How far off the drive times are has not been checked.
 
 **Sizes.** `origins.json` about 97 kB, `routes.json` about 28 kB, `transfers.json` about 46 kB.
 
+## 14. Flights inside Japan and airport choice (2026-12-23)
+
+**Data.** `registry/routes.json` `domestic` holds 16 listings from Tokyo Haneda, Tokyo Narita or New Chitose to our
+gateways, read by hand on 2026-12-23 from the "Airlines and destinations" tables of the airports' English Wikipedia
+articles (CC BY-SA 4.0). Not checked against timetables. **The return direction is assumed to be listed too.** No Tokyo
+flight is listed to Hanamaki, Sendai, Niigata or Matsumoto, and we have no train times for those.
+
+**Flights text.** For a small Japanese airport with no listed nonstop from your city, the card says how people get
+there through Tokyo (a domestic flight where one is listed, a train where none is), and that changing between Narita
+and Haneda takes about 1.5 to 2 hours (rule of thumb).
+
+**Already in Tokyo or Sapporo.** Resorts whose gateway has a listed flight from your airport can now be reached: the
+plan adds that flight, timed by the distance formula of section 13 (a rough estimate, or your own number), with the
+usual airport allowances. A drive from where you are always ranks ahead of a flight.
+
+**A larger airport preferred.** A small airport with no listed nonstop gives way to another gateway that has one when
+that gateway keeps the daytime way home and the lift hours and is at most 30 minutes slower door to slopes, after
+counting a change of plane against the small airport. The card says the nearer airport was passed over. The 30 minutes
+is our judgement. Your own flight time for an airport is never overridden.
+
+**Also.** The "A week" preset is now labelled "9 nights" (Friday 18:00 to the Sunday after next, 20:00), and results
+word the forecast runs as the rest of the site does ("N in 10").

@@ -1,6 +1,6 @@
 # Data architecture
 
-Status: updated 2026-11-30 to match the code. Builds on `00_contract_v0.md` and decisions D2 to
+Status: updated 2026-11-30 to match the code; the summary stage, refresh and deployment updated 2026-12-23. Builds on `00_contract_v0.md` and decisions D2 to
 D5, D10, D11. Model details: `02_powder_quality_model.md`. Anything marked
 unverified in the research notes is still unverified here.
 
@@ -20,6 +20,7 @@ our own files and map tiles.
 | C | Weather context | `context/` | band meteorology and the blended table | up to 3 plain sentences per day, `context` in each day of the resort file; description only | each refresh |
 | 4 | Export | `export/` | stages 2, 3 and C, terrain | `web/public/data/index.json`, `resorts/{id}.json` (with `fetched_at` and `status`) | each refresh |
 | E | Ensemble outlook | `fetch/ensemble.py`, `probability/` | Open-Meteo ensemble API (ECMWF, 51 members); cached band humidity and wind from stage 1 | `web/public/data/probability/{resort_id}.json`, `index.json`; raw member shares, not calibrated | each refresh, optional |
+| S | All-resorts summary | `summary/` (stretches from `probability/stretches.py`, computed in stage E) | the files of stages 4 and E | `web/public/data/summary.json` ([12_summary_file.md](12_summary_file.md)); no network | each refresh, optional |
 | T | Terrain build | `terrain/` | OpenSkiMap runs and lifts dumps, Mapterhorn tiles | `web/public/terrain/{id}.json` and `terrain/slope/{id}.png` (committed) | by hand, rarely |
 | L | Logistics build | `logistics/` | `registry/gateways.json`, OurAirports, Wikidata, FOSSGIS OSRM | `web/public/logistics/transfers.json` (committed) | by hand, once per resort or gateway change |
 | A | Avalanche ingest | `avalanche/` | data.gouv BRA files, massif polygons, `registry/avalanche_regions.json` | one file per registry resort, `web/public/data/avalanche/{resort_id}.json` (36 files; `00_contract_v0.md`, "Avalanche files"); the cached bulletin XML also feeds stage 3 as ground evidence (`snow/ground.py`), so this stage runs before stage 1 | each refresh |
@@ -79,6 +80,8 @@ flowchart TD
   OMENS[(Open-Meteo ensemble API)] --> ENS[ensemble shares] --> PROB[web/public/data/probability]
   FETCH -.cached band weather.-> ENS
   PROB --> SITE
+  PROB --> SUM[summary.json] --> SITE
+  EXPORT --> SUM
   OURA[(OurAirports, FOSSGIS OSRM)] --> LOG[logistics build, by hand] --> LJSON[web/public/logistics - committed] --> SITE
   BRA[(data.gouv BRA files, massif polygons)] --> AVY[avalanche ingest] --> DATA
   REG --> AVY
@@ -195,6 +198,7 @@ Targets are design estimates from the contract examples, not measurements.
 | `data/index.json` | 36 resorts, 10 outlook entries each (about 250 bytes) | 150 KB or less (about 100 KB expected) | loaded by the map page |
 | `data/probability/{id}.json`, `index.json` | ensemble shares per band and day; the index has the mid band only | per resort a few KB; index small | 37 files, optional: no file means no ensemble block |
 | `logistics/transfers.json` | 26 airports, 4 rail hubs, 6 London origins, gateways per resort | about 45 KB | committed, loaded only by the trip page |
+| `data/summary.json` | all 36 resorts: up to 7 days each, stretches, sunny flag | 78 kB measured on 23 December | optional: without it the next-snow features say "Not available" or are left out |
 | `data/resorts/{id}.json` | 10 days × 24 cells (about 470 bytes each, about 113 KB, with the two depth-range fields), band summaries, hourly arrays | 250 KB or less (about 160 KB expected) | gzip on Pages (Pages serves gzip, research 06 §E2) |
 | `data/avalanche/{id}.json` | one avalanche file per resort (status, link, message, and for France the unchanged excerpt) | 20 KB or less | 36 files, written by stage A |
 | `terrain/index.json` | per resort: run and lift counts, counts by aspect and band, bounding box, suggested camera, coverage note (contract) | 30 KB or less | loaded by the 3D view and the list |
@@ -221,38 +225,37 @@ Since 2026-12-23 the `Site` workflow runs on a timer four times a day, at 04:47,
 
 A run is about 750 weighted calls with the ensemble stage (about 380 forecast plus about 370 ensemble), so about 3,000 a day of the free 10,000. Open-Meteo is non-commercial only, so no ads or paid tier later (research 01 §1.3, §13 item 8). Standard GitHub-hosted runners are free for public repositories.
 
+When a runner gets no forecast (Open-Meteo limits by IP address and GitHub runners share addresses, so a runner can be refused with HTTP 429 for hours), up to two more attempts run, each as a new job on a new runner. If all three fail, the run downloads the data the live site is serving, fetches the avalanche bulletins again, checks that the new site code can read it all, and publishes the new code over it. Pages show how old the forecast is.
+
+A run ends green with a warning when attempts failed only because they were refused. It ends red, after publishing, when an attempt failed for any other reason (even if a later one worked), when the re-published forecast is over 30 hours old, or when the avalanche bulletins could not be fetched for the published data. It ends red with nothing published when the live data is needed and cannot be downloaded, or the site code cannot read the data.
+
 Known limits:
 
 - GitHub can start scheduled runs late.
 - GitHub switches the schedule off after 60 days with no repository activity.
-- Open-Meteo sometimes refuses shared runner addresses (HTTP 429). The forecast step tries up to 3 times, 5 minutes apart.
-- A failed run leaves the previous data in place.
-- Added 2026-12-23, not yet observed over several days.
+- The reworked workflow ran once on GitHub on 2026-12-23 (fresh data, first attempt). The fallback path and the timer over several days are not yet observed.
 
 ## 9. Deployment (GitHub Pages)
 
-Built: one workflow, `.github/workflows/site.yml` (named `Site`), with a schedule
-(section 8) and `workflow_dispatch` with a boolean input `publish` (default false).
-It has no secrets. What it does:
+Built: `.github/workflows/site.yml` (named `Site`), with a schedule (section 8) and `workflow_dispatch` with a boolean
+input `publish` (default false), and the reusable workflow `site-data.yml`, one attempt at fetching data. No secrets.
 
-1. Check out; set up uv and Node.
-2. Run the avalanche stage first (its bulletin snow-depth tables are ground
-   evidence for the forecast step), then the pipeline for all resorts, then the
-   ensemble stage (`continue-on-error`: without it the pages simply have no ensemble
-   block). The pipeline step tries up to 3 times, 5 minutes apart.
-3. Check the data: `index.json` exists, at least 30 resorts and 30 resort files,
-   and no resort file is `stale`; print the avalanche statuses.
-4. `npm ci`, `npm run build` with `base: './'`, then `npm run check-dist` (fails if
-   sample data is in the build). Hash routes need no server rewrite.
-5. On a run by hand, upload `web/dist` as an ordinary artifact (`site`, kept 7 days), so the site
-   can be downloaded and looked at without publishing.
-6. On a scheduled run, or if `publish` is ticked: upload the Pages artifact and deploy it
-   (permissions `pages: write`, `id-token: write`; one concurrency group).
+1. `data` job: the avalanche stage first (its bulletin snow-depth tables are ground evidence for the forecast step),
+   then the pipeline for all resorts, then the ensemble stage and `summary.json` (both `continue-on-error`). The data
+   is uploaded only if the forecast step succeeded.
+2. `data-retry`, `data-retry-2`: the same, on new runners, only while there is no data.
+3. `build` job: take the fresh data, or else `scripts/fetch_published.py` and a new avalanche fetch (copied over only if
+   every bulletin loaded; an old bulletin is never shown as current, because the browser checks `valid_until`).
+4. Check the data (`scripts/check_data.py`: at least 30 resorts and 30 resort files, no stale file unless the data is
+   re-published), `npm ci`, `npm run validate-data`, `npm run build` with `base: './'`, `npm run check-dist`.
+5. On a run by hand, upload `web/dist` as an ordinary artifact (`site`, kept 7 days), so the site can be downloaded
+   and looked at without publishing.
+6. `deploy`: on a scheduled run, or if `publish` is ticked (permissions `pages: write`, `id-token: write`; one
+   concurrency group).
+7. `status`: `scripts/run_status.py` decides whether the run failed (section 8).
 
-Not built, from the earlier design: downloading the last published data as a
-fallback, and per-resort fallback to last-good files in CI. A resort that fails
-in the pipeline keeps its previous file locally (`status: "stale"`); in CI a
-stale file fails the check.
+Not built: per-resort fallback to last-good files in CI. A resort that fails in the pipeline keeps its previous file
+locally (`status: "stale"`); in CI a stale file in fresh data fails the check.
 
 Status: **deployed.** The site is published at https://chitintim.github.io/powder-atlas/
 (first deploy 2026-12-21, by a manual run with `publish` ticked). Pages is enabled

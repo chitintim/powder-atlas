@@ -1,6 +1,6 @@
 # Safety and risk
 
-Status: draft, 2026-11-30. Implements decision D10 and the repository's
+Status: draft, 2026-11-30; section 6 gained rules for the run figures on 2026-12-23. Implements decision D10 and the repository's
 "Safety" rules. Avalanche content is information with disclaimers and a link to
 the official bulletin, never go or no-go advice. Where we have no bulletin
 source, we say so.
@@ -8,7 +8,7 @@ source, we say so.
 ## 1. Standing disclaimer
 
 Exact wording. Shown on a resort page under the 3D map and in the avalanche section (with a short pointer line under the map), on `#/trip`, and on `#/about`.
-The avalanche section is never one of the closed sections of a resort page. Text that the Share button hands out ends with "Powder quality for skiing. Not a safety rating. Not lift status. Read the official avalanche bulletin." because the page's notices do not travel with it (2026-12-23).
+The avalanche section is never one of the closed sections of a resort page. Text that the Share button hands out includes "Powder quality for skiing. Not a safety rating. Not lift status. Read the official avalanche bulletin." because the page's notices do not travel with it (2026-12-23).
 
 > powder-atlas shows official avalanche bulletins as published, unchanged,
 > from the sources named. It does not issue avalanche forecasts or ratings.
@@ -170,6 +170,26 @@ flags `wind_loaded` and `wind_scoured` are not copied here. In our own
 sentences the wind flags read "wind-drifted snow has collected here" and
 "wind-packed snow"; the words "slab", "loaded" and "stable" are not used for
 our output.
+
+### Next snow and the other forward-looking lines (rules the site follows, 2026-12-23)
+
+Code: `web/src/lib/nextSnow.ts`; definition: [12_summary_file.md](12_summary_file.md). Nothing here is an avalanche
+statement.
+
+- A share of forecast runs is said as "N in 10 forecast runs", rounded down, "all" only when it is every run. Never a
+  percentage or a chance.
+- An amount from the runs comes with its share, its time window and our main forecast. List rows and map popups carry
+  no run-based amounts.
+- Missing data reads "Not available", never "no snow" or 0.
+- Run figures are hidden when the runs are over 18 hours old or the forecast over 24 hours old (rules of thumb).
+- The fuller words say these are runs of one coarse model, not a true chance, and tend to give too little in big
+  mountain snowfalls (unverified here).
+- A "Powder day to watch" with a score under 40 says that our score is low.
+- "Could be sunny with fresh snow" is marked a rule of thumb, covers today and two more days, and has the official
+  avalanche bulletin link in the same element, or says none is listed. It is shown when it applies and never as "not
+  sunny". Clear days after heavy snow can be days of high avalanche danger.
+- The day at a glance describes snow, rain, temperature, cloud and wind. It gives no score for part of a day.
+- The wind word is modelled wind, not gusts, and speaks only of lifts (rule of thumb).
 
 ## 7. Product risks and mitigations
 
