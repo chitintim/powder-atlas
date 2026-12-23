@@ -8,22 +8,38 @@
 #
 # What a run does
 #   1. Fetches fresh forecasts for every resort from Open-Meteo and builds the
-#      avalanche context files.
-#   2. Builds the web app.
+#      avalanche context files (the "data" job, see site-data.yml).
+#   2. Builds the web app (the "build" job).
 #   3. Manual runs only: uploads the built site as an ordinary artifact ("site",
 #      kept 7 days) so you can download and look at it without publishing.
 #   4. Scheduled runs, and manual runs with "publish" ticked: deploys the build
 #      to GitHub Pages.
 #
+# When the weather service refuses the runner
+#   Open-Meteo limits by IP address, and GitHub's runners share addresses with
+#   other users, so a runner can be refused (HTTP 429) for hours through no
+#   fault of ours. Waiting on that runner does not help, so:
+#   - "data-retry", then "data-retry-2", try again, each on a new runner.
+#   - If all three fail, "build" downloads the data files that the live site is
+#     serving now and publishes the new site code over them, with avalanche
+#     bulletins fetched again. Pages show how old the forecast is.
+#
+# Whether the run ends green or red (the last job, "status", decides this after
+# the site has been published; a red run emails the owner)
+#   - Green, with a warning: attempts failed only because they were refused.
+#   - Red: an attempt failed for any other reason, even if a later one worked;
+#     or the re-published forecast is more than 30 hours old; or the avalanche
+#     bulletins could not be fetched for the data that was published.
+#   - Red, and nothing published: the live data cannot be downloaded when it is
+#     needed, or the new site code cannot read the data ("npm run validate-data").
+#
 # Things to know
-#   - Each run makes about 750 weighted Open-Meteo calls (about 380 forecast and
-#     about 370 ensemble), so about 3,000 a day against the free non-commercial
-#     allowance of 10,000 a day.
+#   - A run that fetches makes about 750 weighted Open-Meteo calls (about 380
+#     forecast and about 370 ensemble), so about 3,000 a day against the free
+#     non-commercial allowance of 10,000 a day.
 #   - GitHub may start scheduled runs late.
 #   - GitHub switches schedules off in a public repository after 60 days without
 #     repository activity. Re-enable it from the Actions tab.
-#   - If a run fails, the site keeps the previously published data and the page
-#     shows how old it is.
 #
 # One-time setup for a new repository: Settings -> Pages -> Build and
 # deployment -> Source: "GitHub Actions". Until then, run it by hand without
@@ -51,92 +67,107 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  data:
     permissions:
       contents: read
+    uses: ./.github/workflows/site-data.yml
+    with:
+      attempt: 1
+
+  data-retry:
+    needs: data
+    if: ${{ !cancelled() && needs.data.outputs.artifact == '' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/site-data.yml
+    with:
+      attempt: 2
+
+  data-retry-2:
+    needs: [data, data-retry]
+    if: >-
+      ${{ !cancelled() && needs.data.outputs.artifact == ''
+      && needs.data-retry.outputs.artifact == '' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/site-data.yml
+    with:
+      attempt: 3
+
+  build:
+    needs: [data, data-retry, data-retry-2]
+    # Runs whether or not an attempt got fresh data.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      # Set only when the live data is re-published.
+      fallback_generated_at: ${{ steps.source.outputs.fallback_generated_at }}
+      fallback_avalanche: ${{ steps.avalanche.outcome }}
+    env:
+      # Empty when every attempt failed.
+      DATA_ARTIFACT: >-
+        ${{ needs.data.outputs.artifact || needs.data-retry.outputs.artifact
+        || needs.data-retry-2.outputs.artifact }}
     steps:
       - uses: actions/checkout@v7
 
+      - name: Take the fresh data
+        if: env.DATA_ARTIFACT != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.DATA_ARTIFACT }}
+          path: web/public/data
+
+      - name: No fresh data, so take the data that is live now
+        if: env.DATA_ARTIFACT == ''
+        run: python3 scripts/fetch_published.py --out web/public/data
+
       - uses: astral-sh/setup-uv@v7
+        if: env.DATA_ARTIFACT == ''
         with:
           enable-cache: true
 
-      - run: uv sync --locked
-
-      # The avalanche step runs first: its bulletin snow-depth tables are
-      # ground evidence for the forecast step.
-      - name: Build avalanche context files
-        run: uv run python -m powder_atlas.avalanche.run
-
-      # Forecast fetch for all resorts. This calls the free, non-commercial
-      # Open-Meteo API: about 380 weighted calls per run (the free tier allows
-      # 600 per minute, 5,000 per hour and 10,000 per day). Open-Meteo limits by
-      # IP address, and shared CI addresses can be refused (HTTP 429) earlier
-      # than expected. A later try has worked before, so this step tries up to 3
-      # times, 5 minutes apart, and fails if all three fail. The data check
-      # below still stops an empty or partial site from being published.
-      - name: Build forecast data (all resorts)
+      # The downloaded avalanche files can be up to a day or more old, so fetch
+      # the bulletins again (Meteo-France, not Open-Meteo) and copy the result
+      # over them only if every bulletin loaded. If that fails, the downloaded
+      # files stay. That is safe because the page checks each bulletin's
+      # valid_until against the visitor's clock (renderAvalanche in
+      # web/src/views/avalancheSection.ts): one that has run out is never shown
+      # as current. It is folded away under "No current official bulletin is
+      # loaded here" and marked as not to be used for planning.
+      - name: No fresh data, so fetch the avalanche bulletins again
+        id: avalanche
+        if: env.DATA_ARTIFACT == ''
+        continue-on-error: true
         run: |
-          for attempt in 1 2 3; do
-            if uv run python -m powder_atlas.pipeline --out web/public/data; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Attempt $attempt failed; waiting 5 minutes before trying again."
-              sleep 300
-            fi
-          done
-          echo "All 3 attempts failed."
-          exit 1
-
-      # The ensemble stage costs about 370 more weighted Open-Meteo calls.
-      # It is optional for the site: if it fails, the pages simply have no
-      # ensemble block, so this step does not stop the build.
-      - name: Build ensemble outlook files
-        continue-on-error: true
-        run: uv run python -m powder_atlas.probability.run
-
-      # Gathers one small all-resorts file from what the two steps above wrote.
-      # No network. Optional for the site, like the ensemble block.
-      - name: Build the all-resorts summary
-        continue-on-error: true
-        run: uv run python -m powder_atlas.summary
+          uv sync --locked
+          uv run python -m powder_atlas.avalanche.run --out "$RUNNER_TEMP/avalanche"
+          mkdir -p web/public/data/avalanche
+          cp "$RUNNER_TEMP"/avalanche/*.json web/public/data/avalanche/
 
       - name: Check the data before building the site
         run: |
-          uv run python -c "
-          import json, pathlib, sys
-          root = pathlib.Path('web/public/data')
-          index = root / 'index.json'
-          if not index.is_file():
-              sys.exit('FAIL: web/public/data/index.json is missing')
-          n = len(json.loads(index.read_text())['resorts'])
-          files = len(list((root / 'resorts').glob('*.json')))
-          if n < 30 or files < 30:
-              sys.exit(f'FAIL: {n} resorts in index.json, {files} resort files; need 30+')
-          print(f'OK: {n} resorts in index.json, {files} resort files')
-          from collections import Counter
-          status = Counter(
-              json.loads(f.read_text())['status'] for f in (root / 'resorts').glob('*.json')
-          )
-          print('resort file status:', dict(status))
-          if status.get('stale'):
-              sys.exit('FAIL: stale resort files, the weather data is too old')
-          av = Counter(
-              json.loads(f.read_text())['status']
-              for f in (root / 'avalanche').glob('*.json') if f.name != 'index.json'
-          )
-          print('avalanche file status:', dict(av))
-          summary = root / 'summary.json'
-          if summary.is_file():
-              rs = json.loads(summary.read_text())['resorts'].values()
-              found = sum(r['storms']['status'] == 'found' for r in rs)
-              print(f'summary.json: {len(rs)} resorts, {found} with a snowy spell')
-          else:
-              print('summary.json: absent (the site works without it)')
-          "
+          if [ -n "$DATA_ARTIFACT" ]; then
+            python3 scripts/check_data.py --data web/public/data
+          else
+            python3 scripts/check_data.py --data web/public/data --allow-stale
+          fi
+
+      - name: Say which data this site is built from
+        id: source
+        run: |
+          if [ -n "$DATA_ARTIFACT" ]; then
+            echo "Fresh data from attempt ${DATA_ARTIFACT#data-}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            when=$(python3 -c "import json; print(json.load(open('web/public/data/index.json'))['generated_at'])")
+            msg="No fresh data: re-published the forecast from $when."
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::$msg"
+            echo "fallback_generated_at=$when" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v7
         with:
@@ -145,6 +176,11 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - run: npm ci
+        working-directory: web
+
+      # The site code may be newer than the data (always possible when the live
+      # data is re-published), so it must prove that it can read what it ships.
+      - run: npm run validate-data
         working-directory: web
 
       - run: npm run build
@@ -170,10 +206,14 @@ jobs:
           path: web/dist
 
   deploy:
-    if: ${{ github.event_name == 'schedule' || inputs.publish }}
+    # The status functions are needed: without them GitHub skips this job
+    # whenever any earlier job was skipped, such as an unused retry.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success'
+      && (github.event_name == 'schedule' || inputs.publish) }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       pages: write
       id-token: write
@@ -183,3 +223,28 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  status:
+    needs: [data, data-retry, data-retry-2, build, deploy]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Decide whether this run needs attention
+        env:
+          ATTEMPT_1_RESULT: ${{ needs.data.result }}
+          ATTEMPT_1_REASON: ${{ needs.data.outputs.reason }}
+          ATTEMPT_1_AVALANCHE: ${{ needs.data.outputs.avalanche }}
+          ATTEMPT_2_RESULT: ${{ needs.data-retry.result }}
+          ATTEMPT_2_REASON: ${{ needs.data-retry.outputs.reason }}
+          ATTEMPT_2_AVALANCHE: ${{ needs.data-retry.outputs.avalanche }}
+          ATTEMPT_3_RESULT: ${{ needs.data-retry-2.result }}
+          ATTEMPT_3_REASON: ${{ needs.data-retry-2.outputs.reason }}
+          ATTEMPT_3_AVALANCHE: ${{ needs.data-retry-2.outputs.avalanche }}
+          FALLBACK_GENERATED_AT: ${{ needs.build.outputs.fallback_generated_at }}
+          FALLBACK_AVALANCHE: ${{ needs.build.outputs.fallback_avalanche }}
+        run: python3 scripts/run_status.py verdict

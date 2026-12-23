@@ -1,0 +1,115 @@
+# Site data: one attempt at fetching fresh data, on its own runner.
+#
+# Called by site.yml up to three times. A reusable workflow, so that each call is
+# a separate job on a newly assigned runner and the steps are written once.
+#
+# A refused or failed forecast does not fail the job: it uploads nothing, returns
+# an empty "artifact" output and says why in "reason", and site.yml decides what
+# to do next.
+name: Site data
+
+on:
+  workflow_call:
+    inputs:
+      attempt:
+        description: Attempt number, used in the artifact name
+        type: number
+        required: true
+    outputs:
+      artifact:
+        description: Name of the uploaded data artifact; empty if the forecast failed
+        value: ${{ jobs.fetch.outputs.artifact }}
+      reason:
+        description: >-
+          "ok", "blocked" (Open-Meteo answered HTTP 429) or "error"; empty if the
+          job ended before the forecast step did
+        value: ${{ jobs.fetch.outputs.reason }}
+      avalanche:
+        description: Outcome of the avalanche step, "success" or "failure"
+        value: ${{ jobs.fetch.outputs.avalanche }}
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outcome == 'success' && format('data-{0}', inputs.attempt) || '' }}
+      reason: ${{ steps.forecast.outputs.reason }}
+      avalanche: ${{ steps.avalanche.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - run: uv sync --locked
+
+      # The avalanche step runs first: its bulletin snow-depth tables are
+      # ground evidence for the forecast step. It reads Meteo-France open data,
+      # not Open-Meteo. If it fails, the affected pages say that the bulletin
+      # could not be read and link to the official one, and the run is marked failed
+      # after publishing (the "status" job in site.yml).
+      - name: Build avalanche context files
+        id: avalanche
+        continue-on-error: true
+        run: uv run python -m powder_atlas.avalanche.run
+
+      # Forecast fetch for all resorts. This calls the free, non-commercial
+      # Open-Meteo API: about 380 weighted calls per run (the free tier allows
+      # 600 per minute, 5,000 per hour and 10,000 per day). Open-Meteo limits by
+      # IP address, and shared CI addresses can be refused (HTTP 429), often for
+      # hours. There is no retry here: the same runner keeps the same address,
+      # and after a 429 the fetch client refuses further requests until the
+      # block ends. The retry is a new job, on a new runner.
+      - name: Build forecast data (all resorts)
+        id: forecast
+        shell: bash
+        run: |
+          set +e
+          uv run python -m powder_atlas.pipeline --out web/public/data 2>&1 \
+            | tee "$RUNNER_TEMP/forecast.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          reason=$(python3 scripts/run_status.py classify --code "$code" --log "$RUNNER_TEMP/forecast.log")
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      # The ensemble stage costs about 370 more weighted Open-Meteo calls.
+      # It is optional for the site: if it fails, the pages simply have no
+      # ensemble block, so this step does not stop the build.
+      - name: Build ensemble outlook files
+        if: steps.forecast.outputs.reason == 'ok'
+        continue-on-error: true
+        run: uv run python -m powder_atlas.probability.run
+
+      # Gathers one small all-resorts file from what the two steps above wrote.
+      # No network. Optional for the site, like the ensemble block.
+      - name: Build the all-resorts summary
+        if: steps.forecast.outputs.reason == 'ok'
+        continue-on-error: true
+        run: uv run python -m powder_atlas.summary
+
+      - name: Report
+        env:
+          ATTEMPT: ${{ inputs.attempt }}
+          FORECAST: ${{ steps.forecast.outputs.reason }}
+          AVALANCHE: ${{ steps.avalanche.outcome }}
+        run: |
+          if [ "$FORECAST" != ok ]; then
+            echo "::warning::Attempt $ATTEMPT got no forecast: $FORECAST (see the forecast step)."
+          fi
+          if [ "$AVALANCHE" != success ]; then
+            echo "::warning::Attempt $ATTEMPT: the avalanche step failed."
+          fi
+
+      - id: upload
+        if: steps.forecast.outputs.reason == 'ok'
+        uses: actions/upload-artifact@v7
+        with:
+          name: data-${{ inputs.attempt }}
+          path: web/public/data
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
