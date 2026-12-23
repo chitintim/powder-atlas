@@ -97,6 +97,51 @@ class Day(_Strict):
     per_band: list[PerBand]
 
 
+DayPart = Literal["night", "morning", "afternoon", "evening"]
+StormStatus = Literal["found", "scattered", "quiet"]
+
+
+class Moment(_Strict):
+    """A local date and, when the runs are close enough, a part of it; never a clock time."""
+
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    part: DayPart | None  # null when the runs' times are too spread to name a part of the day
+
+
+class Storm(_Strict):
+    """One snowy spell shared by some of the runs (probability/storms.py)."""
+
+    start: Moment | None  # null when the runs disagree or the snow is already falling
+    end: Moment | None  # null when the runs disagree or it may last past the range
+    under_way: bool
+    open_end: bool
+    total_p10_cm: int = Field(ge=0)  # among the runs that have the spell
+    total_p50_cm: int = Field(ge=0)
+    total_p90_cm: int = Field(ge=0)
+    share_runs: float = Field(ge=0, le=1)
+    share_runs_15cm: float = Field(ge=0, le=1)  # of all runs
+    start_spread_h: float = Field(ge=0)
+    timing_agrees: bool
+
+    @model_validator(mode="after")
+    def _honest(self) -> Storm:
+        if not self.total_p10_cm <= self.total_p50_cm <= self.total_p90_cm:
+            raise ValueError("need p10 <= p50 <= p90")
+        if self.share_runs_15cm > self.share_runs:
+            raise ValueError("share_runs_15cm cannot exceed share_runs")
+        if not self.timing_agrees and (self.start or self.end):
+            raise ValueError("no start or end when the runs disagree on timing")
+        return self
+
+
+class Storms(_Strict):
+    status: StormStatus
+    n_runs: int = Field(ge=2)
+    share_runs_any_spell: float = Field(ge=0, le=1)
+    checked_to: str  # last local date searched
+    storms: list[Storm]
+
+
 class ProbabilityFile(_Strict):
     schema_version: int = SCHEMA_VERSION
     resort_id: str
@@ -108,6 +153,7 @@ class ProbabilityFile(_Strict):
     notes: list[str]
     bands: list[BandRef]
     days: list[Day]
+    storms: Storms | None = None  # mid mountain; optional addition, read by the summary step
 
     @model_validator(mode="after")
     def _bands_match(self) -> ProbabilityFile:

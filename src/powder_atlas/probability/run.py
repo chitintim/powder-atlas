@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -31,7 +32,7 @@ from powder_atlas.fetch.openmeteo import (
     OpenMeteoError,
     RateLimited,
 )
-from powder_atlas.probability import stats
+from powder_atlas.probability import stats, storms
 from powder_atlas.probability.context import DEFAULT_BLENDED, DeterministicContext, load_context
 from powder_atlas.probability.members import LAPSE_K_PER_KM, band_members
 from powder_atlas.probability.schema import (
@@ -49,6 +50,8 @@ from powder_atlas.probability.schema import (
 )
 from powder_atlas.registry.load import load_registry
 from powder_atlas.registry.models import Resort
+
+log = logging.getLogger(__name__)
 
 REPO = Path(__file__).resolve().parents[3]
 DEFAULT_OUT = REPO / "web" / "public" / "data" / "probability"
@@ -167,6 +170,11 @@ def build_resort_file(
         if ctx is None
         else ("the detailed model's wind at that height (Hedstrom-Pomeroy only where it has none)")
     )
+    try:
+        spells = storms.storm_facts(bms["mid"].snow_cm, loc.time_utc, now=now, tz=tz)
+    except Exception:  # noqa: BLE001 - an addition; the day figures are written regardless
+        log.warning("snowy spells failed for %s; leaving them out", resort.id, exc_info=True)
+        spells = None
     return ProbabilityFile(
         schema_version=SCHEMA_VERSION,
         resort_id=resort.id,
@@ -184,6 +192,7 @@ def build_resort_file(
         notes=notes_for(n, rh_src, wind_src),
         bands=[BandRef(key=k, elevation_m=int(elev[k])) for k in BANDS],  # type: ignore[arg-type]
         days=days,
+        storms=spells,
     )
 
 
