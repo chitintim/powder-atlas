@@ -1,0 +1,208 @@
+{
+ "schema_version": 1,
+ "resorts": {
+  "alpe-d-huez": [
+   {"kind": "official", "url": "https://www.alpedhuez.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://skipass.alpedhuez.com/en/weather-alpe-dhuez/", "label": "Weather and ski conditions", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://skipass.alpedhuez.com/en/ski-lift-opening-times/", "label": "Lift opening times", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.alpedhuez.com/en/webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://skipass.alpedhuez.com/en/winter/alpe-dhuez-ski-holidays/piste-map/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "alta": [
+   {"kind": "official", "url": "https://www.alta.com/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://www.alta.com/weather#snow-report", "label": "Snow report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.alta.com/lift-terrain-status", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.alta.com/weather#mountain-cams", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.alta.com/plan-your-trip#maps", "label": "Trail maps", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "appi-kogen": [
+   {"kind": "official", "url": "https://www.appi.co.jp/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.appi.co.jp/snow-mountain-resort/info/", "label": "Lift and run status", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.appi.co.jp/live-camera/", "label": "Webcams", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.appi.co.jp/snow-mountain-resort/course/", "label": "Course guide", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "asahidake": [
+   {"kind": "official", "url": "https://asahidake.hokkaido.jp/en/", "label": "Ropeway website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "avoriaz": [
+   {"kind": "official", "url": "https://www.avoriaz.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://www.avoriaz.com/en/weather-and-snow-reports/", "label": "Snow report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.skipass-avoriaz.com/en/winter/openings", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.avoriaz.com/webcam/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.avoriaz.com/en/discover/maps--guide/ski-area-maps/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "chamonix": [
+   {"kind": "official", "url": "https://www.montblancnaturalresort.com/en", "label": "Lift company website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://en.chamonix.com/infos-live", "label": "Chamonix snow report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.montblancnaturalresort.com/en/info-live", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.montblancnaturalresort.com/en/webcam", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.montblancnaturalresort.com/en/brochures", "label": "Maps and brochures", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "courchevel": [
+   {"kind": "official", "url": "https://courchevel.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://courchevel.com/en/trails-and-lifts/", "label": "Lifts, slopes and ski map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://courchevel.com/en/livecams/webcam/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "flaine": [
+   {"kind": "official", "url": "https://www.flaine.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.flaine.com/en/weather-opening/", "label": "Snow, weather and openings", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.flaine.com/en/webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.flaine.com/en/piste-map/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "furano": [
+   {"kind": "official", "url": "https://www.princehotels.com/en/ski/furano/", "label": "Resort website", "lang": "en", "checked": "blocked", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.princehotels.co.jp/ski/furano/informations/snowreport/", "label": "Lift and run status", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.princehotels.co.jp/ski/furano/livecamera/", "label": "Webcams", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.princehotels.co.jp/ski/furano/winter/coursemap/", "label": "Piste map", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "geto-kogen": [
+   {"kind": "official", "url": "https://www.getokogen.com/winter_en/index.html", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.getokogen.com/winter_en/01trail/operation.cgi", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.getokogen.com/winter_en/01trail/index.html#map", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "hakkoda": [
+   {"kind": "official", "url": "https://hakkoda-ropeway.jp/en/", "label": "Ropeway website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://hakkoda-ropeway.jp/en/fare_time/", "label": "Ropeway times and fares", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "hakuba": [
+   {"kind": "official", "url": "https://www.happo-one.jp/en/", "label": "Happo-One website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.happo-one.jp/en/gelande/lift-report/", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.happo-one.jp/en/gelande/livecamera/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.happo-one.jp/en/gelande/#gelande02", "label": "Trail guide", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "kagura": [
+   {"kind": "official", "url": "https://www.princehotels.co.jp/ski/kagura/winter/", "label": "Resort website", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.princehotels.co.jp/ski/kagura/informations/?tab=operation", "label": "Lift operation notices", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.princehotels.co.jp/ski/kagura/livecamera/", "label": "Webcams", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.princehotels.co.jp/ski/kagura/winter/coursemap/", "label": "Course map and status", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "kamui-ski-links": [
+   {"kind": "official", "url": "https://www.kamui-skilinks.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.kamui-skilinks.com/en/today/", "label": "Today's slopes", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.kamui-skilinks.com/en/courses/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "kiroro": [
+   {"kind": "official", "url": "https://www.kiroro.co.jp/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.kiroro.co.jp/dashboard/", "label": "Snow, weather and lift status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.kiroro.co.jp/livecamera/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.kiroro.co.jp/guide_map/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "la-grave": [
+   {"kind": "official", "url": "https://la-grave.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://la-grave.com/en/conseils-patrouilleurs-conditions/", "label": "Weather and conditions", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://la-grave.com/en/webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "la-plagne": [
+   {"kind": "official", "url": "https://en.la-plagne.com/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://en.la-plagne.com/discover/our-opening-information", "label": "Opening information", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://en.la-plagne.com/discover/ski-area/webcams", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://en.la-plagne.com/discover/brochures-guides-plans-and-programs", "label": "Maps and brochures", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "la-rosiere": [
+   {"kind": "official", "url": "https://www.larosiere.net/en/home/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.larosiere.ski/en/openings", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.larosiere.net/en/documentation-downloads/", "label": "Piste map downloads", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "les-arcs": [
+   {"kind": "official", "url": "https://www.lesarcs.com/en", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://www.lesarcs.com/en/discover-les-arcs/news/snow-conditions-les-arcs", "label": "Snow conditions", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.lesarcs.com/en/live-les-arcs", "label": "Live resort information", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.lesarcs.com/en/livecams-and-webcams", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "les-deux-alpes": [
+   {"kind": "official", "url": "https://www.les2alpes.com/winter/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.les2alpes.com/winter/les-2-alpes-live/live-from-the-slopes/", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.les2alpes.com/winter/les-2-alpes-live/webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "lotte-arai": [
+   {"kind": "official", "url": "https://www.lottehotel.com/arai-resort/en", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "madarao": [
+   {"kind": "official", "url": "https://www.madarao.jp/en", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.madarao.jp/ski/live-camera", "label": "Webcams", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.madarao.jp/en/course", "label": "Courses and trail map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "meribel": [
+   {"kind": "official", "url": "https://www.meribel.net/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.meribel.net/en/practical-information/slopes/", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.meribel.net/en/practical-information/webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.meribel.net/en/on-the-slopes-in-meribel/#plan", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "myoko": [
+   {"kind": "official", "url": "https://akr-ski.com/", "label": "Akakura Kanko website", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://akr-ski.com/slope/#liftOperationStatus", "label": "Akakura Kanko lift status", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://akr-ski.com/slope/#slopeMap", "label": "Akakura Kanko piste map", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "niseko-united": [
+   {"kind": "official", "url": "https://www.niseko.ne.jp/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://www.niseko.ne.jp/en/weather/", "label": "Weather report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.niseko.ne.jp/en/niseko-lift-status/", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.niseko.ne.jp/en/livecamera/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.niseko.ne.jp/en/map/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "nozawa-onsen": [
+   {"kind": "official", "url": "https://en.nozawaski.com/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://en.nozawaski.com/the-mountain/moutain-info/weather-report/", "label": "Weather report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://en.nozawaski.com/the-mountain/moutain-info/slopes-lifts/", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://en.nozawaski.com/the-mountain/moutain-info/livecams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://en.nozawaski.com/cms/wp-content/uploads/2026/11/Gerende2027-EN-web.pdf", "label": "Piste map (PDF)", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "rusutsu": [
+   {"kind": "official", "url": "https://rusutsu.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://rusutsu.com/en/snow-and-weather-report/", "label": "Snow report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://rusutsu.com/en/lift-and-trail-status/", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://rusutsu.com/en/live-mountain-cams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://rusutsu.com/en/trail-map/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "sainte-foy-tarentaise": [
+   {"kind": "official", "url": "https://www.saintefoy-tarentaise.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.saintefoy-tarentaise.com/en/live/webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "serre-chevalier": [
+   {"kind": "official", "url": "https://www.serre-chevalier.com/en", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.serre-chevalier.com/en/ski-area/interactive-trail-map", "label": "Lift and run status map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.serre-chevalier.com/en/ski-area/webcam-live-serre-chevalier-briancon", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "shiga-kogen": [
+   {"kind": "official", "url": "https://shigakogen-ski.or.jp/english/index.php", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://shigakogen-ski.or.jp/lift/index-en.php", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.shigakogen.gr.jp/english/live/index.html", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://shigakogen-ski.or.jp/assets/pdf/shigakogen_map_eng.pdf", "label": "Piste map (PDF)", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "snowbird": [
+   {"kind": "official", "url": "https://www.snowbird.com/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://www.snowbird.com/the-mountain/mountain-report/current-conditions-weather/", "label": "Snow report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.snowbird.com/the-mountain/mountain-report/lift-trail-report/", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.snowbird.com/the-mountain/webcams/view-all-webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.snowbird.com/the-mountain/maps/winter-trail-map/", "label": "Trail map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "tignes": [
+   {"kind": "official", "url": "https://en.tignes.net/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://en.tignes.net/skiing/ski-area/lifts-and-pistes-live-opening", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://en.tignes.net/webcams", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://en.tignes.net/skiing/ski-area/ski-map", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "tomamu": [
+   {"kind": "official", "url": "https://www.snowtomamu.jp/winter/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.snowtomamu.jp/winter/en/ski/ski-slope/condition/", "label": "Today's operations", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.snowtomamu.jp/assets/ski/pdf/areamap/map2627-en-02.pdf", "label": "Piste map (PDF)", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "val-disere": [
+   {"kind": "official", "url": "https://www.valdisere.com/en/", "label": "Resort website", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://www.valdisere.com/en/live/snow-in-val-disere/", "label": "Snow report", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://www.valdisere.ski/en/lifts-openings-and-piste-map", "label": "Lift and run status", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://www.valdisere.com/en/live/webcams/", "label": "Webcams", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://www.valdisere.com/en/live/ski-map/", "label": "Piste map", "lang": "en", "checked": "ok", "checked_on": "2026-12-23"}
+  ],
+  "val-thorens": [
+   {"kind": "official", "url": "https://www.valthorens.com/en/", "label": "Resort website", "lang": "en", "checked": "blocked", "checked_on": "2026-12-23"}
+  ],
+  "zao-onsen": [
+   {"kind": "official", "url": "https://zaomountainresort.com/ski/", "label": "Resort website", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "snow_report", "url": "https://zaomountainresort.com/area-information/", "label": "Today's slope report", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "lifts", "url": "https://zaomountainresort.com/ropeway-lift-information/", "label": "Ropeway and lift status", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "webcams", "url": "https://zaomountainresort.com/live-camera-ski/", "label": "Webcams", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"},
+   {"kind": "piste_map", "url": "https://zaomountainresort.com/gerende/", "label": "Piste map", "lang": "ja", "checked": "ok", "checked_on": "2026-12-23"}
+  ]
+ }
+}
