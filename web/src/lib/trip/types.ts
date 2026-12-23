@@ -116,6 +116,8 @@ export interface RoutesFile {
   gatewayGroups: Record<string, string>;
   /** Gateways in Japan usually reached from Tokyo by domestic flight or train. */
   viaTokyo: string[];
+  /** Listed flights inside Japan: domestic[gateway][Tokyo airport or New Chitose] = airlines. */
+  domestic?: Record<string, Record<string, string[]>>;
   /** pairs[originId][gateway] */
   pairs: Record<string, Record<string, NonstopListing>>;
   /** hubs[originId][gatewayGroup] */
@@ -246,6 +248,10 @@ export interface GatewayPlan {
   flightExtraMin: number;
   /** No flight leg: you start at this gateway already. */
   local: boolean;
+  /** "Already there" plus a flight inside Japan: the airport it leaves from. */
+  domesticFrom?: string;
+  /** Chosen over a nearer airport because a nonstop is listed to it from your city: that nearer airport. */
+  nearerUnlisted?: { airport: string; driveMin: number };
   /** From leaving the door to reaching the resort, minutes (earliest). Null when not worked out. */
   doorToSlopesMin: number | null;
   check: string | null;

@@ -107,7 +107,7 @@ describe('trips: where from, when, how far', () => {
     expect(pressed(el)).toContain('Long weekend');
     expect((control(el, /can leave/) as HTMLInputElement).value).toBe('2026-12-24T17:00');
     expect((control(el, /must be back/) as HTMLInputElement).value).toBe('2026-12-28T12:00');
-    chip(el, 'A week').click();
+    chip(el, '9 nights').click();
     expect((control(el, /must be back/) as HTMLInputElement).value).toBe('2027-01-03T20:00');
     chip(el, 'Pick dates').click();
     expect((el.querySelector('#trip-dates') as HTMLElement).hidden).toBe(false);
@@ -115,7 +115,7 @@ describe('trips: where from, when, how far', () => {
     input.value = '2026-12-30T10:00';
     input.dispatchEvent(new Event('change', { bubbles: true }));
     expect(pressed(el)).toEqual(expect.arrayContaining(['Pick dates']));
-    expect(pressed(el)).not.toContain('A week');
+    expect(pressed(el)).not.toContain('9 nights');
   });
 
   it('how far: door to slopes, drive and ski days are chips; the choice is remembered', async () => {
@@ -153,7 +153,7 @@ describe('trips: other departure cities', () => {
     choose(el, 'hong-kong');
     expect(el.textContent).toContain('Hong Kong time');
     expect(el.querySelector('.trip-window-line')?.textContent).toContain('(Hong Kong time)');
-    chip(el, 'A week').click();
+    chip(el, '9 nights').click();
     const lines = [...el.querySelectorAll('.trip-card .trip-travel')].map((n) => n.textContent ?? '');
     expect(lines.length).toBeGreaterThan(0);
     for (const l of lines) expect(l).toMatch(/\(estimate\)/);
@@ -406,5 +406,53 @@ describe('trips: honesty about a flagged route', () => {
     const { el } = await mount({ store: null });
     const p = el.querySelector('li[data-resort-id="chamonix"] .trip-check') as HTMLElement;
     expect(p.textContent).toBe('Check The last bit of the drive is our own estimate.');
+  });
+});
+
+describe('trips: already in Tokyo', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reloadPrefs();
+    history.replaceState(null, '', '#/trip?from=tokyo');
+    stubFiles();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('Niseko is reached by a listed flight from Haneda, with its search link, airport steps and accuracy note', async () => {
+    const { el } = await mount();
+    const card = el.querySelector('li[data-resort-id="niseko-united"]') as HTMLElement;
+    expect(card.querySelector('.trip-travel')?.textContent).toMatch(/^About .* flying from Tokyo Haneda to New Chitose \(estimate\), then /);
+    const hrefs = [...card.querySelectorAll('.trip-links a')].map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs.join(' ')).toMatch(/from%20HND%20to%20CTS/);
+    expect(hrefs.join(' ')).toContain('/hnd/cts/');
+    expect(el.textContent).toContain('add a listed flight inside Japan for resorts further off');
+    expect(el.textContent).toContain('At the airport before take-off');
+    expect(control(el, /^Tokyo Haneda \(HND\) to .*\(CTS\) \(minutes\)|^Tokyo.*to New Chitose.*\(minutes\)/)).toBeTruthy();
+    expect(el.textContent).toContain('If you are already in Tokyo or Sapporo we add a listed flight inside Japan');
+    expect(el.querySelector('.trip-route-note')).not.toBeNull();
+  });
+});
+
+describe('trips: a long trip keeps its cards short', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    reloadPrefs();
+    history.replaceState(null, '', '#/trip');
+    stubFiles();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('one line of scores with the lowest and how many days are forecast; every day stays under Details', async () => {
+    const { el } = await mount();
+    const card = (): HTMLElement => el.querySelector('[data-resort-id="chamonix"]:not([data-dupe]), [data-pick-id="chamonix"]') as HTMLElement;
+    expect(card().querySelector('.trip-chips-days')).not.toBeNull();
+    chip(el, '9 nights').click();
+    expect(card().querySelector('.trip-chips-days')).toBeNull();
+    expect(card().querySelector('.trip-snow')).toBeNull();
+    const line = card().querySelector('.trip-scoreline')?.textContent ?? '';
+    expect(line).toMatch(/^Scores: average \d+, lowest \d+ \(\d+ of \d+ ski days forecast\)\.$/);
+    const days = card().querySelectorAll('.trip-daylist li').length;
+    expect(line).toContain(` of ${days} ski days`);
+    expect(el.querySelector('.trip-winter')?.closest('details')).toBeNull();
   });
 });

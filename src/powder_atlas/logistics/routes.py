@@ -46,6 +46,19 @@ class OneStop(_Strict):
     via: list[str] = Field(min_length=1)
 
 
+class DomesticFlight(_Strict):
+    """A flight inside Japan from Tokyo (Haneda or Narita) or New Chitose, hand-read."""
+
+    origin: Literal["HND", "NRT", "CTS"] = Field(alias="from")
+    gateway: str = Field(alias="to")
+    airlines: list[str] = Field(min_length=1)
+
+
+class Domestic(_Strict):
+    comment: str
+    flights: list[DomesticFlight]
+
+
 class RoutesConfig(_Strict):
     schema_version: int
     comment: str
@@ -55,6 +68,7 @@ class RoutesConfig(_Strict):
     sources: dict[str, list[str]]
     gateway_groups: dict[str, str]
     via_tokyo: list[str]
+    domestic: Domestic
     nonstop: list[Nonstop]
     one_stop: list[OneStop]
 
@@ -111,7 +125,15 @@ def validate_routes(cfg: RoutesConfig, origins: set[str], gateways: set[str]) ->
     for r in cfg.nonstop:
         if r.gateway not in gateways:
             problems.append(f"nonstop: unknown gateway {r.gateway}")
+    legs: set[tuple[str, str]] = set()
+    for f in cfg.domestic.flights:
+        if (f.origin, f.gateway) in legs:
+            problems.append(f"domestic: duplicate {(f.origin, f.gateway)}")
+        if f.origin == f.gateway:
+            problems.append(f"domestic: {f.origin} to itself")
+        legs.add((f.origin, f.gateway))
     named = set(cfg.gateway_groups) | set(cfg.via_tokyo) | set(cfg.sources)
+    named |= {f.gateway for f in cfg.domestic.flights}
     problems.extend(f"unknown gateway {g}" for g in sorted(named - gateways))
     groups = set(cfg.gateway_groups.values())
     problems.extend(
@@ -142,6 +164,9 @@ def compact(cfg: RoutesConfig) -> dict:
     hubs: dict[str, dict[str, list[str]]] = {}
     for h in cfg.one_stop:
         hubs.setdefault(h.origin, {})[h.to_group] = h.via
+    domestic: dict[str, dict[str, list[str]]] = {}
+    for f in cfg.domestic.flights:
+        domestic.setdefault(f.gateway, {})[f.origin] = f.airlines[:MAX_AIRLINES]
     return {
         "schema_version": 1,
         "read_on": cfg.read_on,
@@ -151,6 +176,7 @@ def compact(cfg: RoutesConfig) -> dict:
         "seasons": SEASONS,
         "gateway_groups": cfg.gateway_groups,
         "via_tokyo": cfg.via_tokyo,
+        "domestic": domestic,
         "pairs": pairs,
         "hubs": hubs,
     }

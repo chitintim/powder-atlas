@@ -97,3 +97,13 @@ def test_formula_against_the_recorded_block_times():
     print(f"mean error {statistics.mean(errors):.0f} min, worst {max(errors)} min")
     assert statistics.mean(errors) < 40
     assert max(errors) < 140
+
+
+def test_domestic_flights_are_compacted_by_gateway_and_tokyo_has_none_to_the_train_airports():
+    out = rt.compact(rt.load_routes())
+    assert set(out["domestic"]["AKJ"]) == {"HND", "NRT"}
+    assert "HND" in out["domestic"]["CTS"] and "CTS" in out["domestic"]["MMJ"]
+    for gateway in ("HNA", "SDJ", "KIJ", "MMJ"):
+        assert not {"HND", "NRT"} & set(out["domestic"].get(gateway, {})), gateway
+    for gateway in out["domestic"]:
+        assert out["sources"][gateway], gateway

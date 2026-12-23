@@ -15,7 +15,7 @@ export const PRESETS: readonly PresetInfo[] = [
   { id: 'this-weekend', label: 'This weekend', hint: 'Friday 18:00 to Monday 08:00' },
   { id: 'next-weekend', label: 'Next weekend', hint: 'The weekend after, same hours' },
   { id: 'long-weekend', label: 'Long weekend', hint: 'Thursday 17:00 to Monday 12:00' },
-  { id: 'week', label: 'A week', hint: 'Friday 18:00 to the Sunday after next, 20:00' },
+  { id: 'week', label: '9 nights', hint: 'Friday 18:00 to the Sunday after next, 20:00' },
 ];
 
 export interface DateWindow {

@@ -33,6 +33,12 @@ export function parseRoutes(input: unknown): RoutesFile {
   }
   const sources: Record<string, string[]> = {};
   for (const [gw, urls] of Object.entries(rec(input['sources']))) if (IATA.test(gw)) sources[gw] = strs(urls).filter((u) => u.startsWith('https://'));
+  const domestic: NonNullable<RoutesFile['domestic']> = {};
+  for (const [gw, row] of Object.entries(rec(input['domestic']))) {
+    if (!IATA.test(gw)) continue;
+    const from = Object.entries(rec(row)).map(([k, v]) => [k, strs(v)] as const).filter(([k, v]) => IATA.test(k) && v.length > 0);
+    if (from.length > 0) domestic[gw] = Object.fromEntries(from);
+  }
   return {
     readOn: input['read_on'],
     attribution: typeof input['attribution'] === 'string' ? input['attribution'] : '',
@@ -40,6 +46,7 @@ export function parseRoutes(input: unknown): RoutesFile {
     sources,
     gatewayGroups: Object.fromEntries(Object.entries(rec(input['gateway_groups'])).filter((e): e is [string, string] => typeof e[1] === 'string')),
     viaTokyo: strs(input['via_tokyo']),
+    domestic,
     pairs,
     hubs,
   };

@@ -9,7 +9,8 @@
  *             to  latestReturn - homeToAirport - afterReturnLanding - flight
  * Flights are elapsed minutes added to UTC instants; local times only appear when a lift hour or a date is needed.
  */
-import { DEFAULT_BUFFERS, RAIL_ACCESS_AIRPORT, resolveFlight } from './assumptions';
+import { DEFAULT_BUFFERS, RAIL_ACCESS_AIRPORT, connectionExtra, estimateFlightMin, resolveFlight } from './assumptions';
+import { isJapanRegional, nonstopAirport } from './listings';
 import { travellerCheck } from './text';
 import type { GatewayPlan, MissedDay, ResortPlan, TransfersFile, TransfersGateway, TripRules, VerdictCode, Window } from './types';
 import { MIN_MS, addDays, dayLabel, hoursMinutes, localParts, parseHm, parseLocalDateTime, zonedToUtc } from './zones';
@@ -133,7 +134,7 @@ export function lastDaySkiMinutes(w: Window, tz: string, openMs: number, closeMs
   return Math.max(0, Math.round((liftEnd - openMs) / MIN_MS));
 }
 
-const PLACE_OVERRIDES: Record<string, string> = { SLC: 'Salt Lake City', CTS: 'New Chitose' };
+const PLACE_OVERRIDES: Record<string, string> = { SLC: 'Salt Lake City', CTS: 'New Chitose', HNA: 'Hanamaki', MMJ: 'Matsumoto' };
 
 /** One or two words for "land in X" and "X time": "Chambéry Aix les Bains" -> "Chambéry". */
 export function shortPlace(code: string, name: string): string {
@@ -150,6 +151,22 @@ export function gatewayLabel(t: TransfersFile, code: string): string {
 /** True when this gateway is where the traveller already is: no flight leg. */
 export function isLocalGateway(rules: Pick<TripRules, 'localStarts'>, code: string): boolean {
   return (rules.localStarts ?? []).includes(code);
+}
+
+/**
+ * For an "already there" start at an airport: the listed flight inside Japan to `gateway`, with the flight time worked
+ * out from the distance like any other. Null when you start at the gateway itself, or none is listed.
+ */
+export function domesticFlight(rules: Pick<TripRules, 'originKind' | 'localStarts' | 'assumedFlightMin'>, t: TransfersFile, gateway: string): { from: string; minutes: number; source: 'you' | 'estimate' } | null {
+  if (rules.originKind !== 'local' || isLocalGateway(rules, gateway)) return null;
+  const to = t.airports[gateway];
+  const listed = Object.keys(t.routes?.domestic?.[gateway] ?? {}).filter((c) => isLocalGateway(rules, c) && t.airports[c]);
+  if (!to || listed.length === 0) return null;
+  // Haneda where it is listed: it is the airport in town.
+  const from = listed.includes('HND') ? 'HND' : (listed[0] as string);
+  const best = { from, minutes: estimateFlightMin(t.airports[from] as NonNullable<typeof to>, to) };
+  const own = rules.assumedFlightMin[gateway];
+  return own !== undefined && Number.isFinite(own) && own > 0 ? { from: best.from, minutes: own, source: 'you' } : { ...best, source: 'estimate' };
 }
 
 export function evaluateGateway(rules: TripRules, t: TransfersFile, g: TransfersGateway, resortTzHint?: string): GatewayPlan {
@@ -178,9 +195,10 @@ export function evaluateGateway(rules: TripRules, t: TransfersFile, g: Transfers
   const resortTz = resortTzHint ?? gatewayTz;
   // "Already there": no flight leg, so no airport buffers either. The road rows are the whole journey.
   const local = isLocalGateway(rules, g.from);
-  const flight = local ? { minutes: 0, source: 'local' as const, connection: null, extraMin: 0 } : resolveFlight(flightAirport, t, rules);
+  const domestic = isHub ? null : domesticFlight(rules, t, g.from);
+  const flight = local ? { minutes: 0, source: 'local' as const, connection: null, extraMin: 0 } : domestic ? { minutes: domestic.minutes, source: domestic.source, connection: null, extraMin: 0 } : resolveFlight(flightAirport, t, rules);
   if (!flight) return { ...withRail, code: 'no-airport-data', gatewayTz, resortTz, reason: `No flight-time assumption for ${label}. Type one in the assumptions.` };
-  const known = { ...withRail, gatewayTz, resortTz, local, flightMin: flight.minutes, flightSource: flight.source, flightConnection: flight.connection ?? null, flightExtraMin: flight.extraMin ?? 0 };
+  const known = { ...withRail, gatewayTz, resortTz, local, flightMin: flight.minutes, flightSource: flight.source, flightConnection: flight.connection ?? null, flightExtraMin: flight.extraMin ?? 0, ...(domestic ? { domesticFrom: domestic.from } : {}) };
 
   if (ground - (rail ?? 0) > rules.maxDriveMin) {
     return {
@@ -322,9 +340,37 @@ export function evaluateGateway(rules: TripRules, t: TransfersFile, g: Transfers
   };
 }
 
-/** Best first: real daytime slack, then more lift hours, then the shorter ground leg, then the shorter flight. */
+/**
+ * Best first: a drive from where you already are beats a flight inside Japan. Then real daytime slack, more lift hours,
+ * the shorter ground leg (the whole door-to-slopes time between two domestic flights), then the shorter flight.
+ */
 function byBest(a: GatewayPlan, b: GatewayPlan): number {
-  return Number(b.daylightOk) - Number(a.daylightOk) || b.liftHoursMax - a.liftHoursMax || a.groundMin - b.groundMin || (a.flightMin ?? 0) - (b.flightMin ?? 0);
+  const flown = Number(a.domesticFrom !== undefined) - Number(b.domesticFrom !== undefined);
+  const whole = a.domesticFrom !== undefined ? (a.doorToSlopesMin ?? 0) - (b.doorToSlopesMin ?? 0) : 0;
+  return flown || Number(b.daylightOk) - Number(a.daylightOk) || b.liftHoursMax - a.liftHoursMax || whole || a.groundMin - b.groundMin || (a.flightMin ?? 0) - (b.flightMin ?? 0);
+}
+
+/** A listed nonstop may replace a nearer small airport when it gets you there no more than this much later. */
+export const NONSTOP_PREFERENCE_SLACK_MIN = 30;
+
+/**
+ * A small Japanese airport with no listed nonstop loses to a gateway that has one, when that gateway keeps the daytime
+ * way home and the lift hours and is about as quick door to slopes. A guessed change of plane is counted against the
+ * small airport. Your own flight time for an airport is never overridden.
+ */
+function preferNonstop(rules: TripRules, t: TransfersFile, ok: readonly GatewayPlan[]): GatewayPlan[] {
+  const [best, ...rest] = ok;
+  const origin = rules.originId ?? 'london';
+  if (!best || rules.originKind === 'local' || best.kind !== 'airport' || best.flightSource === 'you' || !isJapanRegional(t, best.flightAirport)) return [...ok];
+  const on = rules.earliestDeparture.slice(0, 10);
+  if (nonstopAirport(t, origin, best.flightAirport, on)) return [...ok];
+  // With no change assumed the estimate is for flying straight, which nobody can.
+  const unadded = best.flightSource === 'estimate' && best.flightConnection === null ? connectionExtra(rules, t) : 0;
+  const listed = rest.find(
+    (p) => p.kind === 'airport' && nonstopAirport(t, origin, p.flightAirport, on) !== null && Number(p.daylightOk) >= Number(best.daylightOk) && p.liftHoursMax >= best.liftHoursMax && (p.doorToSlopesMin ?? Infinity) <= (best.doorToSlopesMin ?? 0) + unadded + NONSTOP_PREFERENCE_SLACK_MIN,
+  );
+  if (!listed) return [...ok];
+  return [{ ...listed, nearerUnlisted: { airport: best.flightAirport, driveMin: best.drivePlannedMin } }, ...ok.filter((p) => p !== listed)];
 }
 
 const REASON_ORDER: VerdictCode[] = ['too-few-days', 'return-empty', 'too-far', 'needs-rail', 'drive-too-long', 'winter-flag', 'no-airport-data', 'bad-rules'];
@@ -332,10 +378,10 @@ const REASON_ORDER: VerdictCode[] = ['too-few-days', 'return-empty', 'too-far', 
 export function evaluateResort(rules: TripRules, t: TransfersFile, id: string, options: EngineOptions = {}): ResortPlan {
   const row = t.resorts[id];
   const tzHint = options.resortTz?.(id);
-  // An "already there" origin only has the gateways it starts at; the rest of the data does not apply to it.
-  const rows = (row?.gateways ?? []).filter((g) => rules.originKind !== 'local' || isLocalGateway(rules, g.from));
+  // An "already there" origin has the gateways it starts at, plus those a listed flight inside Japan reaches from them.
+  const rows = (row?.gateways ?? []).filter((g) => rules.originKind !== 'local' || isLocalGateway(rules, g.from) || (g.kind === 'airport' && domesticFlight(rules, t, g.from) !== null));
   const all = rows.map((g) => evaluateGateway(rules, t, g, tzHint));
-  const ok = all.filter((p) => p.feasible).sort(byBest);
+  const ok = preferNonstop(rules, t, all.filter((p) => p.feasible).sort(byBest));
   let reason: string | null = null;
   if (ok.length === 0) {
     reason = rules.originKind === 'local' ? `No route from ${rules.originLabel} to this resort in the data.` : 'No airport or station for this resort in the data.';

@@ -4,12 +4,12 @@
  * Pure: the caller passes the forecast data in.
  */
 import type { IndexResort, ProbabilityIndex } from '../../data/types';
-import { displayPct } from '../ensemble';
 import { readScore } from '../classes';
 import { scoreStep } from '../scoreScale';
 import { evaluateAll } from './engine';
 import type { ResortPlan, TransfersFile, TripRules } from './types';
 import { localParts } from './zones';
+import { freshBehind } from '../../data/types';
 
 export interface DayScore {
   date: string;
@@ -24,8 +24,8 @@ export interface DayScore {
   headline: string | null;
   /** The plain reading of the score, the same words as the rest of the site ("Powder, good"); null when there is no score. */
   reading: string | null;
-  /** Share of ensemble members with a powder day, as shown elsewhere ("25 %"); null when the file has no entry for that day; "< 5 %" when it has one under 5 %. */
-  chance: string | null;
+  /** Share (0 to 1) of forecast runs with a powder day at mid mountain; null when the file has no entry for that day. */
+  share: number | null;
 }
 
 /** A mean at or above this counts as good powder in the model. */
@@ -80,11 +80,10 @@ export function scoreDays(dates: readonly string[], resort: IndexResort | undefi
     const past = today !== null && date < today;
     const hit = past ? undefined : outlook.find((o) => o.date === date);
     if (!hit) {
-      return { date, status: past ? 'past' : last !== '' && date > last ? 'beyond-horizon' : 'no-data', score: null, snowClass: null, confidence: null, newSnowCm: null, headline: null, reading: null, chance: null };
+      return { date, status: past ? 'past' : last !== '' && date > last ? 'beyond-horizon' : 'no-data', score: null, snowClass: null, confidence: null, newSnowCm: null, headline: null, reading: null, share: null };
     }
     const p = probability?.resorts[resort?.id ?? '']?.find((d) => d.date === date);
-    const shown = p ? (p.display_p_powder_day ?? displayPct(p.p_powder_day)) : null;
-    const reading = readScore(hit.class, scoreStep(hit.best_score).label, hit.new_snow_24h_cm);
+    const reading = readScore(hit.class, scoreStep(hit.best_score).label, freshBehind(hit));
     return {
       date,
       status: 'scored',
@@ -94,7 +93,7 @@ export function scoreDays(dates: readonly string[], resort: IndexResort | undefi
       newSnowCm: Number.isFinite(hit.new_snow_24h_cm) ? hit.new_snow_24h_cm : null,
       headline: hit.headline,
       reading: reading.text,
-      chance: shown,
+      share: p && Number.isFinite(p.p_powder_day) ? p.p_powder_day : null,
     };
   });
 }

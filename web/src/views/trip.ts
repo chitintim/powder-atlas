@@ -10,7 +10,7 @@ import { loadTripData } from '../data/transfers';
 import type { ProbabilityIndex } from '../data/types';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
 import { BUFFER_INFO, FLIGHT_SOURCE_TEXT, RAIL_ACCESS_AIRPORT, resolveFlight } from '../lib/trip/assumptions';
-import { gatewayLabel } from '../lib/trip/engine';
+import { domesticFlight, gatewayLabel } from '../lib/trip/engine';
 import { clock } from '../lib/trip/fit';
 import { approxClock } from '../lib/trip/flights';
 import { guessOriginId } from '../lib/trip/picker';
@@ -62,7 +62,7 @@ export const NO_ORIGINS_TEXT = 'Other departure cities are unavailable right now
 /** Always visible, short. The longer text opens from "How good are these times?". */
 export const ACCURACY_SHORT = 'Rough times for choosing, not booking. We don’t know timetables, prices, visas or what is open.';
 export const ACCURACY_LONG =
-  'London’s flight times are set by hand. For other cities we use one published flight time where we have it, and otherwise work it out from the distance, adding 90 minutes between Europe and Japan. On the 149 published flights it was fitted to, that formula was typically about 25 minutes out, one in ten over 70 minutes and the worst over 2 hours, mostly because of wind. How far off the drive times are has not been checked. A listed nonstop may fly only on some days. Where no nonstop is listed we may add 2.5 hours for a change of plane, for a small airport a long way off or a very long trip, and say so; you can switch that off. Entry rules and the last flight of the day are not checked. Every number is in "Assumptions" and you can change it.';
+  'London’s flight times are set by hand. For other cities we use one published flight time where we have it, and otherwise work it out from the distance, adding 90 minutes between Europe and Japan. On the 149 published flights it was fitted to, that formula was typically about 25 minutes out, one in ten over 70 minutes and the worst over 2 hours, mostly because of wind. How far off the drive times are has not been checked. A listed nonstop may fly only on some days. Where no nonstop is listed we may add 2.5 hours for a change of plane, for a small airport a long way off or a very long trip, and say so; you can switch that off. If you are already in Tokyo or Sapporo we add a listed flight inside Japan, timed from the distance, with the same airport time as any other flight. Entry rules and the last flight of the day are not checked. Every number is in "Assumptions" and you can change it.';
 
 interface Field {
   read(): void;
@@ -92,9 +92,10 @@ const DAYS_OPTIONS: ChipOption<number>[] = [1, 2, 3, 4].map((n) => ({ label: `${
 export function createTripView(ctx: TripContext): View {
   const now = ctx.now ?? (() => Date.now());
   const writeHash = ctx.replaceHash ?? ((hash: string): void => history.replaceState(null, '', hash));
-  const el = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, TRIP_TITLE)), h('ul', { class: 'trip-also', 'aria-label': 'Other ways to choose' }, h('li', null, h('a', { href: '#/best' }, 'Best days for my dates')), h('li', null, h('a', { href: '#/compare' }, 'Compare resorts'))));
   const body = h('div', null, h('p', { role: 'status' }, 'Loading the trip planner…'));
-  el.append(body);
+  // The other pages come after the results, so the first result starts higher on a phone.
+  const also = h('ul', { class: 'trip-also', 'aria-label': 'Other ways to choose' }, h('li', null, h('a', { href: '#/best' }, 'Best days for my dates')), h('li', null, h('a', { href: '#/compare' }, 'Compare resorts')));
+  const el = h('div', { class: 'trip' }, h('div', { class: 'page-head' }, h('h1', { id: 'page-heading', tabindex: '-1' }, TRIP_TITLE)), body, also);
   let destroyed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -145,10 +146,13 @@ export function createTripView(ctx: TripContext): View {
     }
     const fromUrl = applyUrlState(rules, ctx.initial ?? {}, t, now());
     rules = fromUrl.rules;
+    const datesKey = (): string => `${rules.earliestDeparture}|${rules.latestReturn}`;
+    const linkDates = datesKey();
     // Dates the visitor picked are never moved. The default weekend is, when nothing at all can be reached in it.
     let userPicked = ctx.initial?.leave !== undefined;
     let autoDates = false;
-    let autoNote = '';
+    // The preset we moved to by ourselves; the sentence about it is worked out afresh on every repaint.
+    let autoId: 'long-weekend' | 'week' | null = null;
     // A link naming a city we do not have says so, rather than quietly showing another.
     const unknownCity = originsOk && ctx.initial?.from !== undefined && !findOrigin(t, ctx.initial.from) ? ctx.initial.from : null;
     // Set once the visitor changes something: a guessed city stays out of the address until then.
@@ -327,6 +331,12 @@ export function createTripView(ctx: TripContext): View {
       return h('div', { class: 'trip-field' }, h('span', { class: 'field-label', id: labelId }, legend), row, h('span', { class: 'field-help' }, help));
     }
 
+    /** Gateways an "already there" start reaches by a flight inside Japan. */
+    function domesticGateways(): string[] {
+      if (rules.originKind !== 'local') return [];
+      return Object.keys(t.airports).filter((c) => domesticFlight(rules, t, c) !== null).sort();
+    }
+
     // ---- the form ----
     function originField(): HTMLElement {
       const groups = originsOk ? originChoices(t) : [{ group: { id: 'uk-ireland', label: 'UK & Ireland' }, items: [{ id: 'london', label: 'London', group: 'uk-ireland', country: 'GB', timezone: 'Europe/London', kind: 'air' as const, airports: ['LHR'], homeToAirportMin: 60, localGateways: [] }] }];
@@ -335,7 +345,7 @@ export function createTripView(ctx: TripContext): View {
       fields.push({ read: () => undefined, write: () => p.setValue(rules.originId ?? 'london') });
       const local = rules.originKind === 'local';
       const help = local
-        ? `You’re already there, so we count no flight. You start at ${(rules.localStarts ?? []).map((c) => gatewayLabel(t, c)).join(', ')}.`
+        ? `You’re already there, so we count no flight${domesticGateways().length > 0 ? ' to where you start, and add a listed flight inside Japan for resorts further off' : ''}. You start at ${(rules.localStarts ?? []).map((c) => gatewayLabel(t, c)).join(', ')}.`
         : `Times are ${rules.originLabel} time.`;
       const id = nextId('trip-f');
       p.input.id = id;
@@ -405,7 +415,9 @@ export function createTripView(ctx: TripContext): View {
     function assumptionsSection(): HTMLElement {
       const local = rules.originKind === 'local';
       const hasStarts = (rules.localStarts ?? []).length > 0;
-      const wantedBuffers = local ? new Set<keyof TripBuffers>(['sleepMin', 'morningPrepMin', 'leaveSlopeMin']) : null;
+      const domestic = domesticGateways();
+      // With no flight at all the airport steps do not apply.
+      const wantedBuffers = local && domestic.length === 0 ? new Set<keyof TripBuffers>(['sleepMin', 'morningPrepMin', 'leaveSlopeMin']) : null;
       const bufferGrid = h(
         'div',
         { class: 'trip-grid' },
@@ -428,11 +440,13 @@ export function createTripView(ctx: TripContext): View {
       const flightGrid = h(
         'div',
         { class: 'trip-grid' },
-        gateways.map((code) => {
-          const a = resolveFlight(code, t, { ...rules, assumedFlightMin: {} });
+        (local ? domestic : gateways).map((code) => {
+          const own = { ...rules, assumedFlightMin: {} };
+          const flown = domesticFlight(own, t, code);
+          const a = local ? (flown ? { minutes: flown.minutes, source: flown.source, connection: null, extraMin: 0 } : null) : resolveFlight(code, t, own);
           const text = a ? `${FLIGHT_SOURCE_TEXT[a.source]}${a.connection === 'added' ? `, includes ${clock(a.extraMin ?? 0)} for one change of plane` : ''}` : '';
           return overrideField(
-            `${rules.originLabel} to ${gatewayLabel(t, code)} (minutes)`,
+            `${flown ? gatewayLabel(t, flown.from) : rules.originLabel} to ${gatewayLabel(t, code)} (minutes)`,
             () => rules.assumedFlightMin,
             code,
             a ? String(a.minutes) : '',
@@ -460,7 +474,7 @@ export function createTripView(ctx: TripContext): View {
           : null,
         h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Time for each step'), bufferGrid),
         h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Lifts and roads'), liftGrid, winter),
-        gateways.length > 0 && !local
+        (local ? domestic.length : gateways.length) > 0
           ? h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Flight times (minutes in the air plus taxi, one way)'), h('p', { class: 'small' }, 'We do not know flight schedules. These are rough elapsed times from distance, or hand-set; replace them with the flights you find. They stay with this city.'), flightGrid)
           : null,
         hubs.length > 0 ? h('fieldset', { class: 'trip-fieldset' }, h('legend', null, 'Train times (Japan)'), h('p', { class: 'small' }, 'We have no train times from the airports: look them up and type them in.'), railGrid) : null,
@@ -486,7 +500,7 @@ export function createTripView(ctx: TripContext): View {
         datesOpen = false;
         userPicked = false;
         autoDates = false;
-        autoNote = '';
+        autoId = null;
         // Same origin, same form: the fields read `rules` by name, so writing them is enough (and keeps focus on the button).
         writeAll();
         calc(false);
@@ -517,7 +531,7 @@ export function createTripView(ctx: TripContext): View {
 
     /** The default weekend, or the next preset that lets something through from this city. */
     function fitDates(): void {
-      autoNote = '';
+      autoId = null;
       if (userPicked || !(autoDates || matchPreset(rules.earliestDeparture, rules.latestReturn, now(), rules.originTz) === 'this-weekend')) return;
       autoDates = false;
       for (const id of ['this-weekend', 'long-weekend', 'week'] as const) {
@@ -526,11 +540,18 @@ export function createTripView(ctx: TripContext): View {
         rules = next;
         if (id !== 'this-weekend') {
           autoDates = true;
-          autoNote = `Nothing from ${rules.originLabel} fits this weekend, so this shows ${id === 'week' ? 'a week' : 'a long weekend'}.`;
+          autoId = id;
         }
         return;
       }
       rules = { ...rules, ...presetWindow('this-weekend', now(), rules.originTz) };
+    }
+
+    /** Said only while it is true: the dates are still the ones we moved to, and this weekend still has nothing. */
+    function autoNote(): string {
+      if (autoId === null || matchPreset(rules.earliestDeparture, rules.latestReturn, now(), rules.originTz) !== autoId) return '';
+      if (computeTrip({ ...rules, ...presetWindow('this-weekend', now(), rules.originTz) }, t, null, null, now()).fits.length > 0) return '';
+      return `Nothing from ${rules.originLabel} fits this weekend, so this shows ${autoId === 'week' ? '9 nights' : 'a long weekend'}.`;
     }
 
     function readAll(): void {
@@ -583,7 +604,7 @@ export function createTripView(ctx: TripContext): View {
       const dep = parseLocalDateTime(rules.earliestDeparture, rules.originTz);
       const back = parseLocalDateTime(rules.latestReturn, rules.originTz);
       const gone = dep !== null && dep <= now() ? 'That leaving time has passed. Days before today are not scored.' : '';
-      say(notice, [unknownCity !== null && !touched ? `We don’t know the city “${unknownCity}” in that link, so this starts from ${rules.originLabel}.` : '', fromUrl.datesPassed ? 'The dates in that link have passed, so we used the coming weekend.' : '', autoNote, gone].filter(Boolean).join(' '));
+      say(notice, [unknownCity !== null && !touched ? `We don’t know the city “${unknownCity}” in that link, so this starts from ${rules.originLabel}.` : '', fromUrl.datesPassed && datesKey() === linkDates ? 'The dates in that link have passed, so we used the coming weekend.' : '', autoNote(), gone].filter(Boolean).join(' '));
       if (dep === null || back === null || back <= dep) {
         say(status, 'Check the dates: the return must be after the departure.');
         formOpen = true;
@@ -603,7 +624,8 @@ export function createTripView(ctx: TripContext): View {
         setChildren(results, h('p', { class: 'trip-warn', role: 'status' }, `We have no flight times from ${rules.originLabel}, and we do not borrow London's. Open "Assumptions you can change", type the flight minutes you found for each airport marked required, and the resorts will appear here.`));
         return;
       }
-      const model = computeTrip(rules, t, ctx.store ? ctx.store.index : null, prob, now());
+      // Asked again on every repaint, so a page left open does not keep shares that have gone out of date.
+      const model = computeTrip(rules, t, ctx.store ? ctx.store.index : null, currentShares(prob, now()), now());
       if (filter.kind === 'region' && !model.fits.some((f) => f.region === (filter as { id: string }).id)) filter = { kind: 'all' };
       if (filter.kind === MY_RESORTS_ID && !model.fits.some((f) => isFavourite(f.plan.id))) filter = { kind: 'all' };
       say(status, resultSummary(model));
@@ -690,7 +712,7 @@ export function createTripView(ctx: TripContext): View {
       const quickest = [...longer].sort((a, b) => (a.flightMin ?? 0) - (b.flightMin ?? 0))[0];
       if (!quickest || (quickest.flightMin ?? 0) < 480) return null;
       const time = quickest.flightSource === 'you' ? clock(quickest.flightMin ?? 0) : approxClock(quickest.flightMin ?? 0);
-      return h('p', { class: 'small trip-japan' }, h('strong', null, 'Japan: '), `no resort there fits these dates from ${rules.originLabel}: flying takes about ${time} or more each way (an estimate). Try "A week".`);
+      return h('p', { class: 'small trip-japan' }, h('strong', null, 'Japan: '), `no resort there fits these dates from ${rules.originLabel}: flying takes about ${time} or more each way (an estimate). Try "9 nights".`);
     }
 
     function notes(model: TripModel): HTMLElement {

@@ -95,7 +95,7 @@ describe('the flights block', () => {
     expect(gulf?.lines).toContain('Gulf schedules are disrupted: check first.');
   });
   it('a regional airport in Japan is reached from Tokyo; an unrecorded route says we do not know', () => {
-    expect(info('london', 'SDJ')?.lines[0]).toContain('The usual way is a domestic flight or train from Tokyo.');
+    expect(info('london', 'SDJ')?.lines[0]).toContain('then a train from Tokyo. We list no domestic flight from Tokyo to Sendai (read 23 Dec 2026), and we have no train times.');
     expect(info('paris', 'MXP', { flightMin: 90 })?.kind).toBe('nonstop');
     const none = flightInfo(plan('london', 'CTS'), { originId: 'london' }, { ...T, routes: { ...T.routes!, hubs: {} } });
     expect(none?.lines[0]).toBe('No nonstop is listed to New Chitose. We don’t know the usual route.');
@@ -187,5 +187,107 @@ describe('the days you fly', () => {
   it('a late start flies the next day; a window with no daytime is dated by the day it opens', () => {
     const w = (from: string, to: string) => ({ fromMs: Date.parse(from), toMs: Date.parse(to), slackMin: (Date.parse(to) - Date.parse(from)) / 60000 });
     expect(flightDates({ outbound: w('2026-12-25T23:00Z', '2026-12-26T12:00Z'), ret: w('2026-12-27T22:30Z', '2026-12-28T05:30Z'), gatewayTz: 'UTC' }, 'UTC')).toEqual({ out: '2026-12-26', back: '2026-12-27' });
+  });
+});
+
+describe('small Japanese airports', () => {
+  const noTokyo = { ...T, routes: { ...T.routes!, pairs: {} } };
+  const say = (origin: string, gw: string, t: TransfersFile = T) => flightInfo(plan(origin, gw), { originId: origin, originLabel: 'Here' }, t)?.lines ?? [];
+
+  it('with no nonstop to Tokyo either: fly to Tokyo, then the listed domestic flight, dated and not daily', () => {
+    const lines = say('sydney', 'AKJ', noTokyo);
+    expect(lines[0]).toBe('No nonstop is listed to Asahikawa. The usual way is a flight to Tokyo, then a domestic flight from Tokyo Haneda (listed this winter, read 23 Dec 2026).');
+    expect(lines).toContain('They may not fly every day: check your dates.');
+    expect(lines.join(' ')).toMatch(/About \d+ to \d+ h in all\./);
+  });
+  it('with a nonstop to Tokyo Haneda: the domestic flight leaves from there', () => {
+    expect(say('london', 'AKJ')[0]).toBe('No nonstop is listed to Asahikawa. A nonstop to Tokyo Haneda is listed, then a domestic flight from there to Asahikawa (both listed this winter, read 23 Dec 2026).');
+  });
+  it('with a nonstop to Narita only: says to cross to Haneda, as a rule of thumb, unless Narita flies there too', () => {
+    const listing = { season: 'winter' as const, airlines: ['X'], check: false, note: null };
+    const t = { ...T, routes: { ...T.routes!, pairs: { sydney: { NRT: listing } } } };
+    const aomori = say('sydney', 'AOJ', t);
+    expect(aomori[0]).toContain('A nonstop to Tokyo Narita is listed, then a domestic flight from Tokyo Haneda to Aomori');
+    expect(aomori).toContain('Changing between Narita and Haneda takes about 1.5 to 2 hours by train or bus (rule of thumb).');
+    const asahikawa = say('sydney', 'AKJ', t);
+    expect(asahikawa[0]).toContain('then a domestic flight from there to Asahikawa');
+    expect(asahikawa.join(' ')).not.toContain('Changing between');
+  });
+  it('a flagged nonstop to Tokyo is not relied on', () => {
+    const t = { ...T, routes: { ...T.routes!, pairs: { sydney: { HND: { season: 'winter' as const, airlines: ['X'], check: true, note: null } } } } };
+    expect(say('sydney', 'AOJ', t)[0]).toContain('The usual way is a flight to Tokyo');
+  });
+  it('no domestic flight from Tokyo (Hanamaki, Sendai, Niigata, Matsumoto): a train, and no times', () => {
+    for (const gw of ['HNA', 'SDJ', 'KIJ', 'MMJ']) {
+      expect(T.routes!.domestic?.[gw]?.['HND'], gw).toBeUndefined();
+      expect(T.routes!.domestic?.[gw]?.['NRT'], gw).toBeUndefined();
+      expect(say('sydney', gw, noTokyo)[0], gw).toMatch(/then a train from Tokyo\. We list no domestic flight from Tokyo to \w+ \(read 23 Dec 2026\), and we have no train times\./);
+    }
+  });
+  it('a city in Japan is never told to fly to Tokyo first', () => {
+    const lines = say('osaka', 'TOY', noTokyo);
+    expect(lines[0]).toBe('No nonstop is listed to Toyama. We have not recorded a way from Here: look for a connecting flight or a train.');
+  });
+  it('names another airport that does have a listed nonstop', () => {
+    const rules = { ...defaultRules(NOW, T, 'sydney'), ...presetWindow('week', NOW, 'Australia/Sydney') };
+    const r = evaluateResort(rules, T, 'asahidake');
+    const i = flightInfo(r.best as GatewayPlan, rules, T, '2026-12-25', r.alternatives.slice(1));
+    expect(r.best?.gateway).toBe('AKJ');
+    expect(i?.lines.at(-1)).toBe('A nonstop to New Chitose is listed, with a 3 h 30 min drive to this resort.');
+  });
+});
+
+describe('a listed nonstop can beat a nearer small airport', () => {
+  const at = (origin: string, resort: string, over: object = {}) => {
+    const base = defaultRules(NOW, T, origin);
+    const rules = { ...base, ...presetWindow('week', NOW, base.originTz), ...over };
+    return { rules, r: evaluateResort(rules, T, resort) };
+  };
+  it('Hong Kong, Singapore and Seoul reach Asahidake through New Chitose, and are told Asahikawa is nearer', () => {
+    for (const origin of ['hong-kong', 'singapore', 'seoul']) {
+      const { rules, r } = at(origin, 'asahidake');
+      expect(r.best?.gateway, origin).toBe('CTS');
+      expect(r.alternatives.map((p) => p.gateway), origin).toContain('AKJ');
+      const i = flightInfo(r.best as GatewayPlan, rules, T, '2026-12-25', r.alternatives.slice(1));
+      expect(i?.lines.at(-1), origin).toBe(`Asahikawa is nearer (1 h 4 min drive), but no nonstop is listed there from ${rules.originLabel}. Counting a change of plane to get there, this way is about as quick.`);
+    }
+  });
+  it('keeps the nearer airport when it has its own nonstop, when the drive is over your limit, or with your own flight time', () => {
+    expect(at('taipei', 'asahidake').r.best?.gateway).toBe('AKJ');
+    expect(at('hong-kong', 'asahidake', { maxDriveMin: 180 }).r.best?.gateway).toBe('AKJ');
+    expect(at('hong-kong', 'asahidake', { assumedFlightMin: { AKJ: 400 } }).r.best?.gateway).toBe('AKJ');
+    expect(at('london', 'asahidake').r.best?.gateway).toBe('AKJ');
+  });
+});
+
+describe('already there, with a flight inside Japan', () => {
+  const go = (origin: string, resort: string) => {
+    const base = defaultRules(NOW, T, origin);
+    const rules = { ...base, ...presetWindow('week', NOW, base.originTz) };
+    return { rules, r: evaluateResort(rules, T, resort) };
+  };
+  it('Tokyo to Niseko flies Haneda to New Chitose with the usual airport time, then drives', () => {
+    const { rules, r } = go('tokyo', 'niseko-united');
+    expect(r.fits).toBe(true);
+    expect(r.best).toMatchObject({ gateway: 'CTS', domesticFrom: 'HND', local: false, flightSource: 'estimate', flightConnection: null });
+    const b = r.best as GatewayPlan;
+    expect(b.doorToSlopesMin).toBeGreaterThanOrEqual(rules.buffers.homeToAirportMin + rules.buffers.beforeDepartureMin + (b.flightMin ?? 0) + rules.buffers.afterLandingMin + b.drivePlannedMin);
+    const i = flightInfo(b, rules, T, '2026-12-25');
+    expect(i?.summary).toBe('Flights: domestic flight listed');
+    expect(i?.lines[0]).toContain('A domestic flight from Tokyo Haneda to New Chitose is listed for this winter (read 23 Dec 2026): ');
+    expect(i?.lines).toContain('It may not fly every day: check your dates.');
+  });
+  it('Sapporo to Hakuba flies from New Chitose to Honshu', () => {
+    const { r } = go('sapporo', 'hakuba');
+    expect(r.fits).toBe(true);
+    expect(r.best?.domesticFrom).toBe('CTS');
+    expect(['MMJ', 'TOY']).toContain(r.best?.gateway);
+  });
+  it('a drive from where you are still beats a flight', () => {
+    expect(go('tokyo', 'hakuba').r.best).toMatchObject({ gateway: 'HND', local: true });
+    expect(go('sapporo', 'niseko-united').r.best).toMatchObject({ gateway: 'CTS', local: true });
+  });
+  it('without a listed flight there is still no route (Geneva to Japan)', () => {
+    expect(go('geneva', 'niseko-united').r.notCovered).toBe(true);
   });
 });

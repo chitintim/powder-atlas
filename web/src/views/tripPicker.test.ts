@@ -174,10 +174,10 @@ describe('what is said, and when', () => {
     expect(q(el, '.trip-winter').closest('details')).toBeNull();
     expect(el.textContent).not.toMatch(/needs a human|snap distance|re-timed|router said|connection_likely|rail_hubs|not calibrated/i);
   });
-  it('suggests a week for Japan only when nothing there fits and a week would', async () => {
+  it('suggests the longer preset for Japan only when nothing there fits and nine nights would', async () => {
     const el = await mount();
-    expect(q(el, '.trip-japan').textContent).toContain('Try "A week"');
-    [...el.querySelectorAll<HTMLButtonElement>('button.trip-chip')].find((b) => b.textContent === 'A week')?.click();
+    expect(q(el, '.trip-japan').textContent).toContain('Try "9 nights"');
+    [...el.querySelectorAll<HTMLButtonElement>('button.trip-chip')].find((b) => b.textContent === '9 nights')?.click();
     expect(el.querySelector('.trip-japan')).toBeNull();
   });
   it('says so when the city in the link is not known', async () => {

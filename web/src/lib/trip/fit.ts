@@ -1,5 +1,6 @@
 /** Words and small decisions for the result cards. Pure: no DOM, no clock (the caller passes it). */
 import { daytimeMinutes, shortPlace } from './engine';
+import { placeName } from './listings';
 import { approxClock } from './flights';
 import { GOOD_POWDER_SCORE, coverageOf, type RankedResort } from './ranking';
 import type { GatewayPlan, TransfersFile, TripRules } from './types';
@@ -56,19 +57,20 @@ function startName(best: GatewayPlan, t: TransfersFile): string {
  * The one travel line on a card: "About 2 h 05 flying to Geneva (estimate), then 2 h 10 drive".
  * Flights are estimates from distance (or hand-set), never a timetable; the line never says a direct flight exists.
  */
-export function travelLine(best: GatewayPlan, t: TransfersFile): string {
+export function travelLine(best: GatewayPlan, t: TransfersFile, asIfNonstop = false): string {
   const drive = `${clock(best.drivePlannedMin)} drive`;
   const name = startName(best, t);
   const rail = best.kind === 'rail_hub' && best.railMin !== null ? `${clock(best.railMin)} train to ${name} (your number), then ` : '';
   if (best.local) return best.kind === 'rail_hub' ? `${rail}${drive}` : `Start at ${name}: ${drive}`;
   const fly = t.airports[best.flightAirport];
   const place = fly ? shortPlace(best.flightAirport, fly.name) : best.flightAirport;
-  const tag = best.flightSource === 'you' ? '(your number)' : '(estimate)';
+  const tag = best.flightSource === 'you' ? '(your number)' : asIfNonstop ? '(estimate as if nonstop; none is listed)' : '(estimate)';
   const conn = best.flightConnection === 'added' ? ', one change of plane assumed' : '';
   // No estimate is good to the minute; only your own number is shown as typed.
   const min = best.flightMin ?? 0;
   const flight = best.flightSource === 'you' ? clock(min) : approxClock(min);
-  return `About ${flight} flying to ${place} ${tag}${conn}, then ${rail}${drive}`;
+  const from = best.domesticFrom ? `from ${placeName(t, best.domesticFrom)} ` : '';
+  return `About ${flight} flying ${from}to ${from ? placeName(t, best.flightAirport) : place} ${tag}${conn}, then ${rail}${drive}`;
 }
 
 /** The first ski day that has a forecast score: the date for the link into the resort page. Null when none has. */

@@ -100,6 +100,8 @@ def test_estimates_are_never_hidden_anchors():
                 )
                 assert p[1] == expected, (code, g)
             if p[2] == "recorded":
+                # One published flight from the city's main airport: never lent to another one.
+                assert code == origin.airports[0], (code, g)
                 assert p[1] == ROUTES.block_times()[(origin.id, g)], (code, g)
 
 
@@ -224,6 +226,13 @@ def test_a_listed_nonstop_drops_the_change_and_a_flagged_one_does_not():
             for g, p in f[code].items():
                 if plain[code][g][3] != p[3]:
                     assert plain[code][g][3] is True and (o.id, g) in ROUTES.nonstop_pairs()
+
+
+def test_a_recorded_time_is_not_lent_to_the_citys_other_airport():
+    seoul = next(o for o in CFG.air_origins if o.id == "seoul")
+    assert seoul.airports[0] == "ICN" and "GMP" in seoul.airports
+    assert OUT["flights"]["ICN"]["CTS"][2] == "recorded"
+    assert OUT["flights"]["GMP"]["CTS"][2] == "estimate"
 
 
 def test_connection_rule_on_real_pairs():

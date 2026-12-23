@@ -173,7 +173,9 @@ def build_pairs(
     """``{origin airport: {gateway: [km, min, basis, connection_likely]}}``.
 
     ``routes`` changes two things, both only for a listed nonstop that is not flagged: no change
-    of plane is assumed, and a recorded block time replaces the estimate. Anchors always win.
+    of plane is assumed, and a recorded block time replaces the estimate. A recorded time is one
+    flight from the city's main (first) airport, so it is used for that airport only. Anchors
+    always win.
     """
     nonstop = routes.nonstop_pairs() if routes else set()
     recorded = routes.block_times() if routes else {}
@@ -194,7 +196,7 @@ def build_pairs(
                 anchor = anchors.get(g_code)
                 if anchor is not None:
                     pairs[g_code] = [km, anchor.min, "anchor", anchor.includes_connection]
-                elif (origin.id, g_code) in recorded:
+                elif code == origin.airports[0] and (origin.id, g_code) in recorded:
                     pairs[g_code] = [km, recorded[(origin.id, g_code)], "recorded", conn]
                 else:
                     minutes = block_minutes(

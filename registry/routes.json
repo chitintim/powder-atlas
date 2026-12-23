@@ -109,6 +109,27 @@
     "SDJ",
     "TOY"
   ],
+  "domestic": {
+    "comment": "Flights inside Japan this winter, from the 'Airlines and destinations' tables of the English Wikipedia article of each airport (CC BY-SA 4.0), read by hand. 'from' is Tokyo Haneda, Tokyo Narita or New Chitose; the return direction is assumed to be listed too. No Tokyo row for HNA, SDJ, KIJ and MMJ because none is listed: from Tokyo those are reached by train.",
+    "flights": [
+      {"from": "HND", "to": "AKJ", "airlines": ["Air Do", "Japan Airlines"]},
+      {"from": "NRT", "to": "AKJ", "airlines": ["Jetstar Japan"]},
+      {"from": "HND", "to": "HKD", "airlines": ["Air Do", "All Nippon Airways", "Japan Airlines"]},
+      {"from": "HND", "to": "AOJ", "airlines": ["Japan Airlines"]},
+      {"from": "HND", "to": "GAJ", "airlines": ["Japan Airlines"]},
+      {"from": "HND", "to": "TOY", "airlines": ["All Nippon Airways"]},
+      {"from": "HND", "to": "CTS", "airlines": ["Air Do", "All Nippon Airways", "Japan Airlines", "Skymark Airlines"]},
+      {"from": "NRT", "to": "CTS", "airlines": ["All Nippon Airways", "Jetstar Japan", "Peach Aviation", "Spring Japan"]},
+      {"from": "CTS", "to": "HKD", "airlines": ["ANA Wings"]},
+      {"from": "CTS", "to": "AOJ", "airlines": ["ANA Wings", "J-Air"]},
+      {"from": "CTS", "to": "HNA", "airlines": ["J-Air"]},
+      {"from": "CTS", "to": "GAJ", "airlines": ["Fuji Dream Airlines"]},
+      {"from": "CTS", "to": "SDJ", "airlines": ["Air Do", "ANA Wings", "Ibex Airlines", "J-Air", "Peach Aviation"]},
+      {"from": "CTS", "to": "KIJ", "airlines": ["ANA Wings", "Fuji Dream Airlines"]},
+      {"from": "CTS", "to": "TOY", "airlines": ["ANA Wings"]},
+      {"from": "CTS", "to": "MMJ", "airlines": ["Fuji Dream Airlines"]}
+    ]
+  },
   "nonstop": [
     {"from": "abu-dhabi", "to": "GVA", "season": "year-round", "airlines": ["Etihad Airways"], "check": true, "block_min": 420, "block_flight": "EY145, early 2026 filing", "block_source": "https://www.aeroroutes.com/eng/251010-ey1q26gva"},
     {"from": "abu-dhabi", "to": "MXP", "season": "year-round", "airlines": ["Etihad Airways"], "check": true},

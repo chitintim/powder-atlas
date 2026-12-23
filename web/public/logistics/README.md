@@ -45,8 +45,8 @@ Each pair is `[km, minutes, basis, change assumed]`. The minutes are one of thre
 
 - `anchor`: hand-set (London only, to every gateway). Anchors always win.
 - `recorded`: the time of one published nonstop flight (schedule news pages, listed in
-  `registry/routes.json`). It may be another season or the other direction's twin, and is applied to each airport of the
-  departure city.
+  `registry/routes.json`). It may be another season or the other direction's twin. It is used for the city's main
+  (first) airport only; its other airports get the estimate.
 - `estimate`: the smaller of `35 + 60 * km / 700` and `50 + 60 * km / 830` minutes, plus 90 minutes
   between Japan and the EU, EEA, UK and Switzerland. On a sample of 149 published flights it was typically
   about 25 minutes out, one in ten over 70 minutes, the worst over 2 hours. The formula's constants were
@@ -77,6 +77,21 @@ were not checked against a timetable.
 **Licence:** this one file is adapted from Wikipedia and is shared under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Credit: "Route list adapted from
 Wikipedia airport articles, CC BY-SA 4.0", with the links in `sources`.
+
+## Flights inside Japan (hand-set)
+
+`routes.json` `domestic[gateway][from]` lists airlines for flights from Tokyo Haneda, Tokyo Narita or New Chitose to a
+gateway, this winter. Read by hand on 2026-12-23 from the "Airlines and destinations" table of each airport's English
+Wikipedia article (the addresses are in `sources`); not checked against timetables, and the return direction is assumed.
+Listed from Tokyo: Asahikawa (Haneda; Narita by Jetstar Japan), Hakodate, Aomori, Yamagata, Toyama (Haneda), New
+Chitose (both). None listed from Tokyo: Hanamaki, Sendai, Niigata, Matsumoto, so the planner says to take a train and
+that it has no train times. The planner uses the list in two ways: the Flights text for a small Japanese airport with no
+listed nonstop, and, for people already in Tokyo or Sapporo, a flight leg timed by the distance formula with the usual
+airport allowances. "1.5 to 2 hours between Narita and Haneda" is a rule of thumb, not a timetable.
+
+A small Japanese airport with no listed nonstop also loses to another gateway that has one (usually New Chitose) when that
+keeps the daytime way home and the lift hours and arrives no more than 30 minutes later, counting a change of plane
+against the small airport. That margin is our judgement.
 
 ## What we do not know
 

@@ -68,13 +68,13 @@ describe('reachable powder ranking', () => {
     expect(c.days.every((d) => d.status === 'no-data')).toBe(true);
   });
 
-  it('the powder-day chance uses the site’s rounding and tells no data from under 5 %', () => {
+  it('the powder-day share is the file’s raw share, and no entry is not the same as a small one', () => {
     const r = resort('chamonix', 'french-alps', [day('2026-12-05', 70), day('2026-12-06', 40)]);
     const days = scoreDays(['2026-12-05', '2026-12-06'], r, prob('chamonix', { '2026-12-05': 0.27, '2026-12-06': 0.01 }));
-    expect(days[0]?.chance).toBe('25 %');
-    expect(days[1]?.chance).toBe('< 5 %');
+    expect(days[0]?.share).toBe(0.27);
+    expect(days[1]?.share).toBe(0.01);
     const none = scoreDays(['2026-12-05'], r, prob('chamonix', {}));
-    expect(none[0]?.chance).toBeNull();
+    expect(none[0]?.share).toBeNull();
   });
 
   it('resorts that do not fit carry their reason', () => {
@@ -156,10 +156,10 @@ describe('ranking by coverage, ties and daylight', () => {
     expect(d.reading).not.toBe('Powder');
   });
 
-  it('uses the index’s display string for the powder-day share', () => {
-    const p = prob('chamonix', { '2026-12-05': 0.41 });
+  it('ignores the index’s percentage string, so a rounded-up figure never reaches the page', () => {
+    const p = prob('chamonix', { '2026-12-05': 0.39 });
     p.resorts['chamonix']![0]!.display_p_powder_day = '40 %';
-    expect(scoreDays(['2026-12-05'], resort('chamonix', 'french-alps', [day('2026-12-05', 50)]), p)[0]?.chance).toBe('40 %');
+    expect(scoreDays(['2026-12-05'], resort('chamonix', 'french-alps', [day('2026-12-05', 50)]), p)[0]?.share).toBe(0.39);
   });
 });
 
