@@ -1,6 +1,6 @@
 # Roadmap
 
-First written 2026-11-30; updated 2026-12-22. Three horizons: Now, Next, Later. Each line says what and why.
+First written 2026-11-30; updated 2026-12-23. Three horizons: Now, Next, Later. Each line says what and why.
 The "why" comes from the [design review](design/review_2026-11-30.md), the
 [first observation check](evaluation/02_first_observation_check.md), the
 [second observation check](evaluation/06_second_observation_check.md), the
@@ -14,7 +14,22 @@ checked twice, on quiet stretches, with little snow to check. The first real tes
 rule, failed: a constant 10:1 beats it on the Swiss measured data. Most of the work below is about finding out how
 good the numbers are, and making them better where they are not.
 
-## Done on 2026-12-23
+## Done on 2026-12-23 (push 1 of 3)
+
+"Easier to read, and leave from anywhere". Checked by tests, four reviews and reading the running page as text and
+numbers in an emulated browser. Nothing judged by eye. Details and limits: [STATUS.md](STATUS.md).
+
+- **Easier to read:** teal for things you can tap, blue only for the score, purple wind, small type 13/15/17 px, score
+  as a tile with its word and a legend line. Shorter Home, Week ahead, Resort and Trips pages; resort sections closed
+  by default, avalanche always open.
+- **Honest snow wording:** new snow is named as the model's mid-mountain figure for the 24 hours to 09:00, marked
+  "forecast" until then; pipeline headlines say when powder is not fresh and name the height.
+- **Trips:** 76 departure cities with a searchable picker and a guess from the device time zone; a table of listed
+  nonstops read from Wikipedia; a new flight-time formula with its measured error; prefilled Google Flights and
+  Skyscanner searches. No prices or timetables.
+- **Resort facts and official links**, **Share** text with the forecast time, and a **"Was this right?"** link.
+
+Also the same day:
 
 - **Scheduled refresh.** The `Site` workflow runs four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes, and can still be run by hand. Cost: none (standard GitHub-hosted runners are free for public repositories; about 3,000 of the free 10,000 weighted Open-Meteo calls a day, non-commercial use only). The forecast step tries up to 3 times, 5 minutes apart. Added 2026-12-23, not yet observed over several days.
 
@@ -69,6 +84,21 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 - CI with all dependency groups, a skip allow-list and a duplicate test-name guard; `check-dist`, `validate-data`;
   the manual `Site` workflow.
 
+## Next: push 2, "When is the next snow?"
+
+Built in part on a branch, not merged. On the branch (pipeline only): the ensemble stage finds snowy spells and
+matches them across the runs, and writes one `summary.json` for all resorts, built in the Site workflow. Planned for
+the page, not yet built on that branch: a storm card, the next likely powder day, sort options, "This weekend", a home
+snow map with numbered bubbles and a day at a glance. Why: the data already says it, and a phone should not fetch 36
+resort files to learn it.
+
+## Next: push 3, "The mountain in 3D"
+
+Built on a branch, not merged: readable powder colours, controls under the map, tap anywhere for a card, a modelled
+powder view (never called snow depth), stepping through the days, wind, lift types, run and lift names, and a look
+round the mountain. Not judged by eye, and phone performance is not measured. Why: the map is the least readable part
+of the resort page.
+
 ## Now (this month, the season is starting)
 
 - **Watch the scheduled `Site` runs.** Not yet observed over several days. GitHub can start them late, Open-Meteo sometimes refuses
@@ -106,7 +136,7 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 - **Check the trip planner by hand.** Flight times, buffers and winter-flagged routes are assumptions.
   A person must read real timetables for the London to Geneva weekend, add rail times for the Honshu stations, and
   review the 57 road routes that carry a winter-check note (closed passes, studless tyres, driving permit). FIRST_TASKS
-  task 13. The page no longer says "beta", but none of this has been checked.
+  task 13. The page no longer says "beta", but none of this has been checked. The listed-route table has not been audited against timetables either (task 22).
 - **Start the shadow log.** Store each day's forecast outputs per resort, so later observations can be matched
   to forecast-time numbers (not only past hours of short-range runs). It is free now and impossible to recover
   later. JMA keeps AMeDAS maps for only about 9 days, so log them too. Evaluation plan §6.
@@ -145,19 +175,29 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 - **Trip planner, next steps.** Rail legs from timetables, a Japan week mode, and a decision on any bring-your-own-key
   flight search. See [07_trip_planner.md](design/07_trip_planner.md).
 
-## Deferred from the 22 December release
+## Deferred
 
 Not built. Each has a reason.
 
-- **Installable app with offline reading.** Signal is poor on the mountain, but a cached page must never show an old bulletin or forecast as current, and that needs its own design.
-- **Atom and iCalendar feeds of predicted powder days.** Possible as static files, but a feed reader can keep a withdrawn prediction.
-- **"Since your last visit".** Needs a stored snapshot and a rule for what counts as a real change, not forecast noise.
-- **Alerts without a server.** No clear way to send one with no server, account or key; feeds may be enough.
+Cut on 23 December:
+
+- **Offline use (service worker).** A cached page must never show an old bulletin or forecast as current, and that needs its own design.
+- **Calendar file for a powder day.** A calendar entry outlives the forecast it came from.
+- **"Since your last look".** Needs a stored snapshot and a rule for what counts as a real change, not forecast noise.
+- **Automatic webcam lists from OpenStreetMap.** Coverage was found for French resorts only, and several entries are wind stations; links are collected by hand instead.
+- **Globe with arcs from your city.** Arcs can read as real flight routes.
+- **Flat map fallback without WebGL.** A second map to build and keep correct; the list and table already give the scores.
+- Also cut: first-visit questions, share-this-view, and prices of any kind (no key-less source).
+
+Still deferred from 22 December:
+
+- **Atom feeds of predicted powder days.** A feed reader can keep a withdrawn prediction.
+- **Alerts without a server.** No clear way to send one with no server, account or key.
 - **Other languages.** Wording is still changing, and translated safety text needs a fluent reader.
 - **"I'm already there, where tomorrow", with a resort-to-resort table.** Needs road times between resorts, which we have not routed.
 - **Time-of-day score bars.** Needs a pipeline change: scores exist only for the 09:00 snapshot.
 - **km or miles for distances.** The units setting covers snow, temperature, wind and height only.
-- **Verified flight-time anchors for more cities.** Only London's times are hand-set; the rest are estimates from distance. FIRST_TASKS task 19.
+- **Verified flight times.** Partly done: one published time each for 19 listed routes, and a formula fitted to 149 published flights. Not done: hand-set anchors beyond London, an independent test of the formula, timetables. FIRST_TASKS task 19.
 - **Rail times for Honshu.** No key-less source is in use; they must be read by hand. FIRST_TASKS task 20.
 
 ## Later (a season or more)

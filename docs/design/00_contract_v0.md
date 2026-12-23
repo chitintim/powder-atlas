@@ -359,13 +359,27 @@ Rules:
   village, so times are to the ski area, not to a bed.
 
 `web/public/logistics/origins.json` (committed; built by `powder_atlas.logistics.origins`, model in
-`07_trip_planner.md` section 12) holds the departure cities. The front end reads `not_a_timetable`,
+`07_trip_planner.md` sections 12 and 13) holds the departure cities (76 to fly from, 8 "already there").
+`basis` is `anchor` (hand-set), `recorded` (one published flight time) or `estimate`. The front end reads `not_a_timetable`,
 `attribution`, `timezone_source`, `groups` (`{id, label}`), `airports` (origin airports), `origins`
 (by id: `{label, kind, group, country, timezone}` plus `airports`, `home_to_airport_min`,
 `local_gateways` for `kind: air`, or `starts` and `home_to_start_min` for `kind: local`), `flights`
 (`[origin airport][gateway] = [km, min, basis, connection_likely]`) and `assumptions.connection`.
 For a city with several airports the front end takes, for each gateway, a hand-set pair first, then
 the fewest minutes. If the file is missing or unreadable the planner offers London only.
+
+`web/public/logistics/routes.json` (committed, about 28 kB, CC BY-SA 4.0; built by the same command from
+`registry/routes.json`, `logistics/routes.py`): `{schema_version, read_on, licence, attribution, sources,
+seasons, gateway_groups, via_tokyo, pairs, hubs}`. `pairs[origin][gateway] = [season index, airlines,
+check 0/1, note?]`; `hubs[origin][gateway group]` lists usual changing places. Listed, not scheduled. Missing
+file: the planner says the route list did not load.
+
+## Resort facts and links file
+
+`web/public/meta/resorts.json` (committed, about 33 kB, ODbL; built with no network by
+`python -m powder_atlas.meta` from the registry, `registry/links.json` and the terrain files):
+`{schema_version, generated_on, attribution, links_checked_on, resorts}`; `resorts[id] = {facts, links}`.
+The fields are described in `web/public/meta/README.md`. The resort page loads it when its section is opened.
 
 ## Model card file
 

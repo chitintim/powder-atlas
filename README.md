@@ -15,13 +15,22 @@ The site is built for a phone first and has four pages: **Best snow**, **Resorts
 
 - **36 resorts**: 18 in northern Japan (Hokkaido, Tohoku, Niigata/Nagano), 16 in
   the French Alps and two Utah benchmarks (Alta, Snowbird).
-- **Best snow**: pick a day and see the best three, then a ranked list. Switch to
-  **Week ahead** (every resort by day) or a **Map**. Filter by region or to your own resorts.
+- **Best snow**: pick a day and see the top three as one answer card, then rows 4 to 12 and "Show all 36".
+  Switch to **Week ahead** (one row per resort, a small score tile per day) or a **Map**. Filter by region or
+  to your own resorts.
+- **Score tiles**: the score is shown with its word ("91 Exceptional"), with one line saying 0 to 100, darker is
+  better. New snow is always the model's figure for mid mountain for the 24 hours to 09:00 resort time, marked
+  "forecast" until that 09:00 has passed. Teal marks things you can tap; blue is only the score.
 - **Find and keep resorts**: search, an A to Z directory, and **My resorts** (a star,
   kept in your browser; there are no accounts).
-- **Resort page**: a score and one-line verdict with "How sure" (about the weather
-  forecast, not the score), the day hour by hour, the best height and facing, what
-  might spoil the skiing, the resort map, avalanche information and "Why this score".
+- **Resort page**: a score and one-line verdict, a "Forecast: confident / fairly confident / uncertain" line (about
+  the weather forecast, not the score), the day hour by hour, the best height and facing, what might spoil the
+  skiing, the resort map and the avalanche information, which is always open. Closed until you open them: the
+  forecast runs, why this score, resort facts and links, data and limits.
+- **Resort facts and links**: heights, lifts and marked runs counted from OpenStreetMap, and hand-collected links to
+  the resort's own website, lift times, webcams and piste map where we found them. We do not know what is open.
+- **Share**: a text with the score, the new snow, when the forecast was made and "Not a safety rating. Read the
+  official avalanche bulletin." A "Was this right?" link opens a public GitHub issue (account needed).
 - **A score from 0 to 100 for every cell**: 3 elevation bands (lower, mid, upper
   mountain) by 8 slope aspects (N to NW) per resort, per day.
 - **Days**: the site shows 3 past days, today and up to 6 forecast days, each as the
@@ -35,10 +44,12 @@ The site is built for a phone first and has four pages: **Best snow**, **Resorts
   It loads by itself on wide screens and on request on a phone.
 - **Compare and best days**: put 2 to 4 resorts side by side, or pick your dates and
   get resort days ranked by score.
-- **Trips**: "Can I get there?" from 29 departure cities, or from 8 starting points if
-  you are already near the snow. It uses road times from a router and your own
-  assumptions. It knows no flight schedules or prices; flight times are hand-set for
-  London and estimated from distance elsewhere, unverified.
+- **Trips**: "Can I get there?" from 76 departure cities (searchable; a first guess from your device's time zone,
+  nothing is sent), or from 8 starting points if you are already near the snow. Road times come from a router.
+  Each result says whether a nonstop flight is listed (read from Wikipedia airport pages on 23 Dec 2026, not a
+  timetable), and links to Google Flights and Skyscanner searches with the airports and dates filled in. No prices,
+  no timetables, no affiliate or tracking tags. Flight times are hand-set for London, one published time for a few
+  pairs, and otherwise a rough estimate from distance.
   See [docs/design/07_trip_planner.md](docs/design/07_trip_planner.md).
 - **Avalanche information.** For the French Alps the official Météo-France bulletin
   (BRA) is shown as published, with strict expiry handling: an expired rating is
@@ -61,8 +72,8 @@ Nobody has yet judged the look of the site by eye.
 | How good are the scores? | A first physics-based version. Checked against observations twice, on quiet stretches: late November ([first check](docs/evaluation/02_first_observation_check.md)) and ten days in December ([second check](docs/evaluation/06_second_observation_check.md)). Not validated. |
 | Known weaknesses | Precipitation comes from one weather-model grid cell for all bands. A gap in the Utah regional model's recent-past precipitation is now repaired by a narrow rule ([note](docs/evaluation/07_precipitation_blend.md)); the coarse models still under-predict at altitude. The thin-cover rule now uses the French bulletins' snow-depth tables ([note](docs/evaluation/08_ground_evidence.md)); in Japan and Utah it still rests on the coarse model cell with an uncalibrated 5 cm threshold. The crust and wind rules are HEURISTIC, with no fitted thresholds. The density rule blend is worse than a constant 10:1 on the Swiss measured data (error about 30 against 26 kg/m³). |
 | Density model | Evaluated, not used: no statistical model passed the acceptance rule ([evaluation](docs/evaluation/03_density_model.md)). The rules stay. |
-| Interface | Rebuilt on 21 and 22 December and reviewed by tests, reading and DOM measurements. Not judged by eye. |
-| Trip planner | Built on unverified assumptions (flight times, buffers). Rail times are missing. 57 road routes carry a winter-check note. |
+| Interface | Rebuilt on 21 and 22 December, made shorter and easier to read on 23 December. Reviewed by tests, reading and DOM measurements in an emulated browser. Not judged by eye, not tried on a real phone or with a screen reader. |
+| Trip planner | Built on unverified assumptions (flight times, buffers). The route list was not audited against timetables. Rail times are missing. 57 road routes carry a winter-check note. |
 
 More detail: [docs/STATUS.md](docs/STATUS.md), [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -112,11 +123,15 @@ Without generated data, `npm run dev` (the development server only) shows bundle
 sample data and says so. Production builds never contain sample data
 (`npm --prefix web run check-dist` checks this).
 
-The trip planner reads `web/public/logistics/transfers.json` and `origins.json`, which are
-committed. Rebuild the first only when you add a resort: `uv run python -m powder_atlas.logistics.build`
-(about 220 routing requests at most, to the public FOSSGIS router; `--plan` counts
-what is missing and `--offline` uses the cache only). Rebuild the second when you change
-`registry/origins.json` or a gateway: `uv run python -m powder_atlas.logistics.origins`.
+The trip planner reads `web/public/logistics/transfers.json`, `origins.json` and `routes.json`, and the
+resort page reads `web/public/meta/resorts.json`. All four are committed. Rebuild them when their inputs change:
+
+- `uv run python -m powder_atlas.logistics.build`: road routes, only when you add a resort (about 220 routing
+  requests at most, to the public FOSSGIS router; `--plan` counts what is missing and `--offline` uses the cache only).
+- `uv run python -m powder_atlas.logistics.origins`: `origins.json` and `routes.json`, when you change
+  `registry/origins.json`, `registry/routes.json` or a gateway.
+- `uv run python -m powder_atlas.meta`: resort facts and links, when you change `registry/links.json` or the terrain.
+  No network.
 
 ### (c) Rebuild terrain, slope and zone files (optional, slow)
 
@@ -170,7 +185,9 @@ Resort outlines, runs and lifts come from OpenSkiMap and OpenStreetMap (ODbL). 3
 elevation comes from Mapterhorn tiles. French avalanche bulletins come from
 Météo-France (Licence Ouverte 2.0). The trip planner uses OurAirports (public
 domain) for airports and departure cities, and road routes from the FOSSGIS OSRM server over OpenStreetMap data
-(ODbL). Required credits: "Weather data by Open-Meteo.com" and
+(ODbL). The list of nonstop routes is adapted from Wikipedia airport articles (CC BY-SA 4.0); a few single
+flight times come from schedule news pages. Resort facts are counted from OpenStreetMap data via OpenSkiMap (ODbL);
+resort links go to the operators' own sites. Required credits: "Weather data by Open-Meteo.com" and
 "© OpenStreetMap contributors". Every source, its exact credit string and the
 items we have not confirmed are in [DATA_LICENSES.md](DATA_LICENSES.md).
 
@@ -178,12 +195,13 @@ items we have not confirmed are in [DATA_LICENSES.md](DATA_LICENSES.md).
 
 - `src/powder_atlas/` Python package: `registry`, `fetch`, `physics`, `snow`,
   `score`, `export`, `context`, `probability`, `avalanche`, `terrain`, `logistics`,
-  `evaluation`, `ml` and `pipeline.py`.
+  `meta`, `evaluation`, `ml` and `pipeline.py`.
   See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - `tests/` Python tests, one folder per package.
 - `web/` the static front end (TypeScript, Vite, MapLibre). Tests: Vitest. Committed
-  data: `web/public/terrain/` (runs, lifts, slope and zone PNGs) and `web/public/logistics/`.
-- `registry/` the resort list: `seed.json` by hand, `resorts.json` built from it.
+  data: `web/public/terrain/` (runs, lifts, slope and zone PNGs), `web/public/logistics/` and `web/public/meta/`.
+- `registry/` the resort list (`seed.json` by hand, `resorts.json` built from it) and hand-kept inputs: gateways,
+  departure cities, listed routes, official links, avalanche areas.
 - `docs/` research notes, design documents, evaluations. Start at [docs/README.md](docs/README.md).
 - `data/cache/` downloaded data. Git-ignored, never committed.
 - `.github/workflows/` `ci.yml` (checks) and `site.yml` (build and publish to GitHub Pages, on a timer or by hand).

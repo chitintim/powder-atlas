@@ -99,7 +99,7 @@ or shorter (the wind direction circularly). For an hour that stays incomplete:
 - Each snapshot cell counts the gap hours since the oldest cohort that still counts for its score (every cohort from the top
   of the pack down to and including the one that ends the powder run), looking back one storm gap (7 h) further than that
   cohort because a storm may have started inside the gap; a cell without snow counts the whole window. More than 0 forces
-  that day's confidence to `low` (8.3) and adds a `why` sentence "Weather data were missing for N hours ..." (8.1).
+  that day's confidence to `low` (8.3) and adds a `why` sentence "Weather data are missing for N hours ..." (8.1).
 
 ## 3. Band meteorology (per band, hourly)
 
@@ -577,7 +577,7 @@ wind. All cohorts are powder, now 78 to 90 kg/m3 (settling with `tau` about 310 
 47.8 cm from the density members), `rho_s` 79.2, `Pk` 41.7, `r` 0.775, under unknown. Components: depth 0.884, density
 0.951 (80 -> 0.95), wind 1, surface 1, layering 1, underneath 0.921 (`1 - 0.35 * 0.225`). **Score 77, `cold_powder`**
 (`rho_s <= 90`, `T24 <= -5`); flag `thin_cover_unknown` (32 cm < 40 cm over an unknown base). Why: "We do not know
-what is under the snow; with only about 30 cm it may be firm or bare in places. About 30 cm of loose snow on top.
+what is under the snow. With only about 30 cm, it may be firm or bare in places. About 30 cm of loose snow on top.
 Light snow (about 80 kg/m³). It is cold (-11 °C), so the snow stays dry."
 
 **Ex 2. Same storm, S and N aspect, two sunny days later in March (amended: the old January story is Ex 2b).** The
@@ -591,17 +591,17 @@ night as a `sun` crust. (With +3 C afternoons the S slope melts 1.4 mm in two ep
 `settled_powder`**; flag `thin_cover_unknown`. **S cell:** the top is a sun crust, passed as skin (under 2 cm): run 18.2
 cm, `rho_s` 121.8; surface 0.294 (sun melt energy since the snow 0.38 MJ/m2); depth 0.702, density 0.780, underneath 0.877;
 **score 14, `sun_crust`**; flags `sun_affected`, `refrozen`, `thin_cover_unknown`. Why (S): "A thin sun crust sits on top:
-the sun melted the surface and it froze again. Only about 18 cm of loose snow under the crust. We do not know what is
-under the snow; with only about 18 cm it may be firm or bare in places."
+a sun-melted surface, frozen again. Only about 18 cm of loose snow under the crust. We do not know what is under the
+snow. With only about 18 cm, it may be firm or bare in places."
 
 **Ex 2b. A cold clear December day does not crust a south slope (new; this replaces the earlier January story).** The
 Ex 1 storm with hour 0 on 2026-12-10 00:00 UTC at 43.0 N, then two clear days as in Ex 2 but with afternoons only to
 -3.0 C. At 12:00 local on day 1: zenith 67.5, S slope `E_abs` 72.5 W/m2, `LW_net` -84.8, `h_ex Tw_b` = 9.75 * -5.6 =
 -54.7: **`Q` = -67 W/m2 on S, -131 on N: nothing melts on any aspect** (before amendment A, with no longwave term and
 `Tw` in the exchange, the S slope was reported to crust; with the longwave term it does not). **N and S cells alike:**
-run 23.1 cm, `rho_s` 114.0, **score 59, `settled_powder`**, no `sun_affected` flag. Why: "This snow fell 2 days ago and
-has settled. We do not know what is under the snow; with only about 25 cm it may be firm or bare in places. It is cold
-(-8 °C), so the snow stays dry."
+run 23.1 cm, `rho_s` 114.0, **score 59, `settled_powder`**, no `sun_affected` flag. Why: "This is settled snow,
+about 2 days old by 09:00 that day. We do not know what is under the snow. With only about 25 cm, it may be firm or bare
+in places. It is cold (-8 °C), so the snow stays dry."
 
 **Ex 3. Wind-hammered top band.** Snow 10 h (indices 81 to 90, ending 14 h before the snapshot) at 2.0 mm/h, `T_b` -8,
 RH 95, `p` 800, `u_b` 3, wind 270; then 14 h dry, `u_b` 10.5 (taken as the 10 m equivalent), sky 0.3. `rho_new` 77.3
@@ -614,9 +614,9 @@ eroded 27.9 mm, deposited 23.7 mm, loss 4.2 mm. Pack after 14 h about 0.63 every
 mm wind-packed layer (280 kg/m3) on top is thicker than the 2 cm skin limit: run empty, `rho_s` 207.0, `w10` 0.760,
 depth 0, **score 0, `wind_slab` (shown as "wind-packed snow")**, flags `wind_affected`, `wind_loaded`. **N cell
 (cross-wind):** run 11.0 cm, `w10` 0.632, `rho_s` 182.0, wind 0.463, **score 9, `wind_affected`**. Why (W): "Only about 6
-cm of loose snow on top. Wind has packed or moved the snow here (63 % of the top 10 cm). The snow is dense (about 185
-kg/m³), so it will not feel light. Wind has stripped snow from this slope; expect a firm, thin cover. We do not know
-what is under the snow; with only about 6 cm it may be firm or bare in places."
+cm of loose snow on top. Wind-packed or wind-moved snow here (63 % of the top 10 cm). The snow is dense (about 185
+kg/m³), so it will not feel light. This is a wind-stripped slope: expect a firm, thin cover. We do not know what is
+under the snow. With only about 6 cm, it may be firm or bare in places."
 
 **Ex 4. Rain to mid-mountain, refreeze, 5 cm on top (dust on crust). Mid band.** `p` 840, wind 300 (rain: 200), `u_b`
 3. Storm 1: 20 h at 1.2 mm/h, `T_b` -6, ending 70 h before the snapshot (24 mm). Then dry, -6; sky 0 throughout. Rain:
@@ -628,8 +628,8 @@ mm at 400 kg/m3 (6 cm). Then 8 h of snow, 0.5 mm/h, `T_b` -6, 5 to 12 h before t
 mean of 62.5, 73.0, 118.0). **Cell N:** run 4.3 cm (`rho_s` 92.3), ended by the rain crust, `Pk` 37.5, `r` 0.115. depth
 0.251, density 0.907, underneath `1 - 0.65 * 0.885` = 0.425 (all aspects alike: no sun, no wind); **score 10,
 `dust_on_crust`** (`0 < d < 10`, crust below); flags `rain_on_snow` (rain24 13.8), `refrozen`, `rain_snow_line_near`. Why:
-"Only about 4 cm of loose snow on top. That new snow lies on a hard rain crust: expect to feel it. Rain fell on the
-snowpack in the last day. The rain-snow line is close to this height. Light snow (about 90 kg/m³)."
+"Only about 4 cm of loose snow on top. That new snow lies on a hard rain crust: expect to feel it. The model has rain
+on the snow in the 24 hours to 09:00 that day. The rain-snow line is close to this height. Light snow (about 90 kg/m³)."
 
 **Ex 5. Upside-down storm, top band, N.** Snow 24 h (indices 75 to 98) at 1.2 mm/h, `p` 800, `u_b` 5, RH 95; `T_b` ramps
 linearly from -14.4 to -0.5 (end 6 h before the snapshot), then dry at -0.5; sky 0. `rho_new` (mean) rises from 63 to 128
@@ -637,7 +637,7 @@ kg/m3. 28.7 mm. Layering index from the as-fallen densities of the bottom and to
 Run 28.0 cm, `rho_s` 114.7 (top 10 cm). Components: depth 0.845, density 0.812, layering `1 - 0.5 * (0.306/0.45)` = 0.660,
 underneath 0.940 (unknown, `r` 0.83). **Score 43, `powder`** (`rho_s` 114.7 > 90, < 120). Flags `upside_down`,
 `thin_cover_unknown`. Why: "Heavier snow sits on top of lighter snow (an upside-down storm), so skis may sink through.
-We do not know what is under the snow; with only about 30 cm it may be firm or bare in places. About 30 cm of loose
+We do not know what is under the snow. With only about 30 cm, it may be firm or bare in places. About 30 cm of loose
 snow on top." (With the median instead of the mean the same storm had G = -0.26 and 63 points; the mean lets the
 warming wind-sensitive Crocus member in, which is the point of M5.)
 
@@ -646,9 +646,9 @@ warming wind-sensitive Crocus member in, which is the point of M5.)
 (Kuchera 52.6, H-P 69.5, Crocus 100.0, mean). Then dry, sunny days, `T_b` -12 (night) to -9 (day), `u_b` 2. No melt. Settling
 with `tau(T)` = 286 to 323 h: cohort density after 100 to 125 h 137 to 150. Run 17.4 cm, `rho_s` 140.8, `Pk` 24.1, `r`
 0.722. depth 0.686, density 0.692 (140 -> 0.70), underneath 0.903. **Score 43, `settled_powder`**; flag
-`thin_cover_unknown`. Why: "Only about 17 cm of loose snow on top. The snow is dense (about 140 kg/m³), so it will not
-feel light. This snow fell 4 days ago and has settled. We do not know what is under the snow; with only about 17 cm it
-may be firm or bare in places. It is cold (-11 °C), so the snow stays dry."
+`thin_cover_unknown`. Why: "Only about 17 cm of loose snow on top, from earlier falls. The snow is dense (about
+140 kg/m³), so it will not feel light. This is settled snow, about 4 days old by 09:00 that day. We do not know what is
+under the snow. With only about 17 cm, it may be firm or bare in places. It is cold (-11 °C), so the snow stays dry."
 History of this example: 25 points with the old density curve and a fixed 200 h settling time, 33 with the new density
 curve, 43 now with the cold settling time. It is a regression value, not a physical truth.
 
@@ -692,7 +692,7 @@ Day `class` in `index.json` is the class of the best cell. Flags (`flags`):
 
 ### 8.1 `why` (2 to 5 short sentences)
 
-Order: (0) "Weather data were missing for N hours ..." if the cell has gap hours (D9; 2 to 5 sentences in all, so it pushes the
+Order: (0) "Weather data are missing for N hours ..." if the cell has gap hours (D9; 2 to 5 sentences in all, so it pushes the
 last one out); (1) limiting factors, ascending by value, at most 3: a component under 0.75 (layering under 0.95); (1b) the
 `settled_powder` sentence if that is the class; (2) flag sentences, at most 2, in the order `wind_scoured`,
 `wind_loaded`, `rain_on_snow`, `rain_snow_line_near`, `thin_cover_unknown`; (3) asset sentences: the depth sentence if
@@ -707,25 +707,25 @@ new-snow thresholds appear anywhere near our numbers.
 
 | Key | Template |
 |---|---|
-| depth < 0.75 | "Only about {d} cm of loose snow on top." ("... under the crust." if the top is a sun, melt-freeze or rain crust, "... under the wet surface layer." if it is wet; "No loose snow sits ..." below 1 cm) |
+| depth < 0.75 | "Only about {d} cm of loose snow on top." (", from earlier falls" is added when nothing fell in the last 24 hours; "... under the crust." if the top is a sun, melt-freeze or rain crust, "... under the wet surface layer." if it is wet; "No loose snow sits ..." below 1 cm) |
 | density < 0.75 | "The snow is dense (about {rho} kg/m³), so it will not feel light." |
-| wind < 0.75 | "Wind has packed or moved the snow here ({pct} % of the top 10 cm)." |
-| surface: sun crust | "A thin sun crust sits on top: the sun melted the surface and it froze again." |
+| wind < 0.75 | "Wind-packed or wind-moved snow here ({pct} % of the top 10 cm)." |
+| surface: sun crust | "A thin sun crust sits on top: a sun-melted surface, frozen again." |
 | surface: melt-freeze | "A melt-freeze crust (snow that thawed, then froze hard) is on top." |
-| surface: rain crust | "A hard rain crust is on top: rain soaked the snow, then it froze." |
+| surface: rain crust | "A hard rain crust is on top: rain-soaked snow, frozen hard." |
 | surface: wet | "The surface is wet and heavy." |
-| surface: sun only | "The sun has warmed this slope, so the surface is getting heavy." |
+| surface: sun only | "Sun on this slope is warming the snow, so the surface is getting heavy." |
 | layering < 0.95 | "Heavier snow sits on top of lighter snow (an upside-down storm), so skis may sink through." |
-| underneath < 0.75 | "That new snow lies on a {hard rain crust / melt-freeze crust / sun crust / wind-packed layer (hard, dense snow) / layer of wet snow}: expect to feel it." |
+| underneath < 0.75 | "That new snow (\"loose snow\" if nothing fell in the last 24 hours) lies on a {hard rain crust / melt-freeze crust / sun crust / wind-packed layer (hard, dense snow) / layer of wet snow}: expect to feel it." |
 | early-season gate (D8) | Names its evidence (amended 2026-12-21). Model cell: "The weather model's grid square here has about 15 cm on the ground. New snow may sit on grass or rocks." ("has no snow on the ground" for 0). Bulletin: "The avalanche bulletin of 18 Dec gives about 14 cm at 1,750 m on south-facing slopes. New snow may sit on grass or rocks."; below the snow limit: "The avalanche bulletin of 18 Dec puts the snow limit on north-facing slopes at 1,600 m. This part of the mountain is at 1,100 m. New snow may sit on grass or rocks." Without evidence on the snapshot: "The weather model has little or no snow on the ground here. New snow may sit on grass or rocks." (limiting sentence if `underneath` is limiting and not a crust, else a flag-level sentence before `thin_cover_unknown`) |
-| `wind_scoured` | "Wind has stripped snow from this slope; expect a firm, thin cover." |
-| `wind_loaded` | "Wind-drifted snow has collected here: a hard, packed layer is on top." |
-| `rain_on_snow` | "Rain fell on the snowpack in the last day." |
+| `wind_scoured` | "This is a wind-stripped slope: expect a firm, thin cover." |
+| `wind_loaded` | "This slope holds wind-drifted snow: a hard, packed layer is on top." |
+| `rain_on_snow` | "The model has rain on the snow in the 24 hours to 09:00 that day." |
 | `rain_snow_line_near` | "The rain-snow line is close to this height." |
 | `thin_cover_unknown` | "We do not know what is under the snow. With only about {d} cm, it may be firm or bare in places." |
-| `right_side_up` | "The snow got lighter as the storm went on, so skis stay on top more easily." |
-| gap hours (D9) | "Weather data were missing for {N} hours while this snow built up, so treat it with care." (no snow: "..., so snow may have been missed.") |
-| class `settled_powder` | "This snow fell {n} days ago and has settled." (`n` = hs div 24) |
+| `right_side_up` | "Lighter snow sits on top of heavier snow, so skis stay on top more easily." |
+| gap hours (D9) | "Weather data are missing for {N} hours of this snow's build-up, so treat it with care." (no snow: "..., so the model may be missing snow.") |
+| class `settled_powder` | "This is settled snow, about {n} days old by 09:00 that day." (`n` = hs div 24; "about 1 day", "less than a day") |
 | asset depth | "About {d} cm of loose snow on top." |
 | asset density (bins by the DISPLAYED `rho_s`) | <= 70 "Very light snow (about {rho} kg/m³).", <= 100 "Light snow", under 120 "Medium-weight snow", else "Heavy, dense snow". Amended 2026-11-30 (code review 10): the last cut is the class cut of section 7 (120, was 130), so "medium-weight" and `heavy_powder` never disagree; the bins use the printed (5 kg/m3) value so "very light" never stands next to a number above 70 |
 | cold context | if `T24 <= -8` and no other sentence about temperature: "It is cold ({T} °C), so the snow stays dry." |
@@ -738,8 +738,8 @@ of the contract has a sentence or an explicit reason for having none: `wind_affe
 carried by the component sentences (`FLAGS_WITHOUT_OWN_SENTENCE` in `score/explain.py`; a test enumerates the flags). "Hard crust"
 is never combined with "grass or rocks".
 
-Cells with no cohort at all (no snow in the window) get a fixed text instead (Amended 2026-11-30, review M2 and code review 20): "No snow
-in the weather data for the last {N} days." (`N` = whole days of the window up to the snapshot, read from the time axis; for a forecast day
+Cells with no cohort at all (no snow in the window) get a fixed text instead (Amended 2026-11-30, review M2 and code review 20; reworded
+2026-12-23): "No snow in the weather data in the {N} days to 09:00 that day." (`N` = whole days of the window up to the snapshot, read from the time axis; for a forecast day
 the window includes forecast hours, hence "in the weather data", not "has fallen") "We do not
 know what the old surface is: it may be firm, icy or bare." and either the early-season sentence (gate) or "This tool
 tracks new snow only. It does not know the snow depth on the ground." (A crusted old surface replaces the second
@@ -748,14 +748,27 @@ it). The cold-context sentence uses the band mean temperature of the last 24 h, 
 
 ### 8.2 Day `headline`
 
-From the best cell of the day (highest score; ties: higher band, then N, NE, ...). Score 60 or more: "The best snow is on {direction}-facing
-slopes, {lower|mid|upper} mountain: about {d} cm of {light|medium-weight|heavy} powder." (plus " Also in the model: {caveat}.") (light up to 100 kg/m3, as printed) Caveat = the first limiting phrase under
-0.9, if any. Score 30 to 59: "Mixed day. The best snow is on {direction}-facing slopes, {lower|mid|upper} mountain (about {d} cm, {class phrase})." Under
-30: "No good powder: {top limiting phrase of the best cell}." (the crust-on-thin-snow phrase is "{crust} under a dusting of new
-snow" up to 3 cm of new snow, else "{crust} under about {d} cm of new snow"; the density phrase "{word} snow (about {rho} kg/m³)" is used only above 100
-kg/m3; the class phrase of `dust_on_crust` is "new snow on a crust") Prefix "Uncertain: " when confidence is `low`. Past
-days: past tense. Examples: "The best snow is on north-facing slopes, upper mountain: about 30 cm of light powder." (Ex 1); "No good powder: rain
-crust under about 4 cm of new snow." (Ex 4). With no snow: "No good powder: no snow in the weather data for the last 8 days."
+One or two plain sentences from the best cell of the day (highest score; ties: higher band, then N, NE, ...).
+Rewritten 2026-12-23 so that old powder is never read as fresh (`day_headline` in `score/explain.py`; wording tests in
+`tests/score/`). "New snow" is the model's figure for the 24 hours to 09:00 at the best cell's height; the text names
+the height when it is not mid mountain (the height of the figure the site labels beside the headline). "Clearly more"
+means at least 5 cm more and at least 1.5 times as much (HEURISTIC).
+
+| Score | Case | Form |
+|---|---|---|
+| 60 or more | no new snow (under 1 cm) | "No new snow. The model still has about {d} cm of {light \| medium-weight \| heavy} powder on {direction}-facing slopes, {band}." |
+| 60 or more | new snow | "About {n} cm of new snow, {word} powder; the best is on ...", or "..., about {d} cm of {word} powder in all; ..." when the loose snow is clearly more, or "..., about {d} cm still {word} powder; ..." when the new snow is clearly more |
+| 60 or more | new snow unknown | "The best snow is on ...: about {d} cm of {word} powder." |
+| 30 to 59 | | "Mixed day. " then, if known, "No new snow. " or "About {n} cm of new snow. ", then "The best snow is on ... ({amount}, {class phrase})." With no new snow the amount reads "about {d} cm in the model" |
+| under 30 | | "No good powder: {top limiting phrase of the best cell}." |
+
+"light" covers up to 100 kg/m3 as printed. A score of 60 or more may add " Also in the model: {caveat}." (the first
+limiting phrase under 0.9). The crust-on-thin-snow phrase is "{crust} under a dusting of {new \| recent \| older \| loose}
+snow" up to 3 cm of loose snow, else "{crust} under about {d} cm of ... snow"; the word says whether that day's new snow
+covers the amount. The density phrase "{word} snow (about {rho} kg/m³)" is used only above 100 kg/m3; the class phrase of
+`dust_on_crust` is "new snow on a crust" ("thin snow on a crust" with no new snow). Low confidence puts "Uncertain
+forecast. " before the text. Past days use the past tense. With no snow: "No good powder: no snow in the weather data in
+the 8 days to 09:00 that day."
 
 ### 8.3 Day `confidence` (D8; HEURISTIC thresholds)
 

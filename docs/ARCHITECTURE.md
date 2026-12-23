@@ -1,6 +1,6 @@
 # Architecture
 
-How the code fits together, first checked 2026-11-30 against the code, updated 2026-12-21. The spec for the model is
+How the code fits together, first checked 2026-11-30 against the code, updated 2026-12-23. The spec for the model is
 [02_powder_quality_model.md](design/02_powder_quality_model.md); the file formats are in
 [00_contract_v0.md](design/00_contract_v0.md). This page is the map.
 
@@ -45,6 +45,15 @@ flowchart LR
   OURA["OurAirports, Wikidata,<br/>FOSSGIS OSRM routes"] --> LOG["logistics.build<br/>(by hand, once)"]
   GW["registry/gateways.json"] --> LOG
   LOG --> LJ["web/public/logistics/transfers.json<br/>committed"]
+  ORG["registry/origins.json,<br/>registry/routes.json"] --> ORI["logistics.origins<br/>(by hand)"]
+  LJ --> ORI
+  ORI --> OJ["web/public/logistics/<br/>origins.json, routes.json<br/>committed"]
+  LNK["registry/links.json"] --> META["meta<br/>(by hand, no network)"]
+  TJ --> META
+  REG --> META
+  META --> MTJ["web/public/meta/resorts.json<br/>committed"]
+  OJ --> WEB
+  MTJ --> WEB
   DATA --> WEB["web/: static site<br/>MapLibre, 3D powder map, why panel,<br/>ensemble block, trip planner"]
   PJ --> WEB
   MJ --> WEB
@@ -79,7 +88,8 @@ All under `src/powder_atlas/`. Tests live in `tests/<same name>/`.
 | `probability` | The "chance of fresh snow": per ensemble member and band, rain/snow split, density and fresh depth, then shares of members per day. Raw shares, not calibrated; never part of the score. | `python -m powder_atlas.probability.run` | `tests/probability/` |
 | `avalanche` | Finds Météo-France BRA bulletins, parses them, maps resorts to massifs, decides current or expired, writes one file per resort. A bulletin that cannot be parsed completely becomes a link. Links only for Japan and Utah; elsewhere the "no bulletin source" wording. | `python -m powder_atlas.avalanche.run` | `tests/avalanche/` |
 | `terrain` | Runs and lifts from OpenSkiMap (with slope per run), and slope-angle PNGs from DEM tiles (`slope.py`, checked by `slope_check.py`), and zone rasters (`zones.py`, checked by `zones_check.py`) that give each patch of ground its elevation band and facing direction. | `terrain.build`, `terrain.slope`, `terrain.zones` | `tests/terrain/` |
-| `logistics` | Gateway airports (OurAirports), road transfers routed once on the FOSSGIS OSRM server, winter-pass flags. Writes the committed `transfers.json` for the trip planner. Rail times are not in it. | `python -m powder_atlas.logistics.build` | `tests/logistics/` |
+| `logistics` | Gateway airports (OurAirports), road transfers routed once on the FOSSGIS OSRM server, winter-pass flags. Writes the committed `transfers.json` for the trip planner. Rail times are not in it. `origins.py` writes departure cities and flight-time estimates (`origins.json`); `routes.py` checks `registry/routes.json` and writes the listed-nonstop table (`routes.json`), with no network beyond OurAirports. | `python -m powder_atlas.logistics.build`, `python -m powder_atlas.logistics.origins` | `tests/logistics/` |
+| `meta` | Resort facts counted from the terrain files plus the hand-collected official links, written to `web/public/meta/resorts.json`. No network. | `python -m powder_atlas.meta` | `tests/meta/` |
 | `evaluation` | The observation checks: SNOTEL, BRA and AMeDAS compared with cached model output (`first_check`, `second_check`), plus the band-temperature and precipitation-blend studies. Reads caches only; the studies' optional probe flags make a few small API calls. | `python -m powder_atlas.evaluation.first_check`, `second_check`, `precip_blend_study` | `tests/evaluation/` |
 | `ml` | The density dataset (SLF Switzerland, SNOTEL, Open-Meteo features) and the density model evaluation (ridge, additive and boosted models against the rules). Offline only. No model passed the acceptance rule, so nothing is exported or used. | `build_dataset`, `stage2`, `stage2_report` | `tests/ml/` |
 
@@ -107,6 +117,10 @@ to the code as `*.test.ts`. The trip planner runs entirely in the browser and lo
 | `registry/gateways.json` | by hand | `logistics.build` |
 | `web/public/logistics/transfers.json` | `logistics.build` (committed) | web trip planner |
 | `web/public/logistics/origins.json` | `logistics.origins` (committed) | web trip planner |
+| `registry/origins.json`, `registry/routes.json` | by hand (routes read from Wikipedia airport pages and schedule news) | `logistics.origins` |
+| `web/public/logistics/routes.json` | `logistics.origins` (committed, CC BY-SA 4.0) | web trip planner |
+| `registry/links.json` | by hand | `meta` |
+| `web/public/meta/resorts.json` | `meta` (committed) | web resort page |
 | `web/public/terrain/{id}.json`, `index.json` | `terrain.build` (committed) | web 3D view |
 | `web/public/terrain/slope/{id}.png`, `index.json` | `terrain.slope` (committed) | web slope overlay |
 | `web/public/terrain/zones/{id}.png`, `index.json` | `terrain.zones` (committed) | web powder map (terrain coloured by cell score) |
@@ -158,7 +172,7 @@ Add `--offline` to each (and `--allow-stale` to the pipeline) to rebuild from th
 does the same steps in CI in the same order (avalanche, forecast, ensemble, data check, `npm run build`, `check-dist`; the ensemble step may fail without stopping the build; the forecast step tries up to 3 times, 5 minutes apart).
 It runs on a timer four times a day (04:47, 10:47, 16:47, 22:47 UTC) and deploys to GitHub Pages: the site is live at https://chitintim.github.io/powder-atlas/ (Pages source "GitHub Actions"). It can also be run by hand; that uploads the site as an artifact and deploys only with the `publish` input ticked.
 
-## Front end: routes, settings, modules (2026-12-22)
+## Front end: routes, settings, modules (2026-12-22, updated 2026-12-23)
 
 Hash routes (`web/src/lib/router.ts` parses and builds them; `web/src/routes.ts` maps them to views).
 The four destinations are Best snow, Resorts, Trips and More (a tab bar under 720 px, the header above).
@@ -188,3 +202,5 @@ avalanche bulletin text is never converted.
 Modules added with this interface: `lib/{units,prefs,glossary,search,bestOf,bestDays,compare,hourly,verdict,shareDate}.ts`,
 `lib/trip/{origins,params,presets,fit,urlState}.ts`, `ui/{tabBar,searchBox,favButton,help,prefsControl}.ts`,
 `views/{more,resortsDirectory,compare,bestDays,dayDetail,spoilers,spotPicker,homeSwitch,titles}.ts`.
+Added 2026-12-23: `lib/{snowLabel,shareText}.ts`, `lib/trip/{flights,picker}.ts`, `data/{routesData,resortMeta}.ts`,
+`views/{tripPicker,resortFacts}.ts`, `ui/feedbackLink.ts`.

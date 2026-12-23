@@ -94,7 +94,8 @@ then the **why** in the body: what problem, what you tried, what you decided. Th
 | Downloaded data | `data/cache/` (git-ignored, **never committed**) |
 | Built site data | `web/public/data/` (forecasts, `avalanche/`, `probability/`; git-ignored, **never committed**) |
 | Terrain files | `web/public/terrain/` (**committed** output, so CI and the site need no tile downloads) |
-| Logistics files | `web/public/logistics/transfers.json` (**committed**; built once from `registry/gateways.json`) and `origins.json` (**committed**; built from `registry/origins.json`) |
+| Logistics files | `web/public/logistics/transfers.json` (**committed**; built once from `registry/gateways.json`), `origins.json` and `routes.json` (**committed**; built from `registry/origins.json` and `registry/routes.json`) |
+| Resort facts and links | `web/public/meta/resorts.json` (**committed**; `uv run python -m powder_atlas.meta`, from `registry/links.json` and the terrain files; do not edit by hand) |
 
 Keep the repo lean. Check file sizes before committing anything under `web/public/`.
 
@@ -128,9 +129,10 @@ Keep the repo lean. Check file sizes before committing anything under `web/publi
 6. Trip planner: check `registry/gateways.json` lists the right gateway airports for the region, then
    `uv run python -m powder_atlas.logistics.build` (routes the new rows once; it is capped and polite)
    and commit `web/public/logistics/transfers.json`. If you added a gateway, also run
-   `uv run python -m powder_atlas.logistics.origins` and commit `origins.json`.
+   `uv run python -m powder_atlas.logistics.origins` and commit `origins.json` and `routes.json`.
+   Add the resort's own links to `registry/links.json`, then run `uv run python -m powder_atlas.meta`.
 7. Update the resort counts in the tests that fail (`tests/registry/`, `tests/terrain/`), run all checks, and
-   commit `registry/`, `web/public/terrain/` and `web/public/logistics/`.
+   commit `registry/`, `web/public/terrain/`, `web/public/logistics/` and `web/public/meta/`.
 
 ## Change a model parameter
 
