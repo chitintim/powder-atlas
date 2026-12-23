@@ -233,3 +233,11 @@ Added for push 2 (2026-12-23):
 - `lib/trip/listings.ts`: listed routes, place names and flights inside Japan.
 - `web/scripts/check-consistency.mjs` (`npm run check-consistency`) and the frozen fixture
   `testing/fixtures/summary-2026-12-23.json`.
+
+Added for push 3 (2026-12-23), the 3D map. `views/terrainSection.ts` owns the section and controls, `map/terrainMap.ts`
+is MapLibre plumbing only (loaded on request), and the decisions are pure modules:
+
+- `lib/mapRamp.ts` (patch colours for both themes, modelled-powder steps), `views/mapLegend.ts`.
+- `lib/mapReadout.ts` (tap card words), `lib/mapTour.ts` ("Show me round" views and captions, with `zoneTerrain` in
+  `lib/zones.ts`), `lib/mapFrames.ts` (days and Play), `lib/mapWind.ts`, `lib/liftKinds.ts`.
+- `lib/demFailover.ts`: when to switch to the backup terrain tiles.

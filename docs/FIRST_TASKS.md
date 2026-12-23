@@ -1,8 +1,8 @@
 # First tasks
 
-Twenty-six starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
+Twenty-eight starter tasks, roughly from "an afternoon" to "a couple of weekends". None needs an API key, a sign-up
 or a paid service. They lean towards modelling, evaluation and explanation, where a data scientist
-helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold, 17 to 21 about the interface released on 22 December, 22 to 24 about what changed on 23 December, and 25 and 26 about "next snow". Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+helps most. Pick any order after task 1. Tasks 2 and 3 are about density, 12 and 13 about the archive and the trip planner, 14 and 15 about band temperature and lift-day notes, 16 about the thin-cover threshold, 17 to 21 about the interface released on 22 December, 22 to 24 about what changed on 23 December, 25 and 26 about "next snow", and 27 and 28 about the 3D map rebuilt on 23 December. Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 Two warnings that apply to all of them:
 
@@ -321,7 +321,7 @@ confirm as unverified.
 
 **Why.** Nobody has judged the look of the interface by eye, or tried it on a real phone. The pages were changed twice on 2026-12-23 (the second time adding the next-snow card, the day at a glance, the sorts, "This weekend" and the snow map) and checked only by tests and by reading the page in an emulated browser.
 
-**Do.** After the release is published, open the live site on your phone. Do four things: find the best snow for Saturday, check one resort, plan a trip from your city (type in the city box with the phone keyboard open: can you see the list?), open the 3D map and the home map, share a resort, change units. Then repeat on a laptop. Note anything cramped, hidden, confusing or ugly, and anything odd with the tab bar, date pickers, the map and dark mode.
+**Do.** After the release is published, open the live site on your phone. Do four things: find the best snow for Saturday, check one resort, plan a trip from your city (type in the city box with the phone keyboard open: can you see the list?), open the 3D map and the home map, share a resort, change units. (The 3D map was rebuilt on 23 December; tasks 27 and 28 look at it closely.) Then repeat on a laptop. Note anything cramped, hidden, confusing or ugly, and anything odd with the tab bar, date pickers, the map and dark mode.
 
 **Files.** Fixes mostly live in `web/src/styles/` and `web/src/views/`. Reading needs none.
 
@@ -440,3 +440,27 @@ is not the same as 8 in 10 real outcomes). Say which thresholds you would change
 **Done when.** A note in `docs/evaluation/` with a reliability table and a keep or change line per threshold.
 
 **Pitfalls.** Decide the measures before looking. The scheduled runs do not keep an archive, so save data as you go.
+
+---
+
+## 27. Look at the 3D map on a real phone in light and dark (an hour or two)
+
+**Why.** The map colours were chosen by contrast numbers and nobody has seen them. It has only run in an emulated
+browser.
+
+**Do.** Open two resorts on a phone, once in light mode and once in dark. Can you tell the five steps apart, with the
+shading over them? Does the best step stand out most? Do the patches sit on the right slopes? Try Score and Modelled
+powder, a tap on a patch, Play, the slope-angle layer and full screen. Note anything slow or jumpy.
+
+**Done when.** A short note: device, browser, theme, and what the colours look like.
+
+---
+
+## 28. Try "Show me round" at five resorts (an hour)
+
+**Why.** A test checks offline that each view is centred on the ground its caption names. Nobody has watched it.
+
+**Do.** Run "Show me round" at five resorts. At each stop, say whether the caption matches what you see: the height,
+the facing, the colour under the marker. Say if anything reads as advice on where to ski.
+
+**Done when.** A table of resort, stop, matches or not, and what you saw.

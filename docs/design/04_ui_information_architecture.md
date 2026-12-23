@@ -1,6 +1,6 @@
 # UI information architecture
 
-Status: updated 2026-11-30 to match the built pages; page orders and the trip route updated 2026-12-23, and again that day for the next-snow features. Field names come from `00_contract_v0.md`; avalanche
+Status: updated 2026-11-30 to match the built pages; page orders and the trip route updated 2026-12-23, again that day for the next-snow features, and for the 3D map. Field names come from `00_contract_v0.md`; avalanche
 wording from `06_safety_and_risk.md`; score and classes from
 `02_powder_quality_model.md`. Vanilla TypeScript, MapLibre GL JS 6, hash routing
 (decision D2).
@@ -57,6 +57,8 @@ result has a closed Flights block and a Details button. Caveats are said once pe
 | 60 to 79 | Very good | `#2F6DB5` | `#FFFFFF` | 5.3 to 1 |
 | 80 to 100 | Exceptional | `#1A3A7A` | `#FFFFFF` | 10.9 to 1 |
 
+- The powder map and the score-coloured runs on it use their own blue ramp over the same five steps, reversed in
+  dark theme so the best step is the brightest (`web/src/lib/mapRamp.ts`).
 - One hue, light to dark, deliberately not green to red, so it cannot read as
   avalanche danger (research 05 §C.2). Contrasts were computed from these
   proposed values; re-check by script in CI. Neighbouring steps differ by only
@@ -192,25 +194,31 @@ v0 (decision D11; research 06 §A, §B):
 
 - MapLibre terrain from Mapterhorn (fallback AWS tiles), basemap OpenFreeMap
   (fallback VersaTiles). Runs are lines on the terrain, coloured by the score
-  of their cell on the chosen day, with a white casing; lifts thin dashed grey.
-- Powder map: the terrain itself is coloured by the day's score for each patch's
-  elevation band and facing direction, using the zone raster (contract 00, "Zone
-  raster"). A toolbar sets the layers (powder map, slope angle, runs, lifts), whether
-  runs are coloured by score or by difficulty, the sun time, the powder opacity, a few
-  viewpoints and full screen. On a wide screen the map loads by itself when it scrolls
-  into view; on a narrow screen, or with data saver on, it waits for "Show 3D map".
-- Ranked run list beside the view, sorted by cell score: name (or "Unnamed
+  of their cell on the chosen day, with a white casing; lifts are dark lines on white: cabins thick, chairs thin,
+  drags dashed. Run and lift names show from zoom 11.5.
+- Powder map: the terrain itself is coloured by the day's score, or modelled powder, for each patch's elevation
+  band and facing, using the zone raster (contract 00, "Zone raster"). Layer order, bottom to top: elevation tint
+  (off while patches show), patches, shading, slope angle, lifts, runs. On a wide screen the map loads by itself when
+  it scrolls into view; on a narrow screen, or with data saver on, it waits for "Show 3D map".
+- Section layout: the map; then, directly under it, the tour caption, the slope-angle key when on, the line saying
+  what the colours are and any map notice; then the tapped-patch card, the controls and the legend. Under the map
+  block: the standing disclaimer, a pointer to the avalanche section, and closed sections for the runs, sun and
+  shade, and about the map. Nothing covers the terrain.
+- Controls in view: previous, Play and next day; "Show me round"; time of day; Score or Modelled powder; model wind;
+  "More". Under "More": powder map, runs, lifts and slope angle, run colour (score or difficulty), powder opacity,
+  viewpoints, full screen and "Hide 3D map". No Play under reduced motion; the tour is stepped by hand.
+- Ranked run list under the map, in a closed section, sorted by cell score: name (or "Unnamed
   run"), score and label, difficulty, length, mean and maximum slope. Selecting
   a row moves the camera. By default the list shows
   `piste:type=downhill` runs only. Ungroomed or off-piste tagged runs sit
   behind a switch, are listed apart, and every row says "Ungroomed. May be
   outside the controlled area." Filter: difficulty.
-- Caption, always visible, above the list: "Ranked by modelled snow quality only. It does not
+- Caption, directly above the list inside that section: "Ranked by modelled snow quality only. It does not
   say whether a run is open, groomed, patrolled or safe. Map data can be wrong."
   Difficulty and grooming come from OpenStreetMap and are not safety
   information (research 06 §C6 item 7).
 - Hillshade lit from the sun's position with a time slider (about 07:00 to
-  18:00 local, on the chosen date). Caption: "Shading shows sun direction, not
+  18:00 local, on the chosen date); with the sun down it is shaded evenly and the page says so. Caption: "Shading shows sun direction, not
   shadows cast by other mountains." (research 06 §D3).
 - Slope-angle overlay, a toggle that is off by default: 30 degrees and steeper
   in four classes (30–35, 35–40, 40–45, over 45), violet shades, not
@@ -231,7 +239,7 @@ drape, self-hosted tiles. Off-piste zones need their own safety review first.
 | Load failure, unknown id | fetch error; bad route | "Could not load forecasts" with retry and a link to about; "We do not know this resort." with a link home |
 | Low confidence, class `unknown`, past day | fields | words and icon; nothing is hidden |
 | Avalanche none, expired, current | `avalanche` file; state decided in the browser at view time | panels in `06_safety_and_risk.md` §3; an expired rating is never printed outside its closed fold |
-| WebGL2 missing, tile host fails | map fails; 3 tile errors in a row | list and tables only, "The map needs WebGL2"; or switch to the fallback style or terrain with a visible note |
+| WebGL2 missing, tile host fails | map fails; 3 different terrain tiles fail within 20 seconds (12 if only "not found") | list and tables only, "The map needs WebGL2"; or switch to the fallback style or terrain with a visible note |
 | Storage blocked, offline | try and catch, fetch error | everything works, choices not remembered; v0 does not cache data offline |
 | No ensemble file, no context lines | file missing or day absent | the block is absent, never zero |
 | No data in a production build | `index.json` missing | "nothing has been published" message; sample data is never shown. The development server alone falls back to sample data and says so |

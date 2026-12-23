@@ -37,13 +37,12 @@ its age (limit 12). The reworked workflow ran once on GitHub on 2026-12-23
 (a run by hand): fresh data on the first attempt, success. No scheduled run had
 appeared by 16:54 UTC that day.
 
-**Push 1 of 3** (easier to read, and leave from anywhere) is live.
-**Push 2 of 3, "When is the next snow?"** (2026-12-23), goes live with the first
-`Site` run after it is pushed. If that run has to re-publish old data, the next
-snow figures read "Not available" until a run fetches fresh data. Both were
-checked by tests, reviews and reading the running page as text and numbers.
-Nobody has judged the look by eye. Neither the score nor any next-snow figure
-has been compared with what a skier found or with what fell.
+**One round of work in three pushes (2026-12-23).**
+Push 1 (easier to read, and leave from anywhere) and push 2 ("When is the next snow?") are live.
+**Push 3, "The mountain in 3D"**, rebuilds the 3D map on every resort page; it goes live with the first `Site` run
+after it is pushed. All three were checked by tests, reviews and reading the running page as text and numbers.
+Nobody has judged any of it by eye. Neither the score nor any next-snow figure has been compared with what a skier
+found or with what fell.
 
 ## Run it in three commands
 
@@ -97,7 +96,7 @@ own reasoning.
 | Ensemble outlook | Share of 51 ECMWF members giving a 15 cm light-snow day. Raw, uncalibrated | `probability/` | Tested. Not compared with outcomes |
 | Next snow in the forecast runs | Stretches of days on which at least 5 in 10 runs have 5 cm or more at mid mountain; one total range for stretches of 1 to 3 days; a "powder day to watch" line. Written to `summary.json` for all resorts | `probability/stretches.py`, `summary/`, `web/src/lib/nextSnow.ts`, `web/src/ui/nextSnowCard.ts`, [design/12](design/12_summary_file.md) | Tested, including on a frozen real file. Thresholds are rules of thumb. Nothing compared with observations; see limit 18 |
 | Avalanche information | France: official bulletin shown as published, with strict expiry. Japan and Utah: links. Elsewhere: "no source" message | `avalanche/`, `registry/avalanche_regions.json` | Tested. 14 of 36 area assignments need a human check |
-| Terrain, 3D resort map, zone rasters, slope overlay | 3D map with a powder map over the terrain (from zone rasters: one image per resort that assigns each patch of ground to one of the 24 cells), runs coloured by score or difficulty, lifts, sun time, opacity, viewpoints, full screen, slope bands from 30 degrees up. The map loads by itself on wide screens | `terrain/` (`zones*.py`, `slope.py`), `web/public/terrain/zones/`, `web/` | Tested. Slope overlay compared numerically with per-run slopes. Zone rasters checked against run aspects (below). Never looked at |
+| Terrain, 3D resort map, zone rasters, slope overlay | A powder map over the terrain (zone rasters: one image per resort that assigns each patch of ground to one of the 24 cells), showing score or modelled powder, with shading drawn over the patches. A line under the map says what it is. Tap card; previous, next and Play through the days (one chosen day shared with the page); run and lift names, three lift styles, model wind, time of day, slope bands from 30 degrees up, full screen with a pinned safety line, and "Show me round". The map loads by itself on wide screens | `terrain/` (`zones*.py`, `slope.py`), `web/public/terrain/zones/`, `web/src/views/terrainSection.ts`, `web/src/map/` | Tested, including colour contrast numbers and every tour view for 36 resorts. Zone rasters checked against run aspects (below). Never looked at; see limit 20 |
 | Navigation and pages | Four destinations: Best snow, Resorts, Trips, More. A bottom tab bar under 720 px, the same four in the header above it. Hash links carry the date, region and trip settings; old `day=+N` links still work. Back returns to the scroll position | `web/src/app.ts`, `routes.ts`, `lib/router.ts`, `ui/tabBar.ts` | Tested. Back and the layout targets read in a browser on 22 Dec (second run-through, below); changes made after it are covered by tests only |
 | Search and Resorts directory | A search box in the header that accepts some typos and local names; `#/resorts` lists My resorts first, then A to Z by region | `lib/search.ts`, `ui/searchBox.ts`, `views/resortsDirectory.ts` | Tested. Typos, local names and keys tried in the second browser run-through |
 | My resorts | A star on each resort. Kept in this browser only (`localStorage`); no account, nothing sent anywhere | `lib/prefs.ts`, `ui/favButton.ts` | Tested |
@@ -130,11 +129,12 @@ own reasoning.
 Counts are from runs on 2026-12-23 unless a date is given.
 
 - **Python tests:** 1,613 passed (`uv run --all-groups pytest -q`).
-- **Front-end tests:** 1,496 passed in 123 files (`npm --prefix web test`).
+- **Front-end tests:** 1,551 passed in 127 files (`npm --prefix web test`).
 - **Other checks:** lint, type check, build, `check-dist`, `css-audit` (the built styles use
   only the design tokens) and `validate-data` all pass.
 - **Size:** first-load script 52.0 kB gzip with push 2 (50.3 at push 1, 45.4 before). The resort page
-  is a separate chunk, loaded when a resort is opened. A test keeps the code for the other
+  is a separate chunk, loaded when a resort is opened. The push 3 run-through measured 51.97 kB against a
+  52 kB limit, before its fixes. A test keeps the code for the other
   sorts, the weekend and the map out of the first load (`web/src/entryImports.test.ts`).
 - **Push 2 (2026-12-23): a review of code, safety wording and honesty** (2 blockers, 11
   majors, 18 minors) **and a run through the running page** (1 blocker, 7 major, 12 minor).
@@ -149,6 +149,16 @@ Counts are from runs on 2026-12-23 unless a date is given.
 - **Push 2 could not test:** looks; a real phone, touch or keyboard; screen readers;
   base-map drawing; 3D terrain; the sunny note on a real flagged day (none was flagged);
   a tab left open over midnight; external links.
+- **Push 3 (2026-12-23): two reviews of the new map.** A read of code, wording and honesty (1 blocker, 6 major,
+  14 minor) and a run through the running page in an emulated browser (0 blockers, 0 major, 8 minor). The worst: most
+  "Show me round" views looked at ground other than their caption named (41 of 199 were right), and the slope-angle
+  key and "not a hazard rating" sat far below the map. Fixes followed. A separate verifier then checked them
+  and found each one fixed. Two things it noted: the offline tour test checks the point the camera
+  aims at, not what the camera sees (it compared 18 views in a browser at three resorts by hand and
+  all matched); and in full screen with text enlarged to 200%, with the slope layer on or the look
+  round running, the controls below the map cannot be reached (the look round still stops on any
+  touch or key). The second is a known fault, not yet fixed. The offline tour test now passes for 199
+  of 199 views. The run-through figures on size and timing were taken before the fixes.
 - **Offline pipeline run (2026-12-21):** `36 resorts written, 0 failed.` (from cache, no network).
 - **Push 1 (2026-12-23): four reviews** (code; safety and honesty; accessibility and plain
   language; a run through the running page). Findings as reported:
@@ -214,8 +224,15 @@ Counts are from runs on 2026-12-23 unless a date is given.
   focus; dark-mode colours. All by reading the page and console, not by looking.
 - **Zone rasters:** they agree with the independently computed run aspects within
   one sector for 86 to 100 percent of runs, depending on the resort.
-- **3D map in a browser:** checked by reading element sizes, layer order and image
-  checksums, not by eye.
+- **3D map colours:** tests compute, for both themes, the colour of each step as laid at its default opacity over the
+  basemap's land colour: the lowest step is at least 1.5:1 against it, the highest at least 3:1, each step stands out
+  more than the one before and neighbours differ by at least 1.25:1 (`web/src/lib/mapFeatures.test.ts`). These are
+  not the colours on shaded terrain.
+- **"Show me round":** a test reads the committed zone images of all 36 resorts and checks that every view is centred
+  on the height and facing its caption names, 4 to 6 views a resort (`web/src/lib/mapTourResorts.test.ts`).
+- **3D map in a browser:** an emulated browser, read by DOM and numbers, never by eye. In the run-through (localhost,
+  six resorts, first 10 seconds): 17 to 33 elevation-tile requests and 12 to 30 basemap requests; the map section was
+  821 px closed and 1,483 to 1,591 px open at 375 px; no sideways scroll; no tap target under 44 px in the section.
 - **Earlier reviews:** five independent reviews (design documents, pipeline code, front
   end code, model code, late features). Findings and what happened to them are below.
 - **Observation checks:** the first (late November) and a second, out-of-sample
@@ -240,7 +257,7 @@ Most important first.
    the console and computed styles, or ran tests. This covers all the new pages: Best
    snow, Resorts, the resort page and hour-by-hour view, Week ahead, Compare, Best days,
    Trips, More, The geeky stuff, and the 3D map. Not known: whether spacing, colour and
-   reading order work, whether map patches line up with the terrain, how sticky bars and
+   reading order work, whether map patches line up with the terrain (the map has its own list, limit 20), how sticky bars and
    date pickers behave on a real phone or in iOS Safari, and how a screen reader sounds.
    The fixes made after this round's reviews were not read again in a browser. No screen reader
    has been used. Text at 200% was checked by measuring boxes only (root font size, not browser
@@ -352,6 +369,23 @@ Most important first.
     Cloud forecasts days ahead are weak and mountain fog is not resolved. None of them says
     anything about avalanche conditions.
 
+20. **The 3D map** (push 3):
+    - The colours were chosen by contrast numbers and have never been seen. Shading now lies over the patches, so a
+      patch in shadow may read as a darker or lighter step than it is. Unverified.
+    - It was tested in an emulated browser with a timer standing in for animation frames, on localhost. Timing and
+      smoothness are unverified, on a phone above all.
+    - Real full screen, touch and two-finger gestures, a real phone, screen readers, Safari and Firefox are untested.
+    - The patches are coarse: 3 height bands by 8 facings from one weather-grid square. Two bowls with the same
+      height and facing get the same colour. Off-piste terrain is not assessed, though patches cover it.
+    - "Show me round" shows views of patches, not of runs. It is not a route or a ranking.
+    - Modelled powder includes the model's moving of snow by wind, so the strongest patches can be wind-drifted
+      facings. It is not an avalanche assessment.
+    - Modelled powder is not snow measured on the ground. A warning shows where the model's ground snow is less.
+    - Full screen pins a short safety line with the bulletin link (or says none is listed). The full standing
+      disclaimer is under the map on the page, outside full screen.
+    - Tile and request counts were measured on localhost only. Real data use on a phone is not measured.
+    - Not built: see [ROADMAP.md](ROADMAP.md).
+
 ## What we found out
 
 **1. The first observation check ([02](evaluation/02_first_observation_check.md)).**
@@ -444,7 +478,8 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
    first. The live avalanche.report aggregate was not used because it states no
    licence. Japan and Utah are links only. Where there is no source the app says so
    and that this is not a sign of safety. No danger colours, no ratings of our own.
-8. **3D view:** the terrain is coloured from zone rasters (committed images, one per resort); Mapterhorn terrain tiles (no key) with AWS Terrain Tiles as fallback,
+8. **3D view:** the terrain is coloured from zone rasters (committed images, one per resort); the rules for what
+   the map may say are in [design/06](design/06_safety_and_risk.md) section 5; Mapterhorn terrain tiles (no key) with AWS Terrain Tiles as fallback,
    OpenFreeMap basemap, runs and lifts from OpenSkiMap (ODbL).
 9. **Density model not adopted** (above). Rules stay until someone decides.
 10. **Below the grid cell, use a fixed -6.5 K/km** (better at all four Utah sites,
@@ -504,8 +539,8 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
 - The trip planner now lists nonstop routes but has no timetables. Would a
   bring-your-own-key mode be acceptable later? (Candidates are in research 09 and
   design 07; none used.)
-- The resort page is still over its 7,000 px target at 375 px (about 8,500 to 9,300 px for four
-  resorts in the push 2 run-through, before its fix pass): shorten the map block, or accept it?
+- The resort page is over its 7,000 px target at 375 px for some resorts (6,900 to 7,440 px with everything closed,
+  including the avalanche section, in the push 3 run-through, before its fix pass): trim further, or accept it?
 - The forecast-run shares now sit in a closed section with a short caveat in its summary
   line. Is that enough?
 - Keep the name `powder-atlas`?
@@ -526,33 +561,24 @@ Pages is enabled and the site is published. None of the items below has been don
 
 ## Next
 
-**Push 3, "The mountain in 3D".** Built on a branch, not merged: readable powder colours,
-controls under the map, tap anywhere for a card, a modelled powder view, day stepping, wind,
-lift types, run and lift names and a look round the mountain.
-
-**Cut this round**, with reasons in [ROADMAP.md](ROADMAP.md): offline use (service worker),
-a calendar file, "since your last look", automatic webcam lists, a globe with arcs, a flat
-map fallback, first-visit questions, share-this-view and prices of any kind.
-
-Also next:
-
-1. Merge push 3.
-2. Compare a week of next-snow cards with what fell (FIRST_TASKS tasks 25 and 26).
-3. Look at the published site on a real phone, then a laptop, and say what is wrong
-   ([FIRST_TASKS](FIRST_TASKS.md) task 17). Re-measure the fixes made after the reviews,
-   and run Lighthouse and axe on the new pages.
-4. Watch the scheduled `Site` runs for several days: whether they start on time, how often
-   Open-Meteo refuses them, and whether the fallback path works when it does.
-5. Have a skier read the wording (task 18).
-6. Audit listed routes and flight times against airline sites (tasks 19 and 22).
-7. Decide the interim density rule and rerun the density experiments (tasks 2 and 3).
+1. **A person looks at the site on a real phone**, above all the 3D map, in light and dark
+   ([FIRST_TASKS](FIRST_TASKS.md) tasks 17, 27 and 28). Then a laptop. Say what is wrong. Re-measure the fixes made
+   after the reviews, and run Lighthouse and axe on the new pages.
+2. Watch the timed `Site` runs for several days: whether they start on time, how often Open-Meteo refuses them, and
+   whether the fallback path works when it does. None had appeared by 17:20 UTC on 2026-12-23.
+3. Check the next-snow thresholds against observations (tasks 25 and 26).
+4. Have a skier read the wording (task 18).
+5. Audit listed routes and flight times against airline sites (tasks 19 and 22).
+6. Decide the interim density rule and rerun the density experiments (tasks 2 and 3).
    Precipitation at altitude (task 6) follows.
+
+What this round cut, and why, is in [ROADMAP.md](ROADMAP.md).
 
 ## Where to read more
 
 - [README.md](../README.md): what it is, quick start, how the score works
 - [ROADMAP.md](ROADMAP.md): Now, Next, Later, with reasons
-- [FIRST_TASKS.md](FIRST_TASKS.md): 26 starter tasks with sizes
+- [FIRST_TASKS.md](FIRST_TASKS.md): 28 starter tasks with sizes
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit
 - [design/02_powder_quality_model.md](design/02_powder_quality_model.md): the model spec, with worked examples
 - [design/review_2026-11-30.md](design/review_2026-11-30.md): the design review and its Resolution

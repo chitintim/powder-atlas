@@ -48,9 +48,13 @@ The site is built for a phone first and has four pages: **Best snow**, **Resorts
 - **The forecast runs**: the share of 51 ECMWF ensemble runs that give a powder day
   (15 cm or more of light new snow, no rain). Raw shares, not calibrated, never part
   of the score.
-- **3D resort map**: a "powder map" colours the terrain by the day's score for each
-  patch's height and facing, with runs, lifts, sun lighting and a slope-angle overlay.
-  It loads by itself on wide screens and on request on a phone.
+- **3D resort map**: a "powder map" colours the mountain by the day's **score** or **modelled powder** (never snow
+  depth). It is 3 height bands by 8 facings from one weather-grid square, not slope by slope, and the line under the
+  map says so. Tap a patch for a card (height band, facing, score, modelled powder with its range). Step or play
+  through the days; the page and map share the chosen day. Run and lift names, three lift styles (nothing about open
+  or closed), a model wind line, a time-of-day slider, a slope-angle overlay and full screen. **Show me round** turns
+  the camera round the sides of the mountain with captions. It is not a route or a ranking. It loads by itself on wide
+  screens and on request on a phone. The colours were chosen by computed contrast numbers and nobody has seen them.
 - **Compare and best days**: put 2 to 4 resorts side by side, or pick your dates and
   get resort days ranked by score.
 - **Trips**: "Can I get there?" from 76 departure cities (searchable; a first guess from your device's time zone,
@@ -85,7 +89,7 @@ Nobody has yet judged the look of the site by eye.
 | Density model | Evaluated, not used: no statistical model passed the acceptance rule ([evaluation](docs/evaluation/03_density_model.md)). The rules stay. |
 | Interface | Rebuilt on 21 and 22 December, made shorter and easier to read on 23 December, with the next-snow features the same day. Reviewed by tests, reading and DOM measurements in an emulated browser. Not judged by eye, not tried on a real phone or with a screen reader. |
 | Next snow | Built 2026-12-23. 51 runs of one coarse model, rule-of-thumb thresholds, not checked against observations. |
-| 3D map improvements | Built on a branch, not merged and not shipped. |
+| 3D map | Rebuilt 2026-12-23 (push 3). Tested by automated tests and by reading an emulated browser. Colours never seen; not tried on a real phone; smoothness and real full screen untested ([limits](docs/STATUS.md#what-is-not-verified)). |
 | Trip planner | Built on unverified assumptions (flight times, buffers). The route list was not audited against timetables. Rail times are missing. 57 road routes carry a winter-check note. |
 
 More detail: [docs/STATUS.md](docs/STATUS.md), [docs/ROADMAP.md](docs/ROADMAP.md).

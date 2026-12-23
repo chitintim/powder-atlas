@@ -67,6 +67,13 @@ Not run by CI, but run these after you generate data:
 - `npm --prefix web run check-consistency` checks that the files agree: the same figure for the same resort and day in
   the index, the resort files, the run files and `summary.json`, and every stretch against its own days.
 
+**The 3D map is tested without looking at it.** Colour steps are held to computed contrast numbers in both themes
+(`web/src/lib/mapFeatures.test.ts`); every "Show me round" view is checked against the committed zone images of all
+resorts (`web/src/lib/mapTourResorts.test.ts`); where the safety notices sit is checked in
+`web/src/views/mapNotices.test.ts`. If you rebuild zone rasters or change the ramp, run these. On the development
+server only, the open map is on `window.__paMap` for reading layers and camera from the console. None of this shows
+that it looks good; a person still has to look.
+
 `web/src/testing/fixtures/summary-2026-12-23.json` is a frozen copy of real output, used by tests. Do not regenerate
 it to make a test pass; tests read their expected values from it. The development sample data comes from
 `npm --prefix web run sample-data` and is invented.

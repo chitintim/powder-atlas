@@ -1,6 +1,6 @@
 # Safety and risk
 
-Status: draft, 2026-11-30; section 6 gained rules for the run figures on 2026-12-23. Implements decision D10 and the repository's
+Status: draft, 2026-11-30; section 6 gained rules for the run figures on 2026-12-23, and section 5 rules for the 3D map the same day. Implements decision D10 and the repository's
 "Safety" rules. Avalanche content is information with disclaimers and a link to
 the official bulletin, never go or no-go advice. Where we have no bulletin
 source, we say so.
@@ -143,6 +143,25 @@ Switzerland (SLF) and other services are not in v0. A person checks the uncertai
 - Per-run slopes are plain numbers; nothing flips at 30 degrees. Nothing is
   called ATES (research 05 §0 item 8). Run difficulty and grooming come from
   OpenStreetMap and are not safety information (research 06 §C6 item 7).
+
+### 3D map rules the site follows (2026-12-23)
+
+Code: `web/src/views/terrainSection.ts`, `web/src/lib/{cartography,mapReadout,mapTour}.ts`; tests:
+`web/src/views/mapNotices.test.ts`, `web/src/lib/mapTourResorts.test.ts`.
+
+- A line under the map, outside any closed section, says: "A model of snow quality: 3 height bands, 8 facings, from
+  one weather-grid square, not slope by slope. It says nothing about avalanche conditions, closures or whether terrain
+  is controlled." The standing disclaimer stays under the map.
+- A tapped patch is described as a patch: "This describes the whole patch, not this exact spot. Off-piste terrain is
+  not assessed." Where less snow lies on the ground than the powder modelled, the card and legend say so.
+- The second view is "modelled powder", never "snow depth". Its legend says it includes snow moved by wind and is not
+  an avalanche assessment.
+- The slope-angle key and "Terrain steepness. Not a hazard rating." sit directly under the map while the layer is on.
+- Full screen pins "Powder quality only. Not a safety rating and not avalanche information." with the official
+  bulletin link, or says none is listed. The full standing disclaimer is not repeated inside full screen.
+- "Show me round" is not a route and not a ranking: views go round in geographic order and are chosen from terrain
+  only, never from scores. It never starts by itself and is off while the slope-angle layer is on.
+- No wind-affected, loaded or lee terrain is marked on the map. No lift or run is called open or closed.
 
 ## 6. Our own indices
 

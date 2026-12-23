@@ -14,9 +14,33 @@ checked twice, on quiet stretches, with little snow to check. The first real tes
 rule, failed: a constant 10:1 beats it on the Swiss measured data. Most of the work below is about finding out how
 good the numbers are, and making them better where they are not.
 
-## Done on 2026-12-23 (push 2 of 3)
+## Done on 2026-12-23: one round in three pushes
 
-"When is the next snow?". It goes live with the first `Site` run after it is pushed. Checked by tests, a review and a
+The aim was a site that is easier to read, shows more, and works from more places, at no cost. Push 1 cut and calmed
+the pages and added departure cities. Push 2 answered "when is the next snow?". Push 3 rebuilt the 3D map.
+
+### Push 1 of 3: "Easier to read, and leave from anywhere"
+
+Live. Checked by tests, four reviews and reading the running page as text and
+numbers in an emulated browser. Nothing judged by eye. Details and limits: [STATUS.md](STATUS.md).
+
+- **Easier to read:** teal for things you can tap, blue only for the score, purple wind, small type 13/15/17 px, score
+  as a tile with its word and a legend line. Shorter Home, Week ahead, Resort and Trips pages; resort sections closed
+  by default, avalanche always open.
+- **Honest snow wording:** new snow is named as the model's mid-mountain figure for the 24 hours to 09:00, marked
+  "forecast" until then; pipeline headlines say when powder is not fresh and name the height.
+- **Trips:** 76 departure cities with a searchable picker and a guess from the device time zone; a table of listed
+  nonstops read from Wikipedia; a new flight-time formula with its measured error; prefilled Google Flights and
+  Skyscanner searches. No prices or timetables.
+- **Resort facts and official links**, **Share** text with the forecast time, and a **"Was this right?"** link.
+
+Also the same day:
+
+- **Scheduled refresh.** The `Site` workflow runs four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes, and can still be run by hand. Cost: none (standard GitHub-hosted runners are free for public repositories; about 3,000 of the free 10,000 weighted Open-Meteo calls a day, non-commercial use only). When a runner gets no forecast, up to two more new runners try; if none can, the new site code is published over the live data. The run is then marked failed or green with a warning (rules in [03 §8](design/03_data_architecture.md)). Added 2026-12-23; the schedule and the fallback path are not yet observed.
+
+### Push 2 of 3: "When is the next snow?"
+
+Live. Checked by tests, a review and a
 run through the running page; nothing judged by eye, nothing compared with observed snow. Details and limits:
 [STATUS.md](STATUS.md).
 
@@ -42,24 +66,30 @@ Cut from the first design of this push, after review:
 - **Run-based amounts in list rows and map popups.** An amount needs its window, its share and the main forecast
   beside it, and a row has no room.
 
-## Done on 2026-12-23 (push 1 of 3)
+### Push 3 of 3: "The mountain in 3D"
 
-"Easier to read, and leave from anywhere". Checked by tests, four reviews and reading the running page as text and
-numbers in an emulated browser. Nothing judged by eye. Details and limits: [STATUS.md](STATUS.md).
+Done on 2026-12-23 (push 3 of 3). It goes live with the first `Site` run after it is pushed. Checked by tests, two
+reviews and an emulated browser; the colours have never been seen. Details and limits: [STATUS.md](STATUS.md).
 
-- **Easier to read:** teal for things you can tap, blue only for the score, purple wind, small type 13/15/17 px, score
-  as a tile with its word and a legend line. Shorter Home, Week ahead, Resort and Trips pages; resort sections closed
-  by default, avalanche always open.
-- **Honest snow wording:** new snow is named as the model's mid-mountain figure for the 24 hours to 09:00, marked
-  "forecast" until then; pipeline headlines say when powder is not fresh and name the height.
-- **Trips:** 76 departure cities with a searchable picker and a guess from the device time zone; a table of listed
-  nonstops read from Wikipedia; a new flight-time formula with its measured error; prefilled Google Flights and
-  Skyscanner searches. No prices or timetables.
-- **Resort facts and official links**, **Share** text with the forecast time, and a **"Was this right?"** link.
+- **Readable powder map:** shading drawn over the patches; a blue ramp where the highest score is the most visible step
+  (darker in light theme, brighter in dark), held to contrast numbers in tests; a line under the map saying what it is.
+- **Tap a patch** for a card. **Score or modelled powder** (never "snow depth"). **Previous, next and Play** through the
+  days, sharing the page's chosen day.
+- **Run and lift names**, three lift styles (OpenStreetMap; nothing about open or closed), a model wind line.
+- **"Show me round":** a camera move round the sides of the mountain in geographic order with captions. Not a route or
+  a ranking. Off with the slope-angle layer on, never starts by itself, steps by hand under reduced motion.
+- **Sturdier and lighter:** pixel ratio capped at 2, a flatter camera on phones, the camera kept near the resort,
+  backup terrain only after several failures close together, even shading when the sun is down.
 
-Also the same day:
+Not built:
 
-- **Scheduled refresh.** The `Site` workflow runs four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes, and can still be run by hand. Cost: none (standard GitHub-hosted runners are free for public repositories; about 3,000 of the free 10,000 weighted Open-Meteo calls a day, non-commercial use only). When a runner gets no forecast, up to two more new runners try; if none can, the new site code is published over the live data. The run is then marked failed or green with a warning (rules in [03 §8](design/03_data_architecture.md)). Added 2026-12-23; the schedule and the fallback path are not yet observed.
+- **Freezing-level stripe and height-band lines.** Not in this push. The level is a free-air model estimate that needs
+  careful wording, a stripe's width changes with steepness, and labelled lines need a pipeline change.
+- **A flat map without WebGL.** A second map to build and keep correct; the list and table already give the scores.
+- **Share this view.** Cut this round.
+- **A globe.** Japan, France and Utah cannot all face the viewer, so it hides resorts.
+- **Cast shadows.** A large job; see Later.
+- **Any marking of wind-affected terrain.** Highlighting lee or loaded slopes reads as avalanche advice.
 
 ## Done on 2026-12-22
 
@@ -112,13 +142,6 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 - CI with all dependency groups, a skip allow-list and a duplicate test-name guard; `check-dist`, `validate-data`;
   the manual `Site` workflow.
 
-## Next: push 3, "The mountain in 3D"
-
-Built on a branch, not merged: readable powder colours, controls under the map, tap anywhere for a card, a modelled
-powder view (never called snow depth), stepping through the days, wind, lift types, run and lift names, and a look
-round the mountain. Not judged by eye, and phone performance is not measured. Why: the map is the least readable part
-of the resort page.
-
 ## Now (this month, the season is starting)
 
 - **Check "next snow" against what fell.** Save a week of cards and compare them with observations, then the
@@ -129,9 +152,8 @@ of the resort page.
 - **Have a skier read the wording.** Verdicts, score words and "what might spoil the skiing" were written without one. FIRST_TASKS task 18.
 - **Validate the Japan and Utah thin-cover threshold** (5 cm of model-cell depth) against AMeDAS and SNOTEL snow depth. The Japanese scores rose on 21 December because a threshold fell, not because new evidence arrived. FIRST_TASKS task 16.
 - **Re-run the evaluation-05 experiment on the next storm cycle.** Note 06 recommends keeping the fixed 6.5 K/km lapse for now: the one gain (0.2 to 0.6 K in 17 to 19 hours) was too small.
-- **The 3D map specifically.** Whether the coloured patches line up with the terrain, the opacity,
-  the toolbar on a phone, dark mode and full screen have never been seen, only checked by reading the page.
-
+- **Look at the new 3D map on a real phone.** Colours, shading over the patches, whether patches line up with the
+  terrain, smoothness, touch and full screen have never been seen or felt. FIRST_TASKS tasks 27 and 28.
 - **Decide what the pipeline uses for density.** The rule blend is worse than a constant 10:1 on the Swiss measured
   labels (error about 30 against 26 kg/m³; a training-set median gives 25). Compare a constant, a climatological median
   by region, and a refit of one rule, with a small study, then change the pipeline. This is the largest known error in
@@ -201,15 +223,14 @@ of the resort page.
 
 Not built. Each has a reason.
 
-Cut on 23 December (the next-snow cuts are listed under push 2 above):
+Cut on 23 December (the next-snow and map cuts are listed under pushes 2 and 3 above):
 
 - **Offline use (service worker).** A cached page must never show an old bulletin or forecast as current, and that needs its own design.
 - **Calendar file for a powder day.** A calendar entry outlives the forecast it came from.
 - **"Since your last look".** Needs a stored snapshot and a rule for what counts as a real change, not forecast noise.
 - **Automatic webcam lists from OpenStreetMap.** Coverage was found for French resorts only, and several entries are wind stations; links are collected by hand instead.
 - **Globe with arcs from your city.** Arcs can read as real flight routes.
-- **Flat map fallback without WebGL.** A second map to build and keep correct; the list and table already give the scores.
-- Also cut: first-visit questions, share-this-view, and prices of any kind (no key-less source).
+- Also cut: first-visit questions, and prices of any kind (no key-less source).
 
 Still deferred from 22 December:
 
@@ -229,7 +250,8 @@ Still deferred from 22 December:
   would shape how fast a cell is skied out. Needs ideas and some diary data before any model.
 - **Cast shadows and off-piste zones in 3D.** Today a slope in shade still receives "direct" sun in the model, and the
   3D map lights terrain by sun position only. Terrain-aware shading would fix both. Off-piste and ski-touring
-  zones are tagged in OpenSkiMap but are behind a switch in the default list.
+  routes tagged in OpenSkiMap stay behind a switch, and the map does not assess off-piste terrain. Any off-piste zones
+  need their own safety review first.
 - **A second reference slope** (35 degrees) and slope-normal depth. Today depth is vertical on a 30 degree slope.
 - **Trip planner, owner decisions.** Any bring-your-own-key mode (which provider), departure-hint data (an OpenSky
   account), affiliate links (these may breach Open-Meteo's non-commercial terms). Excluded: scraped or resold
