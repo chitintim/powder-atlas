@@ -40,7 +40,7 @@ const INDEX: SlopeIndex = { schema_version: 1, attribution: { 'mapterhorn z12': 
 async function setup(slope: SlopeIndex | null | 'reject' | 'none') {
   document.body.innerHTML = '';
   const setSlopeOverlay = vi.fn();
-  const handle: TerrainMapHandle = { setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay, setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy: vi.fn() };
+  const handle: TerrainMapHandle = { getCamera: vi.fn(() => ({ center: [0, 0] as [number, number], zoom: 13, bearing: 10, pitch: 50 })), setCamera: vi.fn(), stopCamera: vi.fn(), setMarker: vi.fn(), setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay, setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy: vi.fn() };
   const create = vi.fn(() => handle);
   const slopeIndex = vi.fn(async () => {
     if (slope === 'reject') throw new Error('network');

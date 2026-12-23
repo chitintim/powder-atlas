@@ -12,8 +12,8 @@
  */
 import { ASPECTS, BAND_KEYS, type Aspect, type BandKey, type Cell, type ImageCorners } from '../data/types';
 import { BAND_LABELS, readScore } from './classes';
+import { depthStep, MAP_NO_VALUE, MAP_RAMP, rampColour } from './mapRamp';
 import { scoreStep } from './scoreScale';
-import { UNKNOWN_COLOR } from './terrainRuns';
 import { facing } from './verdict';
 
 export const ZONE_CODE_COUNT = BAND_KEYS.length * ASPECTS.length;
@@ -35,18 +35,26 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** What the patches show: the score, or the modelled powder depth. */
+export type ZoneView = 'score' | 'depth';
+
 /**
  * Colour table for one day: 25 RGBA entries (index = class code; entry 0 is transparent).
- * A code whose cell is missing gets the neutral grey. Colours are the five-step score scale only.
+ * A code whose cell (or whose depth) is missing gets the neutral grey. Colours are the five map steps only.
  */
-export function buildZoneLut(cells: readonly Cell[]): Uint8ClampedArray {
+export function buildZoneLut(cells: readonly Cell[], view: ZoneView = 'score'): Uint8ClampedArray {
   const lut = new Uint8ClampedArray((ZONE_CODE_COUNT + 1) * 4);
   const byKey = new Map(cells.map((c) => [`${c.band}/${c.aspect}`, c]));
-  const grey = hexToRgb(UNKNOWN_COLOR);
   for (let code = 1; code <= ZONE_CODE_COUNT; code++) {
     const z = decodeZoneCode(code) as { band: BandKey; aspect: Aspect };
     const cell = byKey.get(`${z.band}/${z.aspect}`);
-    const [r, g, b] = cell ? hexToRgb(scoreStep(cell.score).fill) : grey;
+    let colour = MAP_NO_VALUE;
+    if (cell) {
+      const step = view === 'depth' ? depthStep(cell.powder_depth_cm) : -1;
+      if (view === 'score') colour = rampColour(cell.score);
+      else if (step >= 0) colour = MAP_RAMP[step] as string;
+    }
+    const [r, g, b] = hexToRgb(colour);
     lut.set([r, g, b, 255], code * 4);
   }
   return lut;

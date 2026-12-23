@@ -1,2 +1,5 @@
 /* The map library's own buttons are 29 px as shipped; make them a full touch target. Tokens only. */
 .map .maplibregl-ctrl-group button { width: var(--tap); height: var(--tap); }
+.terrain-map .maplibregl-ctrl-group button { width: var(--tap); height: var(--tap); }
+.terrain-map .maplibregl-ctrl-attrib-button { width: var(--tap); height: var(--tap); background-position: center; background-repeat: no-repeat; }
+.terrain-map .maplibregl-ctrl-attrib.maplibregl-compact { min-height: var(--tap); padding-right: var(--tap); }

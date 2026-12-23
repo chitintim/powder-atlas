@@ -142,7 +142,9 @@ describe('layer order and terrain', () => {
     handle.setSlopeOverlay({ url: 'http://x/slope.png', coordinates: CORNERS as never });
     const order = ids();
     const at = (id: string) => order.indexOf(id);
-    expect(order.slice(0, 5)).toEqual(['background', 'highway_minor', 'color-relief', 'hillshade', 'zones']);
+    expect(order.slice(0, 5)).toEqual(['background', 'highway_minor', 'color-relief', 'zones', 'hillshade']);
+    expect(at('hillshade')).toBeGreaterThan(at('zones'));
+    expect(at('hillshade')).toBeLessThan(at('slope-overlay'));
     expect(at('label_village')).toBeGreaterThan(-1);
     // the layers drawn under place names come before the first symbol of the basemap
     expect(at('zones')).toBeLessThan(at('highway-name-minor'));
@@ -180,6 +182,23 @@ describe('layer order and terrain', () => {
     expect(fake.layout.has('label_village.visibility')).toBe(false);
     expect(fake.paint.get('highway_minor.line-opacity')).toBe(0.3);
   });
+
+  it('turns the elevation tint off while the powder patches show, and back on without them', async () => {
+    const { handle, fake } = await create();
+    handle.setZoneImage({ url: 'data:image/png;a', coordinates: CORNERS as never });
+    expect(fake.paint.get('color-relief.color-relief-opacity')).toBe(0);
+    handle.setZoneImage(null);
+    expect(fake.paint.get('color-relief.color-relief-opacity')).toBe(0.4);
+  });
+
+  it('caps the pixel ratio and draws the three kinds of lift differently', async () => {
+    const { fake } = await create();
+    expect(fake.options.pixelRatio).toBeLessThanOrEqual(2);
+    const spec = (id: string) => fake.layers.find((l) => l.spec.id === id)!.spec as { filter: unknown; paint: Record<string, unknown> };
+    expect(spec('lifts-cable').filter).toEqual(['==', ['get', 'kind'], 'cable']);
+    expect(spec('lifts-drag').paint['line-dasharray']).toBeDefined();
+    expect(spec('lifts-line').paint['line-dasharray']).toBeUndefined();
+  });
 });
 
 describe('powder image', () => {
@@ -190,7 +209,7 @@ describe('powder image', () => {
     const l = fake.layers.find((x) => x.spec.id === 'zones')!.spec as { type: string; paint: Record<string, unknown> };
     expect(l.type).toBe('raster');
     expect(l.paint['raster-resampling']).toBe('nearest');
-    expect(l.paint['raster-opacity']).toBe(0.6);
+    expect(l.paint['raster-opacity']).toBe(0.75);
   });
 
   it('a new image for a new day updates the source in place: no new source, no new layer', async () => {
@@ -260,20 +279,16 @@ describe('runs and lifts', () => {
     expect(l('lifts-label').layout['symbol-placement']).toBe('line');
     expect(l('runs-label').layout['symbol-placement']).toBe('line');
     expect(l('runs-label').paint['text-halo-width']).toBeGreaterThanOrEqual(2);
-    expect(l('runs-label').minzoom).toBeGreaterThanOrEqual(13);
+    expect(l('runs-label').minzoom).toBeLessThanOrEqual(12);
   });
 });
 
 describe('pointer and camera', () => {
-  it('reports the ground position on move and on a click that misses every run', async () => {
+  it('reports the ground position of a click that misses every run', async () => {
     const { fake, onPointer } = await create();
     const ev = { point: { x: 5, y: 5 }, lngLat: { lng: 1.5, lat: 2.5 } };
-    for (const fn of fake.handlers.get('mousemove') ?? []) fn(ev);
-    expect(onPointer).toHaveBeenLastCalledWith({ lon: 1.5, lat: 2.5, pinned: false });
     for (const fn of fake.handlers.get('click') ?? []) fn(ev);
-    expect(onPointer).toHaveBeenLastCalledWith({ lon: 1.5, lat: 2.5, pinned: true });
-    for (const fn of fake.handlers.get('mouseout') ?? []) fn();
-    expect(onPointer).toHaveBeenLastCalledWith(null);
+    expect(onPointer).toHaveBeenLastCalledWith({ lon: 1.5, lat: 2.5, pinned: true, elevation: null });
   });
 
   it('a viewpoint keeps the resort centred and changes bearing and pitch', async () => {

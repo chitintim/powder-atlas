@@ -6,6 +6,9 @@
 .terrain-map { height: clamp(22.5rem, 70vh, 47.5rem); border-radius: var(--r-surface); overflow: hidden; background: var(--color-tint); }
 .legend-unknown { border-style: dashed; border-width: 2px; }
 .legend-lift { border: 0; border-top: 3px solid var(--color-text); border-radius: 0; height: 0; width: var(--sp-5); background: none; align-self: center; }
+.legend-lift-cable { border-top-width: 6px; }
+.legend-lift-chair { border-top-width: 2px; }
+.legend-lift-drag { border-top-style: dashed; }
 .terrain-legend { margin-bottom: var(--sp-4); }
 .terrain-filters { border: 0; padding: 0; margin: var(--sp-4) 0; min-width: 0; }
 .terrain-filters legend { font-weight: var(--fw-strong); padding: 0; margin-bottom: var(--sp-1); }

@@ -52,7 +52,7 @@ function fakeMap(): FakeMap {
   const focus = vi.fn();
   const sun = vi.fn();
   const destroy = vi.fn();
-  const handle: TerrainMapHandle = { setRuns: runs, setSelected: selected, focusRun: focus, setSun: sun, setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy };
+  const handle: TerrainMapHandle = { getCamera: vi.fn(() => ({ center: [0, 0] as [number, number], zoom: 13, bearing: 10, pitch: 50 })), setCamera: vi.fn(), stopCamera: vi.fn(), setMarker: vi.fn(), setRuns: runs, setSelected: selected, focusRun: focus, setSun: sun, setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy };
   let opts: TerrainMapOptions | null = null;
   const create = vi.fn((_el: HTMLElement, o: TerrainMapOptions) => {
     opts = o;
@@ -64,7 +64,7 @@ function fakeMap(): FakeMap {
 function deps(over: Partial<TerrainDeps> = {}, fake: FakeMap = fakeMap()): { deps: Partial<TerrainDeps>; fake: FakeMap } {
   return {
     fake,
-    deps: { webgl2: () => true, loadMap: async () => ({ createTerrainMap: fake.create as unknown as CreateTerrainMap }), now: () => new Date('2026-11-30T01:20:00Z'), reducedMotion: () => false, ...over },
+    deps: { webgl2: () => true, loadMap: async () => ({ createTerrainMap: fake.create as unknown as CreateTerrainMap }), now: () => new Date('2026-11-30T01:20:00Z'), reducedMotion: () => false, resortFile: async () => null, ...over },
   };
 }
 

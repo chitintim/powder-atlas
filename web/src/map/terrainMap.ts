@@ -5,17 +5,16 @@
  * Loaded lazily (dynamic import) after the visitor asks for the 3D view. It shares the
  * MapLibre chunk with the home map.
  */
-import { GeoJSONSource, ImageSource, Map as MapLibreMap, NavigationControl, ScaleControl } from 'maplibre-gl';
+import { GeoJSONSource, ImageSource, Map as MapLibreMap, Marker, NavigationControl, ScaleControl } from 'maplibre-gl';
 import { basemapStyleUrl, RUNS_ATTRIBUTION, type DemSource } from '../config/sources';
 import { createDemFailover } from '../lib/demFailover';
 import { basemapMute, liftStations, reliefStops } from '../lib/cartography';
-import type { RunColourMode } from '../lib/mapPrefs';
 import { ZONE_DEFAULT_OPACITY } from '../lib/zoneConstants';
 import { SLOPE_LAYER_OPACITY, type SlopeOverlaySpec } from '../lib/slopeOverlay';
 import { hillshadeLight, type SunPosition } from '../lib/solar';
 import { stepColorExpression, UNKNOWN_COLOR } from '../lib/terrainRuns';
 import { prefersDark } from './createMap';
-import type { MapStatus, TerrainMapHandle, TerrainMapOptions, ZoneImageSpec } from './terrainMapTypes';
+import type { MapRunColour, MapStatus, TerrainMapHandle, TerrainMapOptions, ZoneImageSpec } from './terrainMapTypes';
 
 type AddLayer = Parameters<MapLibreMap['addLayer']>[0];
 const layer = (spec: unknown): AddLayer => spec as AddLayer;
@@ -25,6 +24,8 @@ const expr = (e: unknown): Expr => e as Expr;
 export const TERRAIN_EXAGGERATION = 1.3;
 /** The shading and colour tint read the 'dem' source; the 3D terrain reads its own copy of the same tiles, so MapLibre does not warn about one source doing both jobs. */
 export const DEM_SOURCE = 'dem';
+/** Names appear from the first view of every resort (the widest opens at about zoom 12). */
+export const LABEL_MINZOOM = 11.5;
 export const TERRAIN_SOURCE = 'dem-terrain';
 /** Plain words for the gesture hint MapLibre shows when a finger or the wheel is used on the page instead of the map. */
 export const GESTURE_HINTS: Record<string, string> = {
@@ -33,21 +34,36 @@ export const GESTURE_HINTS: Record<string, string> = {
   'CooperativeGesturesHandler.MobileHelp': 'Use two fingers to move the map',
 };
 export const MAX_PITCH = 75;
+/** On a phone a flatter limit: looking along the horizon asks for far more tiles than a small screen can show. */
+export const MAX_PITCH_PHONE = 65;
+export const MAX_PIXEL_RATIO = 2;
+export const RELIEF_OPACITY = 0.4;
+/** Neutral line colour for runs while the patches show something other than score. */
+export const PLAIN_RUN_COLOUR = '#4a5568';
 const FONT = ['Noto Sans Regular'];
 const RUN_LAYERS = ['runs-line', 'runs-unknown'];
 const SELECTED_LAYERS = ['runs-sel-halo', 'runs-sel-casing', 'runs-sel-line'];
 const RUN_GROUP = ['runs-halo', 'runs-casing', 'runs-line', 'runs-unknown', 'runs-sel-halo', 'runs-sel-casing', 'runs-sel-line', 'runs-label'];
-const LIFT_GROUP = ['lifts-casing', 'lifts-line', 'lifts-stations', 'lifts-label'];
+const LIFT_LINES = ['lifts-line', 'lifts-cable', 'lifts-drag'];
+const LIFT_GROUP = ['lifts-casing', ...LIFT_LINES, 'lifts-stations', 'lifts-label'];
 const WIDTH = (a: number, b: number, c: number) => ['interpolate', ['linear'], ['zoom'], 11, a, 14, b, 17, c];
 
+/**
+ * Shading from the sun. With the sun below the horizon there is no true direction, so the relief is lit evenly from the
+ * north-west (the map-maker's habit) and more softly; the page says the sun is down. The shading sits over the powder
+ * patches, so its highlights and shadows are part transparent: the patch colour stays readable.
+ */
 function hillshadePaint(sun: SunPosition): Record<string, unknown> {
-  const light = hillshadeLight(sun);
+  const light = sun.elevation > 0 ? hillshadeLight(sun) : { direction: 315, altitude: 45 };
   return {
     'hillshade-method': 'basic',
     'hillshade-illumination-anchor': 'map',
     'hillshade-illumination-direction': light.direction,
     'hillshade-illumination-altitude': Math.max(2, light.altitude),
-    'hillshade-exaggeration': 0.6,
+    'hillshade-exaggeration': sun.elevation > 0 ? 0.6 : 0.4,
+    'hillshade-highlight-color': 'rgba(255, 255, 255, 0.35)',
+    'hillshade-shadow-color': 'rgba(12, 20, 40, 0.5)',
+    'hillshade-accent-color': 'rgba(12, 20, 40, 0.3)',
   };
 }
 
@@ -62,7 +78,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   const map = new MapLibreMap({
     container,
     style: basemapStyleUrl(dark),
-    maxPitch: MAX_PITCH,
+    maxPitch: typeof matchMedia === 'function' && matchMedia('(max-width: 47.99rem)').matches ? MAX_PITCH_PHONE : MAX_PITCH,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
+    ...(opts.maxBounds ? { maxBounds: opts.maxBounds } : {}),
     // The page scrolls: on a phone one finger scrolls the page and two move the map.
     cooperativeGestures: true,
     locale: GESTURE_HINTS,
@@ -83,7 +101,8 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   let slope: SlopeOverlaySpec | null = null;
   let zone: ZoneImageSpec | null = null;
   let zoneOpacity = ZONE_DEFAULT_OPACITY;
-  let runColour: RunColourMode = opts.runColour ?? 'score';
+  let runColour: MapRunColour = opts.runColour ?? 'score';
+  let marker: Marker | null = null;
   const visible = { runs: opts.visibility?.runs ?? true, lifts: opts.visibility?.lifts ?? true };
   let selectedId: string | null = null;
   let destroyed = false;
@@ -94,10 +113,8 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     if (map.getLayer(l)) map.moveLayer(l, before);
   };
 
-  /** Layers that sit on the elevation data go under the powder image, so the image is never shaded away. */
-  function underlayBefore(): string | undefined {
-    return map.getLayer('zones') ? 'zones' : beforeId;
-  }
+  /** Bottom to top: elevation tint, powder image, hillshade, slope angle, lifts, runs. The shading is over the patches so the shape of the mountain shows through them. */
+  const firstOf = (...ids: string[]): string | undefined => ids.find((l) => map.getLayer(l)) ?? beforeId;
 
   function addRelief(): void {
     const stops = opts.elevations ? reliefStops(opts.elevations, dark) : null;
@@ -108,9 +125,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
           id: 'color-relief',
           type: 'color-relief',
           source: DEM_SOURCE,
-          paint: { 'color-relief-opacity': 0.4, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...stops.flat()] },
+          paint: { 'color-relief-opacity': map.getLayer('zones') ? 0 : RELIEF_OPACITY, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], ...stops.flat()] },
         }),
-        underlayBefore(),
+        firstOf('zones', 'hillshade', 'slope-overlay', 'lifts-casing'),
       );
     } catch {
       // A build without color-relief: the hillshade alone still shows the relief.
@@ -118,7 +135,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   }
 
   function addHillshade(): void {
-    map.addLayer(layer({ id: 'hillshade', type: 'hillshade', source: DEM_SOURCE, paint: hillshadePaint(sun) }), underlayBefore());
+    map.addLayer(layer({ id: 'hillshade', type: 'hillshade', source: DEM_SOURCE, paint: hillshadePaint(sun) }), firstOf('slope-overlay', 'lifts-casing'));
   }
 
   /** Quiet the basemap under the 3D view: no road, shield, POI or airport labels; faded road lines. Place names and water stay. */
@@ -145,6 +162,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     if (!zone) {
       if (map.getLayer('zones')) map.removeLayer('zones');
       if (map.getSource('zones')) map.removeSource('zones');
+      tintOpacity(RELIEF_OPACITY);
       return;
     }
     const existing = map.getSource('zones') as (ImageSource & { updateImage?: ImageSource['updateImage'] }) | undefined;
@@ -157,11 +175,15 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     map.addSource('zones', { type: 'image', url: zone.url, coordinates: zone.coordinates });
     map.addLayer(
       layer({ id: 'zones', type: 'raster', source: 'zones', paint: { 'raster-opacity': zoneOpacity, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }),
-      beforeId,
+      firstOf('hillshade', 'slope-overlay', 'lifts-casing'),
     );
-    // The elevation tint and hillshade belong under the powder image.
+    // The elevation tint would wash the patches out: it is off while they show.
     move('color-relief', 'zones');
-    move('hillshade', 'zones');
+    tintOpacity(0);
+  }
+
+  function tintOpacity(value: number): void {
+    if (map.getLayer('color-relief')) map.setPaintProperty('color-relief', 'color-relief-opacity', value);
   }
 
   /** Point the selection layers at `selectedId`. Safe to call only once the layers exist. */
@@ -176,7 +198,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   /** Runs by score (grey dashed for unknown) or by piste difficulty (one colour per run, white casing). */
   function applyRunColour(): void {
     const byScore = runColour === 'score';
-    const colour = byScore ? stepColorExpression() : ['get', 'diff'];
+    const colour = byScore ? stepColorExpression() : runColour === 'plain' ? PLAIN_RUN_COLOUR : ['get', 'diff'];
     if (map.getLayer('runs-line')) {
       map.setFilter('runs-line', byScore ? expr(['>=', ['get', 'step'], 0]) : null);
       map.setPaintProperty('runs-line', 'line-color', colour as never);
@@ -223,8 +245,12 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     syncZone();
 
     // Lifts: a white casing and a solid dark line, a station dot at each end.
-    map.addLayer(layer({ id: 'lifts-casing', type: 'line', source: 'lifts', layout: round, paint: { 'line-color': '#ffffff', 'line-opacity': 0.85, 'line-width': WIDTH(2.6, 3.8, 5.4) } }));
-    map.addLayer(layer({ id: 'lifts-line', type: 'line', source: 'lifts', layout: round, paint: { 'line-color': '#141b26', 'line-width': WIDTH(1, 1.6, 2.4) } }));
+    map.addLayer(layer({ id: 'lifts-casing', type: 'line', source: 'lifts', layout: round, paint: { 'line-color': '#ffffff', 'line-opacity': 0.85, 'line-width': WIDTH(4.2, 6, 8.4) } }));
+    // Three kinds, told apart by shape and weight, not colour: cabins thick, chairs thin, drags dashed.
+    const kind = ['get', 'kind'];
+    map.addLayer(layer({ id: 'lifts-line', type: 'line', source: 'lifts', filter: ['match', kind, ['cable', 'drag'], false, true], layout: round, paint: { 'line-color': '#141b26', 'line-width': WIDTH(1, 1.6, 2.4) } }));
+    map.addLayer(layer({ id: 'lifts-cable', type: 'line', source: 'lifts', filter: ['==', kind, 'cable'], layout: round, paint: { 'line-color': '#141b26', 'line-width': WIDTH(2.6, 3.8, 5.4) } }));
+    map.addLayer(layer({ id: 'lifts-drag', type: 'line', source: 'lifts', filter: ['==', kind, 'drag'], paint: { 'line-color': '#141b26', 'line-width': WIDTH(1.2, 2, 3), 'line-dasharray': [1.5, 1.5] } }));
     map.addLayer(
       layer({
         id: 'lifts-stations',
@@ -251,9 +277,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
         id: 'lifts-label',
         type: 'symbol',
         source: 'lifts',
-        minzoom: 13.5,
+        minzoom: LABEL_MINZOOM,
         filter: ['!=', ['get', 'name'], ''],
-        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 11.5, 'text-letter-spacing': 0.04 },
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-letter-spacing': 0.04, 'symbol-spacing': 400, 'text-max-angle': 60 },
         paint: textPaint,
       }),
     );
@@ -262,9 +288,10 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
         id: 'runs-label',
         type: 'symbol',
         source: 'runs',
-        minzoom: 14,
+        minzoom: LABEL_MINZOOM,
         filter: ['!=', ['get', 'name'], ''],
-        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 12, 17, 15], 'symbol-spacing': 320 },
+        // Longer runs first; MapLibre drops a name that would overlap another.
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 11.5, 14, 12.5, 17, 15], 'symbol-spacing': 320, 'text-max-angle': 60, 'symbol-sort-key': ['-', 0, ['get', 'len']] },
         paint: textPaint,
       }),
     );
@@ -276,20 +303,29 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
 
     map.on('click', (e) => {
       const pad = 9;
-      const hits = map.queryRenderedFeatures(
-        [
-          [e.point.x - pad, e.point.y - pad],
-          [e.point.x + pad, e.point.y + pad],
-        ],
-        { layers: RUN_LAYERS.filter((l) => map.getLayer(l) && visible.runs) },
-      );
-      const id = hits[0]?.properties?.id;
-      if (typeof id === 'string' && id) opts.onRunClick(id);
-      else opts.onPointer?.({ lon: e.lngLat.lng, lat: e.lngLat.lat, pinned: true });
+      const box: [[number, number], [number, number]] = [
+        [e.point.x - pad, e.point.y - pad],
+        [e.point.x + pad, e.point.y + pad],
+      ];
+      const hit = (ids: readonly string[], on: boolean) => {
+        const layers = on ? ids.filter((l) => map.getLayer(l)) : [];
+        return layers.length > 0 ? map.queryRenderedFeatures(box, { layers })[0]?.properties : undefined;
+      };
+      const runId = hit(RUN_LAYERS, visible.runs)?.id;
+      const lift = runId ? undefined : hit(LIFT_LINES, visible.lifts);
+      if (typeof runId === 'string' && runId) opts.onRunClick(runId);
+      // The map gives the height as drawn, stretched: undo the stretch.
+      const drawn = map.queryTerrainElevation?.(e.lngLat) ?? null;
+      opts.onPointer?.({
+        lon: e.lngLat.lng,
+        lat: e.lngLat.lat,
+        pinned: true,
+        elevation: drawn === null ? null : drawn / TERRAIN_EXAGGERATION,
+        ...(typeof runId === 'string' && runId ? { runId } : {}),
+        ...(lift ? { lift: { name: String(lift.name ?? ''), aerialway: String(lift.aerialway ?? '') } } : {}),
+      });
     });
-    map.on('mousemove', (e) => opts.onPointer?.({ lon: e.lngLat.lng, lat: e.lngLat.lat, pinned: false }));
-    map.on('mouseout', () => opts.onPointer?.(null));
-    for (const l of RUN_LAYERS) {
+    for (const l of [...RUN_LAYERS, ...LIFT_LINES]) {
       map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer'));
       map.on('mouseleave', l, () => (map.getCanvas().style.cursor = ''));
     }
@@ -335,16 +371,19 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     try {
       setup();
       loaded = true;
+      opts.onBearing?.(map.getBearing());
       say({ kind: 'ready' });
     } catch {
       say({ kind: 'error', message: 'The 3D map could not be set up in this browser.' });
     }
   });
 
+  map.on('rotate', () => opts.onBearing?.(map.getBearing()));
+
   map.on('error', (e) => {
     const sourceId = (e as { sourceId?: string }).sourceId;
     // Tile errors from either copy of the elevation tiles count towards the same fallback.
-    const next = failover.onError(sourceId === TERRAIN_SOURCE ? DEM_SOURCE : sourceId);
+    const next = failover.onError(sourceId === TERRAIN_SOURCE ? DEM_SOURCE : sourceId, (e as { error?: { status?: number } }).error?.status);
     if (next) {
       if (loaded) switchDem(next);
       return;
@@ -415,9 +454,24 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       visible[which] = on;
       if (loaded) applyVisibility();
     },
-    setView(bearing, pitch) {
+    setView(bearing, pitch, ms) {
       if (!loaded) return;
-      map.easeTo({ ...home(), bearing, pitch, ...dur() });
+      map.easeTo({ ...home(), bearing, pitch, ...(opts.reducedMotion ? { duration: 0 } : { duration: ms ?? 900 }) });
+    },
+    getCamera() {
+      if (!loaded) return null;
+      const c = map.getCenter();
+      return { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+    },
+    setCamera(camera) {
+      if (loaded) map.easeTo({ ...camera, ...dur() });
+    },
+    stopCamera() {
+      if (loaded) map.stop();
+    },
+    setMarker(point) {
+      marker?.remove();
+      marker = point ? new Marker({ color: '#141b26' }).setLngLat(point).addTo(map) : null;
     },
     resetCamera() {
       if (cam.kind === 'bounds') map.fitBounds(cam.bounds, fitOptions({ padding: 40, pitch: cam.pitch, bearing: 0 }));

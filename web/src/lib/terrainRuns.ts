@@ -6,6 +6,8 @@
 import type { BandKey, Cell, Feature, FeatureCollection, LineStringGeometry, LiftFeature, RunFeature, RunProperties, TerrainIndexEntry } from '../data/types';
 import { BAND_LABELS, CLASS_LABELS } from './classes';
 import { difficultyColour, type PisteScheme } from './cartography';
+import { liftKind, type LiftKind } from './liftKinds';
+import { MAP_RAMP } from './mapRamp';
 import { getPrefs } from './prefs';
 import { SCORE_STEPS, scoreStep } from './scoreScale';
 import { fmtLength, mToFt } from './units';
@@ -110,6 +112,8 @@ export interface StyledRunProps {
   step: number;
   /** Piste colour for the run's difficulty in the resort's region (used when runs are coloured by difficulty). */
   diff: string;
+  /** Length in metres (0 when unknown): longer runs get their name drawn first. */
+  len: number;
 }
 export type StyledRun = Feature<LineStringGeometry, StyledRunProps>;
 export type StyledRuns = FeatureCollection<StyledRun>;
@@ -123,7 +127,7 @@ export function styleRuns(runs: readonly RunFeature[], cells: readonly Cell[], s
       return {
         type: 'Feature',
         geometry: r.geometry,
-        properties: { id: r.properties.id, name: r.properties.name?.trim() ?? '', score: cell ? cell.score : -1, step: stepIndex(cell ? cell.score : null), diff: difficultyColour(scheme, difficultyKey(r.properties)).hex },
+        properties: { id: r.properties.id, name: r.properties.name?.trim() ?? '', score: cell ? cell.score : -1, step: stepIndex(cell ? cell.score : null), diff: difficultyColour(scheme, difficultyKey(r.properties)).hex, len: r.properties.length_m ?? 0 },
       };
     }),
   };
@@ -131,7 +135,7 @@ export function styleRuns(runs: readonly RunFeature[], cells: readonly Cell[], s
 
 export const UNKNOWN_COLOR = '#8a919b';
 export const UNKNOWN_LABEL = 'Flat or no clear facing (no score)';
-export const STEP_COLORS: readonly string[] = SCORE_STEPS.map((s) => s.fill);
+export const STEP_COLORS: readonly string[] = MAP_RAMP;
 
 /** MapLibre expression: colour by the `step` property, grey for -1. */
 export function stepColorExpression(): unknown[] {
@@ -142,6 +146,7 @@ export interface StyledLiftProps {
   id: string;
   name: string;
   aerialway: string;
+  kind: LiftKind;
 }
 export type StyledLifts = FeatureCollection<Feature<LineStringGeometry, StyledLiftProps>>;
 
@@ -152,7 +157,7 @@ export function liftCollection(lifts: readonly LiftFeature[]): StyledLifts {
     features: lifts.map((l) => ({
       type: 'Feature',
       geometry: l.geometry,
-      properties: { id: l.properties.id, name: l.properties.name?.trim() ?? '', aerialway: l.properties.aerialway ?? '' },
+      properties: { id: l.properties.id, name: l.properties.name?.trim() ?? '', aerialway: l.properties.aerialway ?? '', kind: liftKind(l.properties.aerialway) },
     })),
   };
 }
@@ -171,6 +176,17 @@ export function initialCamera(entry: TerrainIndexEntry | null | undefined, resor
   if (entry?.camera) return { kind: 'camera', ...entry.camera };
   if (entry?.bbox) return { kind: 'bounds', bounds: entry.bbox, pitch: DEFAULT_PITCH };
   return { kind: 'center', center: [resort.lon, resort.lat], zoom: 13, pitch: DEFAULT_PITCH };
+}
+
+/**
+ * The box the camera may move in: the resort's box (or its point) with plenty of room around it, so a visitor cannot
+ * wander off to the other side of the country and pull in tiles for it.
+ */
+export function cameraLimits(bbox: [number, number, number, number] | null | undefined, resort: { lat: number; lon: number }): [number, number, number, number] {
+  const [w, s, e, n] = bbox ?? [resort.lon, resort.lat, resort.lon, resort.lat];
+  const dx = Math.max(0.3, e - w);
+  const dy = Math.max(0.2, n - s);
+  return [w - dx, s - dy, e + dx, n + dy];
 }
 
 export function lineBounds(geometry: LineStringGeometry): [number, number, number, number] | null {
