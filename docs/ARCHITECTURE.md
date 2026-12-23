@@ -154,9 +154,9 @@ npm --prefix web run dev                      # the site at http://localhost:517
 
 Add `--offline` to each (and `--allow-stale` to the pipeline) to rebuild from the cache without any network.
 `fetch.run` alone only fills the cache. The logistics file is not part of a refresh: it is committed, and
-`logistics.build` runs only when a resort or gateway changes. The manual workflow `.github/workflows/site.yml`
-does the same steps in CI in the same order (avalanche, forecast, ensemble, data check, `npm run build`, `check-dist`; the ensemble step may fail without stopping the build) and uploads the site.
-With the `publish` input ticked it also deploys to GitHub Pages: the site is live at https://chitintim.github.io/powder-atlas/ (Pages source "GitHub Actions"). There is no schedule, so each refresh is a manual run.
+`logistics.build` runs only when a resort or gateway changes. The workflow `.github/workflows/site.yml`
+does the same steps in CI in the same order (avalanche, forecast, ensemble, data check, `npm run build`, `check-dist`; the ensemble step may fail without stopping the build; the forecast step tries up to 3 times, 5 minutes apart).
+It runs on a timer four times a day (04:47, 10:47, 16:47, 22:47 UTC) and deploys to GitHub Pages: the site is live at https://chitintim.github.io/powder-atlas/ (Pages source "GitHub Actions"). It can also be run by hand; that uploads the site as an artifact and deploys only with the `publish` input ticked.
 
 ## Front end: routes, settings, modules (2026-12-22)
 

@@ -243,7 +243,7 @@ the validator and the types in one pull request.
 
 ## 12. Use the archive: first skill report (an afternoon, after the first snowy fortnight)
 
-**Why.** Every online pipeline run and ensemble run is now archived under `data/archive/` with lead times and a hash of the model parameters. The archive only fills when someone runs the pipeline (there is no schedule yet, so each run of the `Site` workflow or of the pipeline by hand adds one; 4 runs so far, three of them from 30 November), so run it through a snowy stretch. The "chance of fresh snow" is a raw share of 51 ensemble members and is not calibrated; only archived runs can show whether it is reliable.
+**Why.** Every online pipeline run and ensemble run is now archived under `data/archive/` with lead times and a hash of the model parameters. The archive only fills when someone runs the pipeline on their own machine (the scheduled `Site` workflow does not keep it; 4 runs so far, three of them from 30 November), so run it through a snowy stretch. The "chance of fresh snow" is a raw share of 51 ensemble members and is not calibrated; only archived runs can show whether it is reliable.
 
 **Read first.** [10_forecast_archive.md](design/10_forecast_archive.md), `src/powder_atlas/archive/` (`read.py` is the loader), [08_powder_day_probability.md](design/08_powder_day_probability.md) §5 and §6, evaluation plan §6.
 

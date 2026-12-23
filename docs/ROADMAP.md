@@ -9,10 +9,14 @@ The "why" comes from the [design review](design/review_2026-11-30.md), the
 a fit for, only where that is obvious. Starter versions of several items are in
 [FIRST_TASKS.md](FIRST_TASKS.md).
 
-The honest picture: the pipeline works and the site is live at https://chitintim.github.io/powder-atlas/, refreshed by hand. The scores are a physics-based first version that has been
+The honest picture: the pipeline works and the site is live at https://chitintim.github.io/powder-atlas/, refreshed on a timer four times a day. The scores are a physics-based first version that has been
 checked twice, on quiet stretches, with little snow to check. The first real test of a part of the model, the density
 rule, failed: a constant 10:1 beats it on the Swiss measured data. Most of the work below is about finding out how
 good the numbers are, and making them better where they are not.
+
+## Done on 2026-12-23
+
+- **Scheduled refresh.** The `Site` workflow runs four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes, and can still be run by hand. Cost: none (standard GitHub-hosted runners are free for public repositories; about 3,000 of the free 10,000 weighted Open-Meteo calls a day, non-commercial use only). The forecast step tries up to 3 times, 5 minutes apart. Added 2026-12-23, not yet observed over several days.
 
 ## Done on 2026-12-22
 
@@ -29,7 +33,7 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 
 ## Done on 2026-12-21
 
-- **Deployed.** The site is published on GitHub Pages by the manual `Site` workflow (Pages source: "GitHub Actions"). No schedule.
+- **Deployed.** The site is published on GitHub Pages by the manual `Site` workflow (Pages source: "GitHub Actions"), with no schedule at that date.
 - **Measured front-end audit.** Lighthouse (mobile profile) 99 to 100 in performance, accessibility, best practices and SEO on the home, outlook,
   resort and how-it-works pages; an automated accessibility scan (axe) with no serious findings; page metadata, a web manifest, `robots.txt`,
   a 404 page; data fetched fresh after a redeploy.
@@ -67,8 +71,8 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 
 ## Now (this month, the season is starting)
 
-- **Decide on a refresh schedule for the `Site` workflow.** Today each refresh is a manual run, so the public data can be days old.
-  A run costs about 750 weighted Open-Meteo calls with the ensemble; every 6 hours is 3,000 a day of the 10,000 free.
+- **Watch the scheduled `Site` runs.** Not yet observed over several days. GitHub can start them late, Open-Meteo sometimes refuses
+  shared runner addresses (HTTP 429), and GitHub switches the schedule off after 60 days with no repository activity.
 - **Look at the published site and fix it by eye.** A real phone first, then a laptop, 3D map above all. Re-measure the layout and run Lighthouse and axe on the new pages; the earlier scores were for the previous interface, and no score says how it looks.
 - **Have a skier read the wording.** Verdicts, score words and "what might spoil the skiing" were written without one. FIRST_TASKS task 18.
 - **Validate the Japan and Utah thin-cover threshold** (5 cm of model-cell depth) against AMeDAS and SNOTEL snow depth. The Japanese scores rose on 21 December because a threshold fell, not because new evidence arrived. FIRST_TASKS task 16.
@@ -136,9 +140,6 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
   early-season base, and find a depth source for Japan and Utah. Spec §11.
 - **Learned favourable wind sectors.** Which wind direction loads which aspects differs per resort and terrain.
   Learn it from five years of history, for example from the cells that lost or gained snow. Suits: data science.
-- **Scheduled refresh, once decided.** Four runs a day of the pipeline (about 380 calls) would use about 15 percent of the free daily
-  allowance; adding the ensemble stage doubles that. The allowance is per IP address and shared CI addresses can be
-  limited sooner. Adding the schedule to `site.yml` follows the decision under Now.
 - **Explain the density estimate.** Show the three rule densities and their spread as a "why this density?" panel.
   The depth range is already shown from `powder_depth_low_cm` and `powder_depth_high_cm`.
 - **Trip planner, next steps.** Rail legs from timetables, a Japan week mode, and a decision on any bring-your-own-key
@@ -149,7 +150,7 @@ Built on 21 and 22 December; on the public site from the next manual `Site` run 
 Not built. Each has a reason.
 
 - **Installable app with offline reading.** Signal is poor on the mountain, but a cached page must never show an old bulletin or forecast as current, and that needs its own design.
-- **Atom and iCalendar feeds of predicted powder days.** Possible as static files, but they are only useful with a refresh schedule, and a feed reader can keep a withdrawn prediction.
+- **Atom and iCalendar feeds of predicted powder days.** Possible as static files, but a feed reader can keep a withdrawn prediction.
 - **"Since your last visit".** Needs a stored snapshot and a rule for what counts as a real change, not forecast noise.
 - **Alerts without a server.** No clear way to send one with no server, account or key; feeds may be enough.
 - **Other languages.** Wording is still changing, and translated safety text needs a fluent reader.
@@ -187,5 +188,4 @@ These are the owner's or need a human reading. Full list: [DATA_LICENSES.md](../
 - Whether any affiliate or booking link would breach Open-Meteo's non-commercial terms. Ask before adding one.
 - The ODbL reading of which files are derived databases has had no legal review.
 - SLF, SNOTEL and JMA credits must appear in the app before anything trained or checked on them is shown.
-- Whether to add a schedule to the `Site` workflow.
 - Name: "powder-atlas" is a working name.

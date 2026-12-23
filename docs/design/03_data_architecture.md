@@ -88,7 +88,7 @@ flowchart TD
   HIST[(SLF EnviDat, SNOTEL, Open-Meteo history)] --> ML[density evaluation, offline]
   ML -. no model passed: not wired in .-> PHYS
   DATA --> SITE[Vite build, base ./]
-  TJSON --> SITE --> PAGES[GitHub Pages - published, manual refresh]
+  TJSON --> SITE --> PAGES[GitHub Pages - published, refreshed four times a day]
   TILES[(OpenFreeMap, Mapterhorn tiles)] --> BROWSER[browser]
   PAGES --> BROWSER
 ```
@@ -217,36 +217,36 @@ Targets are design estimates from the contract examples, not measurements.
 
 ## 8. Refresh cadence
 
-Now: manual only, a local run or the `Site` workflow (`workflow_dispatch`, decision D2). The public site is published and each refresh is a manual run of that workflow, so its data can be days old (the page shows the age). A schedule has not been decided (see below).
+Since 2026-12-23 the `Site` workflow runs on a timer four times a day, at 04:47, 10:47, 16:47 and 22:47 UTC, and publishes. Each time is 4 hours 47 minutes after a 00, 06, 12 or 18 UTC model run; the earlier plan was to wait about 3 hours (research 01 §10.1), and whether every model is in by then has not been checked. The times also give Japan and the French Alps one run before the lifts and one in the evening. It can still be run by hand (`workflow_dispatch`), and a local run works as before. Data on the site is normally under about 6 hours old, and the page shows the age.
 
-Later, a schedule, which needs the owner's go-ahead. One option on the table: every 6 hours, which is four runs a day. A run is about 750 weighted calls with the ensemble stage (about 380 forecast plus about 370 ensemble), so 3,000 a day of the 10,000 free. Four runs a day, about 3
-hours after the 00, 06, 12 and 18 UTC model runs (research 01 §10.1), such as
-03:17, 09:17, 15:17 and 21:17 UTC, waiting 10 minutes or more after a model
-shows as available (research 01 §2.1, S11). Maybe only in the ski season. Why
-the owner decides: it spends Actions minutes and Open-Meteo allowance from a
-shared IP (research 01 §10.4); it publishes on its own; scheduled workflows
-have rules in public repositories that we recall but have not verified; a
-failing schedule makes noise. Open-Meteo is non-commercial only, so no ads or
-paid tier later (research 01 §1.3, §13 item 8).
+A run is about 750 weighted calls with the ensemble stage (about 380 forecast plus about 370 ensemble), so about 3,000 a day of the free 10,000. Open-Meteo is non-commercial only, so no ads or paid tier later (research 01 §1.3, §13 item 8). Standard GitHub-hosted runners are free for public repositories.
+
+Known limits:
+
+- GitHub can start scheduled runs late.
+- GitHub switches the schedule off after 60 days with no repository activity.
+- Open-Meteo sometimes refuses shared runner addresses (HTTP 429). The forecast step tries up to 3 times, 5 minutes apart.
+- A failed run leaves the previous data in place.
+- Added 2026-12-23, not yet observed over several days.
 
 ## 9. Deployment (GitHub Pages)
 
-Built: one manual workflow, `.github/workflows/site.yml` (named `Site`), trigger
-`workflow_dispatch` only, with a boolean input `publish` (default false). It has no
-schedule and no secrets. What it does:
+Built: one workflow, `.github/workflows/site.yml` (named `Site`), with a schedule
+(section 8) and `workflow_dispatch` with a boolean input `publish` (default false).
+It has no secrets. What it does:
 
 1. Check out; set up uv and Node.
 2. Run the avalanche stage first (its bulletin snow-depth tables are ground
    evidence for the forecast step), then the pipeline for all resorts, then the
    ensemble stage (`continue-on-error`: without it the pages simply have no ensemble
-   block).
+   block). The pipeline step tries up to 3 times, 5 minutes apart.
 3. Check the data: `index.json` exists, at least 30 resorts and 30 resort files,
    and no resort file is `stale`; print the avalanche statuses.
 4. `npm ci`, `npm run build` with `base: './'`, then `npm run check-dist` (fails if
    sample data is in the build). Hash routes need no server rewrite.
-5. Upload `web/dist` as an ordinary artifact (`site`, kept 7 days), so the site
+5. On a run by hand, upload `web/dist` as an ordinary artifact (`site`, kept 7 days), so the site
    can be downloaded and looked at without publishing.
-6. Only if `publish` is ticked: upload the Pages artifact and deploy it
+6. On a scheduled run, or if `publish` is ticked: upload the Pages artifact and deploy it
    (permissions `pages: write`, `id-token: write`; one concurrency group).
 
 Not built, from the earlier design: downloading the last published data as a
@@ -256,12 +256,12 @@ stale file fails the check.
 
 Status: **deployed.** The site is published at https://chitintim.github.io/powder-atlas/
 (first deploy 2026-12-21, by a manual run with `publish` ticked). Pages is enabled
-with Source: **GitHub Actions**. There is no schedule, so the published data is as
-old as the last manual run. The cost of one run is about 750 weighted Open-Meteo
+with Source: **GitHub Actions**. The published data is as
+old as the last run that succeeded. The cost of one run is about 750 weighted Open-Meteo
 calls (about 380 forecast, about 370 ensemble); the avalanche stage uses none.
 No analytics.
 
-To refresh the site: **Actions** tab, **Site**, **Run workflow**, tick `publish`,
+To refresh the site by hand: **Actions** tab, **Site**, **Run workflow**, tick `publish`,
 **Run workflow**. Without `publish` the run only builds and uploads the artifact.
 
 The one-time setup that was needed (kept for a new repository): **Settings**,

@@ -57,7 +57,7 @@ Nobody has yet judged the look of the site by eye.
 | | |
 |---|---|
 | Works end to end locally | Yes: fetch, ensemble, model, score, JSON, web app, tests, CI. |
-| Deployed | Yes, on GitHub Pages (first deploy 2026-12-21), refreshed by hand. There is no schedule: someone runs the manual `Site` workflow (Actions, Site, Run workflow, tick "publish"). The data on the site can be days old, and the page says how old. |
+| Deployed | Yes, on GitHub Pages (first deploy 2026-12-21). The `Site` workflow runs on a timer four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes; it can also be run by hand. Data is normally under about 6 hours old. GitHub can start runs late, and a failed run leaves the previous data up, shown with its age. The timer was added 2026-12-23 and has not yet been observed over several days. |
 | How good are the scores? | A first physics-based version. Checked against observations twice, on quiet stretches: late November ([first check](docs/evaluation/02_first_observation_check.md)) and ten days in December ([second check](docs/evaluation/06_second_observation_check.md)). Not validated. |
 | Known weaknesses | Precipitation comes from one weather-model grid cell for all bands. A gap in the Utah regional model's recent-past precipitation is now repaired by a narrow rule ([note](docs/evaluation/07_precipitation_blend.md)); the coarse models still under-predict at altitude. The thin-cover rule now uses the French bulletins' snow-depth tables ([note](docs/evaluation/08_ground_evidence.md)); in Japan and Utah it still rests on the coarse model cell with an uncalibrated 5 cm threshold. The crust and wind rules are HEURISTIC, with no fitted thresholds. The density rule blend is worse than a constant 10:1 on the Swiss measured data (error about 30 against 26 kg/m³). |
 | Density model | Evaluated, not used: no statistical model passed the acceptance rule ([evaluation](docs/evaluation/03_density_model.md)). The rules stay. |
@@ -186,7 +186,7 @@ items we have not confirmed are in [DATA_LICENSES.md](DATA_LICENSES.md).
 - `registry/` the resort list: `seed.json` by hand, `resorts.json` built from it.
 - `docs/` research notes, design documents, evaluations. Start at [docs/README.md](docs/README.md).
 - `data/cache/` downloaded data. Git-ignored, never committed.
-- `.github/workflows/` `ci.yml` (checks) and `site.yml` (manual build and optional publish to GitHub Pages).
+- `.github/workflows/` `ci.yml` (checks) and `site.yml` (build and publish to GitHub Pages, on a timer or by hand).
 
 New here? Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/FIRST_TASKS.md](docs/FIRST_TASKS.md).
 

@@ -63,10 +63,10 @@ npm --prefix web run check-dist       # fails if sample data leaked into the bui
 Not run by CI, but run it after you generate data: `npm --prefix web run validate-data`
 checks the real files in `web/public/data/` against the validators the site uses.
 
-The manual `Site` workflow (`.github/workflows/site.yml`) is `workflow_dispatch` only.
-It builds the data and the site and uploads them as an artifact. Publishing to GitHub
-Pages is an opt-in input and needs the repository owner to enable Pages first. It has no
-schedule; adding one is the owner's decision.
+The `Site` workflow (`.github/workflows/site.yml`) runs on a timer four times a day and
+publishes to GitHub Pages. It can also be run by hand: that builds the data and the site,
+uploads them as an artifact, and publishes only if "publish" is ticked. It has no push or
+pull request trigger.
 
 ## Branches and pull requests
 

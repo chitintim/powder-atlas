@@ -97,8 +97,10 @@ field in the JSON files.
   control or the `attribution` fields in the data files. They are part of the licences.
 - **Open-Meteo's free tier is for non-commercial use.** No ads, subscriptions, paid tiers or
   promotion on a site that uses it. A commercial fork needs an Open-Meteo API key and plan.
-  Respect the rate limits; run the pipeline from your own machine or runner, not on a schedule
-  from shared IPs.
+  Respect the rate limits. This repository runs the pipeline four times a day on shared
+  GitHub-hosted runners, about 3,000 weighted calls a day of the free 10,000. Open-Meteo
+  sometimes refuses shared addresses; if that keeps happening, run it from your own machine
+  or runner.
 - **ODbL share-alike.** If you change or extend `registry/resorts.json` or `web/public/terrain/*.json`
   and publish them, publish under the ODbL and keep the OpenSkiData / OpenStreetMap notice.
 - **Basemap and terrain servers are free public services** with no guarantee. For heavy traffic,

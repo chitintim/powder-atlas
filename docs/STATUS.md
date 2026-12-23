@@ -26,11 +26,13 @@ official avalanche bulletin where there is one. The pipeline also keeps each
 online run in a forecast archive for later skill checks.
 
 **It is deployed** on GitHub Pages at https://chitintim.github.io/powder-atlas/
-(first deploy 2026-12-21). There is no schedule. The public site changes, both
-its code and its data, only when someone runs the `Site` workflow by hand: on
-GitHub, Actions, Site, Run workflow, tick "publish", Run workflow. So the data
-on the public site can be days old, and the page says how old it is. The new
-interface appears there from the first such run after it is merged. The code was
+(first deploy 2026-12-21). Since 2026-12-23 the `Site` workflow runs on a timer
+four times a day (04:47, 10:47, 16:47, 22:47 UTC) and publishes. It can still be
+run by hand: on GitHub, Actions, Site, Run workflow, tick "publish", Run
+workflow. So the data on the public site is normally under about 6 hours old.
+GitHub can start scheduled runs late, and a failed run leaves the previous data
+in place, shown with its age. The timer has not yet been observed over several
+days. The new interface appears there from the first run after it is merged. The code was
 checked by tests, by four reviews and by reading the running page as text and
 numbers. Nobody has judged the look by eye. The score has never been compared
 with a skier's judgement.
@@ -96,15 +98,15 @@ own reasoning.
 | Compare | `#/compare`: 2 to 4 resorts side by side for a day; shows the highest score, never a "winner" | `views/compare.ts`, `lib/compare.ts` | Tested. Not seen by eye |
 | Best days for my dates | `#/best`: pick dates and a region, get resort days ranked by score, today or later only | `views/bestDays.ts`, `lib/bestDays.ts` | Tested. Not seen by eye |
 | Model card and "The geeky stuff" | The pipeline writes `web/public/data/model.json`: the six component curves sampled from the real functions, the density rules and their known weakness, and every model parameter with its source or a HEURISTIC label. `#/model` draws it, plain summary and limits first | `src/powder_atlas/export/model_card.py`, `web/src/views/model.ts` | Tested. Not seen by eye |
-| Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. 4 runs archived so far; none compared with observations |
+| Forecast archive | Each online pipeline run and ensemble run is stored compactly under `data/archive/` (git-ignored, about 30 kB per run for all resorts) with lead times and a hash of the model parameters, so forecast skill by lead time can be checked against observations later. It only fills when someone runs the pipeline on their own machine; runs on GitHub do not keep it | `src/powder_atlas/archive/`, [design/10](design/10_forecast_archive.md) | Tested. 4 runs archived so far; none compared with observations |
 | Lift-day notes | Lines on the resort page, under what might spoil the skiing, with rules of thumb: gusts that often put upper lifts on hold, snow or rain in lift hours, deep cold. Never change a score | `src/powder_atlas/context/lift_notes.py`, `web/src/views/liftNotesBlock.ts` | Tested. Thresholds are rules of thumb, not checked with resort staff |
 | Trip planner | Which resorts you can reach, from 29 departure cities (42 airports) or 8 "already there" starting points, with date presets and the forecast on each result. No flights, schedules or prices. No longer labelled beta in the interface; its assumptions are as unverified as before | `logistics/`, `registry/origins.json`, `web/public/logistics/`, `web/src/lib/trip/` | Tested; London results matched the old engine. Times and buffers are assumptions |
 | Ground evidence for the thin-cover rule | The early-season gate (new snow over bare ground) reads the French bulletins' snow-depth tables from the cache when they are at most 7 days old, else the weather model's cell depth (threshold 5 cm), else the snow our own model keeps below the powder. Adds optional `ground_depth_cm`, `ground_depth_source` and `ground_depth_date` to each day's band summary. The UI shows the depth with its source and date, as a clue about cover, not an amount of powder | `src/powder_atlas/snow/ground.py`, `snow/snapshot.py`, [evaluation 08](evaluation/08_ground_evidence.md) | Tested. Thresholds are HEURISTIC; nothing compared with ground observations |
 | Precipitation rule for Utah | In the Utah plan only: a complete past day on which HRRR gives exactly 0.0 mm and two other models each give more than 1 mm takes the median of those two. A note names the days. Other plans unchanged | `src/powder_atlas/fetch/blend.py`, `fetch/plan.py`, [evaluation 07](evaluation/07_precipitation_blend.md) | Tested. Passed its acceptance test on two December storms at four stations |
-| Deployment | `Site` workflow (manual): avalanche step, forecast step, ensemble step, data check, web build, `check-dist`, optional deploy to Pages. Pages source is "GitHub Actions". No schedule | `.github/workflows/site.yml` | Run on GitHub; first deploy 2026-12-21. Site audited (below) |
+| Deployment | `Site` workflow (on a timer four times a day, or by hand): avalanche step, forecast step, ensemble step, data check, web build, `check-dist`, deploy to Pages (optional on a run by hand). Pages source is "GitHub Actions" | `.github/workflows/site.yml` | Run on GitHub; first deploy 2026-12-21. Site audited (below). Timer added 2026-12-23, not yet observed over several days |
 | Evaluation | First observation check, density dataset, density model study, band-temperature experiment, second observation check, precipitation study, ground-evidence study | `evaluation/`, `ml/`, `docs/evaluation/` | Notes 01 to 08. See below |
 | Density model | Statistical model for new-snow density | `ml/` | Evaluated. Not used: nothing passed |
-| CI and workflows | `ci.yml` on every push; `site.yml` manual build and optional publish | `.github/workflows/` | Both have run on GitHub |
+| CI and workflows | `ci.yml` on every push; `site.yml` build and publish, on a timer or by hand | `.github/workflows/` | Both have run on GitHub |
 | Docs | Design, research, evaluation, roadmap, first tasks | `docs/` | Written and cross-checked once |
 
 ## What was verified, and how
@@ -292,15 +294,18 @@ Most important first.
     Japanese-language check of avalanche sources for Tohoku and other areas.
 11. **Licences.** DATA_LICENSES.md lists 16 unconfirmed items, for example the
     per-resort Mapterhorn credits and the FOSSGIS routing policy.
-12. **No schedule.** `site.yml` has run on GitHub and published. It calls Open-Meteo
-    from a shared CI address, which may be rate-limited, and it runs only by hand.
+12. **Scheduled refresh has limits.** Added 2026-12-23, not yet observed over several
+    days. GitHub can start runs late, and switches the schedule off after 60 days with
+    no repository activity (re-enable it from the Actions tab). Open-Meteo sometimes
+    refuses shared runner addresses (HTTP 429); the forecast step tries up to 3 times,
+    5 minutes apart. A failed run leaves the previous data in place.
 13. **Registry quirks.** Val d'Isere and Tignes share one OpenSkiMap area. Flaine
     covers the whole Grand Massif (its 682 m base is really Samoens). Piste data is
     sparse at Asahidake and Hakkoda.
 14. **"Today" comes from the visitor's clock**, read in each resort's time zone. Old
     data therefore shows as old, with no day called today once the data run out, instead
-    of an old day being called today. A wrong device clock gives wrong labels. With no
-    refresh schedule, visitors are likely to see the old-data notice often.
+    of an old day being called today. A wrong device clock gives wrong labels. If
+    scheduled runs keep failing, visitors will see the old-data notice.
 15. **Units are partly converted.** Pipeline sentences are converted by pattern matching
     in the browser, so a new phrasing could be missed. Trip planner distances stay in km.
     The charts and tables on The geeky stuff stay metric.
@@ -409,8 +414,11 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
 14. **Trip planner runs on static data and editable assumptions.** No schedules or
     prices: no key-less source exists. Flight times are assumptions or estimates and
     are labelled as such.
-15. **Deploy now, refresh by hand for now (2026-12-21).** The site is published on
-    GitHub Pages. No schedule until the owners decide on the Open-Meteo cost.
+15. **Deploy, then refresh on a timer.** The site was first published on GitHub
+    Pages on 2026-12-21 and refreshed by hand. From 2026-12-23 the `Site` workflow
+    runs four times a day. Cost: none. Standard GitHub-hosted runners are free for
+    public repositories, and Open-Meteo use is about 3,000 weighted calls a day of
+    the free 10,000 (non-commercial use only).
 16. **Keep the working name `powder-atlas`.** No collisions found on npm, PyPI or
     GitHub; alternatives are in [research 07](research/07_existing_tools_and_gap.md).
 17. **Precipitation substitution rule, Utah only (2026-12-21).** Narrowest rule that
@@ -447,14 +455,12 @@ The weather model's cell depth read far under the bulletin tables (Val Thorens 2
   mode be acceptable later? (Candidates are in research 09 and design 07; none used.)
 - Keep the name `powder-atlas`?
 - Lift-day notes (gusts that often put upper lifts on hold, snow or rain during lift hours, deep cold) are built as rules of thumb. Are the thresholds (50 and 70 km/h gusts, 5 cm, -20 C) sensible for the resorts you know?
-- A schedule for the Site workflow (for example every 6 hours: about 750 weighted Open-Meteo calls per run, 3,000 a day of the 10,000 free)? The free tier is for non-commercial use.
 - Is 5 cm the right model-cell threshold for the thin-cover rule in Japan and Utah? (evaluation 08)
 
 ## Needs an owner's click or decision
 
 Pages is enabled and the site is published. None of the items below has been done.
 
-- **A refresh schedule** for the `Site` workflow (or keep running it by hand). Think about the Open-Meteo allowance first.
 - **Licence confirmations** for the 16 unconfirmed items in DATA_LICENSES.md.
 - **A human look at the live site** (https://chitintim.github.io/powder-atlas/) on a phone and a laptop.
 - **By-hand checks of the trip planner**: timetables, buffers, rail times, the 57
@@ -467,8 +473,8 @@ Pages is enabled and the site is published. None of the items below has been don
 1. Look at the published site on a real phone, then a laptop, and say what is wrong
    ([FIRST_TASKS](FIRST_TASKS.md) task 17). Re-measure the fixes made after the second
    run-through, and run Lighthouse and axe on the new pages.
-2. Decide on a refresh schedule for the Site workflow (or keep it manual). It matters
-   more now: the site shows old data as old.
+2. Watch the scheduled `Site` runs for several days: whether they start on time and
+   how often Open-Meteo refuses them.
 3. Have a skier read the wording (task 18).
 4. Check flight-time anchors against real timetables for a few departure cities
    (tasks 13 and 19).

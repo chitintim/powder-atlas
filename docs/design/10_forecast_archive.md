@@ -65,7 +65,7 @@ only to that.
 
 ## Caveat
 
-The archive only fills when somebody runs the pipeline online. A schedule (a cron job or a CI
-job that fetches, builds and keeps the data folder) is the owners' decision; without one the
-archive has gaps, and a skill statistic must say how many runs stand behind it. Runs made with
+The archive only fills when somebody runs the pipeline online and keeps the data folder. The
+scheduled `Site` workflow does not keep it. A job that does is the owners' decision; without one
+the archive has gaps, and a skill statistic must say how many runs stand behind it. Runs made with
 `--offline` are replays of an older fetch and are not archived unless `--archive` is passed.
