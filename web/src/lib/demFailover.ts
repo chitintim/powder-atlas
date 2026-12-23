@@ -1,28 +1,34 @@
 import { DEM, DEM_FALLBACK, type DemSource } from '../config/sources';
 
 /**
- * Decides when the 3D view should give up on the main DEM and use the fallback.
- * The third error from the `dem` source (design 04 section 8: 3 tile errors) switches to the next source in the list, once.
- * Later errors, and errors from other sources (basemap, runs), never switch again.
+ * Decides when the 3D view should give up on the main DEM and use the fallback: several errors from the `dem` source
+ * close together. A missing tile (404) is normal at the edge of the data, so it takes many more of those. Old errors
+ * are forgotten, so a few stray failures over a long visit never switch. It switches at most once per step in the list.
  */
 export interface DemFailover {
   readonly current: DemSource;
-  /** Call with the sourceId of a map error. Returns the source to switch to, or null to stay. */
-  onError(sourceId: string | undefined): DemSource | null;
+  /** Call with the sourceId and HTTP status of a map error. Returns the source to switch to, or null to stay. */
+  onError(sourceId: string | undefined, status?: number): DemSource | null;
 }
 
-export function createDemFailover(sources: readonly DemSource[] = [DEM, DEM_FALLBACK], sourceId = 'dem', threshold = 3): DemFailover {
+export const FAILOVER_WINDOW_MS = 20000;
+export const FAILOVER_ERRORS = 3;
+export const FAILOVER_MISSING = 12;
+
+export function createDemFailover(sources: readonly DemSource[] = [DEM, DEM_FALLBACK], sourceId = 'dem', now: () => number = Date.now): DemFailover {
   let i = 0;
-  let errors = 0;
+  let recent: { at: number; missing: boolean }[] = [];
   return {
     get current() {
       return sources[i] as DemSource;
     },
-    onError(id) {
+    onError(id, status) {
       if (id !== sourceId || i >= sources.length - 1) return null;
-      errors += 1;
-      if (errors < threshold) return null;
-      errors = 0;
+      const at = now();
+      recent = [...recent.filter((e) => at - e.at < FAILOVER_WINDOW_MS), { at, missing: status === 404 }];
+      const missing = recent.filter((e) => e.missing).length;
+      if (recent.length - missing < FAILOVER_ERRORS && missing < FAILOVER_MISSING) return null;
+      recent = [];
       i += 1;
       return sources[i] as DemSource;
     },

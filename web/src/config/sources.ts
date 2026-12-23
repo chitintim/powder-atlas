@@ -15,8 +15,8 @@
  * (404 in Japan and Utah). So maxzoom is 15: every resort has tiles there, MapLibre
  * overzooms above it, and one value works for both regions. z16 would add detail in the Alps.
  *
- * Fallback rules. DEM: the 3D view switches to AWS Terrain Tiles by itself when the first
- * Mapterhorn tile fails (see lib/demFailover.ts). In Japan that fallback is SRTM 30 m, so
+ * Fallback rules. DEM: the 3D view switches to AWS Terrain Tiles by itself when several
+ * Mapterhorn tiles fail close together (see lib/demFailover.ts). In Japan that fallback is SRTM 30 m, so
  * the terrain is coarser. Basemap: OpenFreeMap only. VersaTiles
  * (https://tiles.versatiles.org/assets/styles/colorful/style.json) is the documented
  * manual fallback: change BASEMAP_STYLE_URL; it is not switched automatically.
