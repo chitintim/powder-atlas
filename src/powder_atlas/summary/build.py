@@ -10,21 +10,18 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from powder_atlas.probability.schema import ProbabilityFile
-from powder_atlas.probability.storms import RULES as STORM_RULES
+from powder_atlas.probability import stretches as st
+from powder_atlas.probability.schema import ProbabilityFile, Stretches
 
 from . import schema as sc
 
 N_DAYS = 7
-MAX_AGE_H = 24.0  # older ensemble answers are not used
+MAX_AGE_H = 18.0  # older ensemble answers are not used; the same limit as the pages
 OUTSIDE_MARGIN_CM = 1.0  # the main number must miss the range by this much to be flagged
-LIKELY_SHARE = 0.5
-POSSIBLE_SHARE = 0.3
-MIN_DAYS_FOR_NONE = 6  # "no likely powder day" needs this many days with run figures
 SUNNY_DAYS = 3  # today and two more
 SUNNY_SNOW_CM = 10.0
 SUNNY_CLOUD_PCT = 40.0  # mean cloud cover must be under this
@@ -33,18 +30,17 @@ MORNING_STAMPS = ("10:00", "11:00", "12:00")  # hours ENDING then: 09:00 to 12:0
 
 
 def method_lines() -> list[str]:
-    r = STORM_RULES
     return [
         "New snow is the main forecast's figure for the 24 hours to 09:00 local at mid "
         "mountain, the same number the resort pages show.",
         "The range and the shares come from 51 forecast runs of one coarse global model (ECMWF "
         "ensemble). A share is the share of runs that meet the condition.",
-        f"Snowy spell (rule of thumb): hours with at least {r.rate_cm_h:g} cm of new snow, less "
-        f"than {r.gap_h} hours apart, adding to at least {r.min_total_cm:g} cm at mid mountain. "
-        f"Runs are matched when their spells fall within {r.match_h} hours of each other.",
-        f"Timing is given only when at least half of the runs share the spell and their start "
-        f"times lie within {r.agree_spread_h:g} hours; a part of the day is named only when "
-        f"they lie within {r.part_spread_h:g} hours.",
+        f"Next snow (rule of thumb): a day counts when at least {st.QUALIFY_SHARE * 10:g} in 10 "
+        f"runs have {st.SNOW_DAY_CM:g} cm or more of new snow at mid mountain in the 24 hours to "
+        "09:00. Days that count and follow each other make one stretch, checked from tomorrow "
+        f"to {st.LAST_DAY_AHEAD} days ahead.",
+        f"A total is given only for stretches of up to {st.MAX_TOTAL_DAYS} days. It holds at "
+        f"least 8 in 10 runs and is widened to the next {st.ROUND_CM} cm.",
         f"Sunny powder (rule of thumb): at least {SUNNY_SNOW_CM:g} cm of new snow by 09:00, mean "
         f"cloud cover under {SUNNY_CLOUD_PCT:g} % and upper mountain wind under "
         f"{SUNNY_WIND_KMH:g} km/h from 09:00 to 12:00, all from the main forecast.",
@@ -53,9 +49,10 @@ def method_lines() -> list[str]:
 
 CAVEATS = [
     "The runs come from a model with a grid of about 25 km and time steps of 3 hours, 6 hours "
-    "further ahead. It smooths mountains, so times are given only as parts of a day.",
+    "further ahead. It smooths mountains and tends to give too little in big mountain snowfalls.",
     "The runs are not the main forecast, and the shares are not calibrated probabilities. The "
     "main forecast's number can fall outside the range of the runs.",
+    "A day close to half of the runs can count in one update and not in the next.",
     "Not avalanche information.",
 ]
 
@@ -106,31 +103,13 @@ def total(days: list[sc.Day], dates: list[str]) -> float | None:
     return round(sum(values), 1)  # type: ignore[arg-type]
 
 
-def next_powder_day(days: list[sc.Day]) -> sc.NextPowderDay:
-    """``days`` are today onward; the run share decides, the score is only passed along."""
-    known = [d for d in days if d.p_powder_day is not None]
-    for status, floor in (("likely", LIKELY_SHARE), ("possible", POSSIBLE_SHARE)):
-        for d in known:
-            share = d.p_powder_day
-            assert share is not None
-            if share >= floor:
-                return sc.NextPowderDay(
-                    status=status,  # type: ignore[arg-type]
-                    date=d.date,
-                    share=share,
-                    in_10=int(share * 10 + 1e-9),
-                    score=d.score,
-                )
-    return sc.NextPowderDay(status="none" if len(known) >= MIN_DAYS_FOR_NONE else "unavailable")
-
-
-def sunny_day(date: str, new_snow_cm: float | None, resort_file: dict | None) -> sc.Sunny:
+def sunny_day(day: str, new_snow_cm: float | None, resort_file: dict | None) -> sc.Sunny:
     cloud: int | None = None
     wind: int | None = None
     try:
         hourly = resort_file["hourly"]  # type: ignore[index]
         at = {t[:16]: i for i, t in enumerate(hourly["time"])}
-        idx = [at[f"{date}T{hhmm}"] for hhmm in MORNING_STAMPS]
+        idx = [at[f"{day}T{hhmm}"] for hhmm in MORNING_STAMPS]
         c = [hourly["cloud_cover_pct"][i] for i in idx]
         w = [hourly["bands"]["top"]["wind_kmh"][i] for i in idx]
         mean_c = None if None in c else sum(c) / len(c)
@@ -146,7 +125,7 @@ def sunny_day(date: str, new_snow_cm: float | None, resort_file: dict | None) ->
     )
     flag = False if False in checks else (None if None in checks else True)
     return sc.Sunny(
-        date=date,
+        date=day,
         flag=flag,
         new_snow_cm=new_snow_cm,
         morning_cloud_pct=cloud,
@@ -165,20 +144,19 @@ def _wind_top(resort_file: dict | None) -> dict[str, int | None]:
     return out
 
 
-def _storms(ens: _Ensemble, today: str) -> sc.SummaryStorms:
-    s = None if ens.file is None else ens.file.storms
+def _stretches(ens: _Ensemble, days: list[sc.Day]) -> Stretches:
+    """The runs' stretches, each with the main forecast's total for the same days."""
+    s = None if ens.file is None else ens.file.stretches
     if s is None:
-        return sc.SummaryStorms(status="unavailable")
-    keep = [x for x in s.storms if x.end is None or x.end.date >= today]
-    status = s.status
-    if status == "found" and not keep:
-        return sc.SummaryStorms(status="unavailable")  # every spell is already over
-    return sc.SummaryStorms(
-        status=status,
-        share_runs_any_spell=s.share_runs_any_spell,
-        checked_to=s.checked_to,
-        list=keep,
-    )
+        return Stretches(status="unavailable")
+    out = []
+    for x in s.list_:
+        main = None
+        if x.n_days <= st.MAX_TOTAL_DAYS:
+            first = date.fromisoformat(x.start_date)
+            main = total(days, [(first + timedelta(days=k)).isoformat() for k in range(x.n_days)])
+        out.append(x.model_copy(update={"main_total_cm": main}))
+    return s.model_copy(update={"list_": out})
 
 
 def build_resort(
@@ -193,9 +171,9 @@ def build_resort(
         runs = {d.date: next(p for p in d.per_band if p.band == "mid") for d in ens.file.days}
     wind = _wind_top(resort_file)
     days: list[sc.Day] = []
-    for date in dates:
-        o = outlook.get(date)
-        r = runs.get(date)
+    for day in dates:
+        o = outlook.get(day)
+        r = runs.get(day)
         if o is None and r is None:
             continue
         o = o or {}
@@ -206,15 +184,16 @@ def build_resort(
             p10, p50, p90 = q.p10, q.p50, q.p90
         days.append(
             sc.Day(
-                date=date,
+                date=day,
                 new_snow_cm=main,
                 p10=p10,
                 p50=p50,
                 p90=p90,
+                p_5cm=None if r is None else r.p_ge_5cm,
                 p_powder_day=None if r is None else r.p_powder_day,
                 p_15cm=None if r is None else r.p_ge_15cm,
                 main_outside_range=outside_range(main, p10, p90),
-                wind_max_top_kmh=wind.get(date),
+                wind_max_top_kmh=wind.get(day),
                 score=o.get("best_score"),
                 cls=o.get("class"),
             )
@@ -232,8 +211,7 @@ def build_resort(
         totals=sc.Totals(
             next_3_days_cm=total(days, dates[:3]), next_7_days_cm=total(days, dates[:7])
         ),
-        storms=_storms(ens, dates[0]),
-        next_powder_day=next_powder_day(days),
+        stretches=_stretches(ens, days),
         sunny_powder=[sunny_day(d, main_by_date.get(d), resort_file) for d in dates[:SUNNY_DAYS]],
     )
 

@@ -145,6 +145,7 @@ def test_index_matches_the_resort_outlook(paris) -> None:
         assert cell.score == best and cell.cls == o.cls
         mid = next(b for b in d.bands_summary if b.band == "mid")
         assert o.new_snow_24h_cm == mid.new_snow_24h_cm
+        assert o.best_powder_depth_cm == cell.powder_depth_cm
 
 
 def test_band_summaries_are_consistent_with_the_hourly_arrays(paris) -> None:

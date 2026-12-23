@@ -97,49 +97,47 @@ class Day(_Strict):
     per_band: list[PerBand]
 
 
-DayPart = Literal["night", "morning", "afternoon", "evening"]
-StormStatus = Literal["found", "scattered", "quiet"]
+StretchStatus = Literal["found", "none", "unavailable"]
+_DATE = r"^\d{4}-\d{2}-\d{2}$"
 
 
-class Moment(_Strict):
-    """A local date and, when the runs are close enough, a part of it; never a clock time."""
+class Stretch(_Strict):
+    """Consecutive days on which many runs have new snow (probability/stretches.py)."""
 
-    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-    part: DayPart | None  # null when the runs' times are too spread to name a part of the day
-
-
-class Storm(_Strict):
-    """One snowy spell shared by some of the runs (probability/storms.py)."""
-
-    start: Moment | None  # null when the runs disagree or the snow is already falling
-    end: Moment | None  # null when the runs disagree or it may last past the range
-    under_way: bool
-    open_end: bool
-    total_p10_cm: int = Field(ge=0)  # among the runs that have the spell
-    total_p50_cm: int = Field(ge=0)
-    total_p90_cm: int = Field(ge=0)
-    share_runs: float = Field(ge=0, le=1)
-    share_runs_15cm: float = Field(ge=0, le=1)  # of all runs
-    start_spread_h: float = Field(ge=0)
-    timing_agrees: bool
+    start_date: str = Field(pattern=_DATE)
+    end_date: str = Field(pattern=_DATE)
+    n_days: int = Field(ge=1)
+    open_end: bool  # includes the last day checked
+    min_day_share: float = Field(ge=0, le=1)
+    max_day_share: float = Field(ge=0, le=1)
+    total_p10_cm: int | None = Field(default=None, ge=0)  # widened to 5 cm, over all runs
+    total_p90_cm: int | None = Field(default=None, ge=0)
+    share_total_15cm: float | None = Field(default=None, ge=0, le=1)
+    main_total_cm: float | None = Field(default=None, ge=0)  # filled in summary.json only
 
     @model_validator(mode="after")
-    def _honest(self) -> Storm:
-        if not self.total_p10_cm <= self.total_p50_cm <= self.total_p90_cm:
-            raise ValueError("need p10 <= p50 <= p90")
-        if self.share_runs_15cm > self.share_runs:
-            raise ValueError("share_runs_15cm cannot exceed share_runs")
-        if not self.timing_agrees and (self.start or self.end):
-            raise ValueError("no start or end when the runs disagree on timing")
+    def _honest(self) -> Stretch:
+        totals = (self.total_p10_cm, self.total_p90_cm, self.share_total_15cm)
+        if self.n_days > 3 and any(v is not None for v in (*totals, self.main_total_cm)):
+            raise ValueError("no single total for more than 3 days")
+        if None not in totals[:2] and self.total_p10_cm > self.total_p90_cm:
+            raise ValueError("need p10 <= p90")
+        if self.min_day_share > self.max_day_share or self.start_date > self.end_date:
+            raise ValueError("lower value after the higher one")
         return self
 
 
-class Storms(_Strict):
-    status: StormStatus
-    n_runs: int = Field(ge=2)
-    share_runs_any_spell: float = Field(ge=0, le=1)
-    checked_to: str  # last local date searched
-    storms: list[Storm]
+class Stretches(_Strict):
+    """``list_`` is written and read as ``list``."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, serialize_by_alias=True)
+
+    status: StretchStatus
+    n_runs: int | None = None
+    first_day: str | None = None
+    checked_to: str | None = None
+    share_runs_any_day: float | None = Field(default=None, ge=0, le=1)
+    list_: list[Stretch] = Field(default_factory=list, alias="list")
 
 
 class ProbabilityFile(_Strict):
@@ -153,7 +151,7 @@ class ProbabilityFile(_Strict):
     notes: list[str]
     bands: list[BandRef]
     days: list[Day]
-    storms: Storms | None = None  # mid mountain; optional addition, read by the summary step
+    stretches: Stretches | None = None  # mid mountain; optional, read by the summary step
 
     @model_validator(mode="after")
     def _bands_match(self) -> ProbabilityFile:

@@ -265,6 +265,8 @@ class Outlook(_Strict):
     new_snow_24h_cm: float | None
     confidence: Confidence
     headline: str
+    # Best cell modelled powder depth: the lists judge a dry day by it, as the resort page does.
+    best_powder_depth_cm: float | None = None
 
 
 class IndexResort(_Strict):

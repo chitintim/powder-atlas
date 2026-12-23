@@ -33,9 +33,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 4
     size = write_summary(doc, data / "summary.json")
-    with_storms = sum(r.storms.status == "found" for r in doc.resorts.values())
+    found = sum(r.stretches.status == "found" for r in doc.resorts.values())
     print(
-        f"summary.json: {len(doc.resorts)} resorts, {with_storms} with a snowy spell, "
+        f"summary.json: {len(doc.resorts)} resorts, {found} with next snow in the runs, "
         f"{size / 1000:.0f} kB"
     )
     return 0

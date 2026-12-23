@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from powder_atlas.probability.schema import Storm
+from powder_atlas.probability.schema import Stretches
 
 SCHEMA_VERSION = 1
 
@@ -26,6 +26,7 @@ class Day(_Strict):
     p10: float | None = Field(ge=0)
     p50: float | None = Field(ge=0)
     p90: float | None = Field(ge=0)
+    p_5cm: float | None = Field(ge=0, le=1)
     p_powder_day: float | None = Field(ge=0, le=1)
     p_15cm: float | None = Field(ge=0, le=1)
     main_outside_range: bool | None
@@ -39,14 +40,6 @@ class Totals(_Strict):
     next_7_days_cm: float | None = Field(ge=0)
 
 
-class NextPowderDay(_Strict):
-    status: Literal["likely", "possible", "none", "unavailable"]
-    date: str | None = None
-    share: float | None = None
-    in_10: int | None = None  # rounded DOWN, so it never crosses a threshold
-    score: int | None = None
-
-
 class Sunny(_Strict):
     date: str
     flag: bool | None
@@ -55,21 +48,13 @@ class Sunny(_Strict):
     morning_wind_top_kmh: int | None
 
 
-class SummaryStorms(_Strict):
-    status: Literal["found", "scattered", "quiet", "unavailable"]
-    share_runs_any_spell: float | None = None
-    checked_to: str | None = None
-    list_: list[Storm] = Field(default_factory=list, alias="list")
-
-
 class Resort(_Strict):
     status: Literal["ok", "stale", "unavailable"]  # of the main forecast
     ensemble: Literal["ok", "old", "missing"]
     mid_elevation_m: int
     days: list[Day]
     totals: Totals
-    storms: SummaryStorms
-    next_powder_day: NextPowderDay
+    stretches: Stretches
     sunny_powder: list[Sunny]
 
 

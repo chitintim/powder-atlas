@@ -32,7 +32,7 @@ from powder_atlas.fetch.openmeteo import (
     OpenMeteoError,
     RateLimited,
 )
-from powder_atlas.probability import stats, storms
+from powder_atlas.probability import stats, stretches
 from powder_atlas.probability.context import DEFAULT_BLENDED, DeterministicContext, load_context
 from powder_atlas.probability.members import LAPSE_K_PER_KM, band_members
 from powder_atlas.probability.schema import (
@@ -171,10 +171,10 @@ def build_resort_file(
         else ("the detailed model's wind at that height (Hedstrom-Pomeroy only where it has none)")
     )
     try:
-        spells = storms.storm_facts(bms["mid"].snow_cm, loc.time_utc, now=now, tz=tz)
+        next_snow = stretches.stretch_facts(bms["mid"].snow_cm, loc.time_utc, now=now, tz=tz)
     except Exception:  # noqa: BLE001 - an addition; the day figures are written regardless
-        log.warning("snowy spells failed for %s; leaving them out", resort.id, exc_info=True)
-        spells = None
+        log.warning("snow stretches failed for %s; leaving them out", resort.id, exc_info=True)
+        next_snow = None
     return ProbabilityFile(
         schema_version=SCHEMA_VERSION,
         resort_id=resort.id,
@@ -192,7 +192,7 @@ def build_resort_file(
         notes=notes_for(n, rh_src, wind_src),
         bands=[BandRef(key=k, elevation_m=int(elev[k])) for k in BANDS],  # type: ignore[arg-type]
         days=days,
-        storms=spells,
+        stretches=next_snow,
     )
 
 
@@ -255,7 +255,6 @@ def build_index(files: list[ProbabilityFile], generated_at: datetime) -> IndexFi
                 )
             )
         resorts[f.resort_id] = IndexResort(days=days)
-    oldest = min(f.fetched_at for f in files)
     oldest = min(f.fetched_at for f in files)
     return IndexFile(
         generated_at=_stamp(generated_at),

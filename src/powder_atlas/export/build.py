@@ -447,6 +447,7 @@ def build_resort(
                 new_snow_24h_cm=mid_summary.new_snow_24h_cm,
                 confidence=conf,
                 headline=headline,
+                best_powder_depth_cm=_depth_out(b.snap.powder_depth_cm, params),
             )
         )
         if kind == "today":

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from powder_atlas.probability.schema import Moment, Storm, Storms
+from powder_atlas.probability.schema import Stretch, Stretches
 from powder_atlas.summary import __main__ as cli
 from powder_atlas.summary import build as sb
 from powder_atlas.summary import schema as sc
@@ -67,7 +67,9 @@ def per_band(share: float) -> dict:
     }
 
 
-def prob_file(shares=(0.0,) * 7, fetched: str = FETCHED, storms: Storms | None = None) -> dict:
+def prob_file(
+    shares=(0.0,) * 7, fetched: str = FETCHED, stretches: Stretches | None = None
+) -> dict:
     bands = [{**per_band(0.0), "band": k} for k in ("base", "mid", "top")]
     days = []
     for d, s in zip(DATES[1:], shares, strict=False):
@@ -89,26 +91,31 @@ def prob_file(shares=(0.0,) * 7, fetched: str = FETCHED, storms: Storms | None =
         "notes": [],
         "bands": [{"key": k, "elevation_m": 1} for k in ("base", "mid", "top")],
         "days": days,
-        "storms": None if storms is None else storms.model_dump(mode="json"),
+        "stretches": None if stretches is None else stretches.model_dump(mode="json"),
     }
 
 
-def a_storm(end: str = DATES[3]) -> Storms:
-    s = Storm(
-        start=Moment(date=DATES[2], part="night"),
-        end=Moment(date=end, part=None),
-        under_way=False,
+def a_stretch(first: int = 2, n_days: int = 2) -> Stretches:
+    """``first`` indexes DATES (1 is today)."""
+    short = n_days <= 3
+    x = Stretch(
+        start_date=DATES[first],
+        end_date=DATES[first + n_days - 1],
+        n_days=n_days,
         open_end=False,
-        total_p10_cm=5,
-        total_p50_cm=10,
-        total_p90_cm=20,
-        share_runs=0.6,
-        share_runs_15cm=0.2,
-        start_spread_h=6,
-        timing_agrees=True,
+        min_day_share=0.6,
+        max_day_share=0.9,
+        total_p10_cm=5 if short else None,
+        total_p90_cm=30 if short else None,
+        share_total_15cm=0.4 if short else None,
     )
-    return Storms(
-        status="found", n_runs=51, share_runs_any_spell=0.8, checked_to=DATES[-1], storms=[s]
+    return Stretches(
+        status="found",
+        n_runs=51,
+        first_day=DATES[2],
+        checked_to=DATES[-1],
+        share_runs_any_day=0.8,
+        list=[x],
     )
 
 
@@ -135,6 +142,7 @@ def test_days_start_on_the_resort_local_today(tmp_path: Path) -> None:
     assert [d.date for d in r.days] == DATES[1:]
     d = r.days[0]
     assert (d.new_snow_cm, d.p10, d.p50, d.p90, d.wind_max_top_kmh) == (12.0, 2.0, 6.0, 10.0, 40)
+    assert d.p_5cm == 1.0
     assert d.main_outside_range is True and d.score == 70 and d.cls == "powder"
     assert r.status == "ok" and r.ensemble == "ok" and r.mid_elevation_m == 800
     assert r.totals.next_3_days_cm == 36.0 and r.totals.next_7_days_cm == 84.0
@@ -157,41 +165,52 @@ def test_a_missing_day_makes_the_total_unknown(tmp_path: Path) -> None:
     assert r.totals.next_3_days_cm is None and r.totals.next_7_days_cm is None
 
 
-@pytest.mark.parametrize(
-    ("shares", "status", "day", "in_10"),
-    [
-        ((0.0, 0.35, 0.0, 0.5, 0.9, 0.0, 0.0), "likely", 3, 5),  # likely beats an earlier 0.35
-        ((0.0, 0.4902, 0.3, 0.0, 0.0, 0.0, 0.0), "possible", 1, 4),
-        ((0.2941,) * 7, "none", None, None),
-        ((0.0,) * 5, "unavailable", None, None),  # too few days to say "none"
-    ],
-)
-def test_next_powder_day(tmp_path: Path, shares, status, day, in_10) -> None:
-    n = one(tmp_path, prob=prob_file(shares)).next_powder_day
-    assert (n.status, n.in_10) == (status, in_10)
-    assert n.date == (None if day is None else DATES[1:][day])
-    assert n.score == (None if day is None else 70)
-
-
 def test_no_ensemble_and_old_ensemble(tmp_path: Path) -> None:
+    old = prob_file((0.9,) * 7, fetched="2027-01-03T19:00:00Z", stretches=a_stretch())
     for name, prob, label in (
         ("missing", None, "missing"),
-        ("old", prob_file((0.9,) * 7, fetched="2027-01-03T19:00:00Z", storms=a_storm()), "old"),
+        ("old", old, "old"),
         ("broken", {"nonsense": True}, "missing"),
     ):
         r = one(tmp_path / name, prob=prob)
         assert r.ensemble == label
-        assert r.storms.status == "unavailable" and r.storms.list_ == []
-        assert r.next_powder_day.status == "unavailable"
+        assert r.stretches.status == "unavailable" and r.stretches.list_ == []
+        assert r.stretches.n_runs is None and r.stretches.checked_to is None
+        assert r.days[0].p_5cm is None and r.days[0].p_powder_day is None
         assert r.days[0].p50 is None and r.days[0].main_outside_range is None
         assert r.totals.next_7_days_cm == 84.0  # the main forecast is unaffected
 
 
-def test_storms_are_gathered_and_finished_ones_dropped(tmp_path: Path) -> None:
-    r = one(tmp_path / "a", prob=prob_file(storms=a_storm()))
-    assert r.storms.status == "found" and r.storms.list_[0].total_p50_cm == 10
-    r = one(tmp_path / "b", prob=prob_file(storms=a_storm(end=DATES[0])))
-    assert r.storms.status == "unavailable" and r.storms.list_ == []
+@pytest.mark.parametrize(("hours", "label"), [(17.9, "ok"), (18.1, "old")])
+def test_ensemble_age_limit(tmp_path: Path, hours: float, label: str) -> None:
+    fetched = (NOW - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    r = one(tmp_path, prob=prob_file(fetched=fetched, stretches=a_stretch()))
+    assert r.ensemble == label
+    assert r.stretches.status == ("found" if label == "ok" else "unavailable")
+
+
+def test_main_total_is_the_published_snow_of_the_same_days(tmp_path: Path) -> None:
+    e = entry()
+    for o, cm in zip(e["outlook"], (90.0, 18.6, 34.8, 8.6, 8.2, 1.0, 1.0, 1.0), strict=True):
+        o["new_snow_24h_cm"] = cm
+    r = one(tmp_path, index=[e], prob=prob_file(stretches=a_stretch(first=2, n_days=3)))
+    (s,) = r.stretches.list_
+    assert s.main_total_cm == 51.6 and s.total_p90_cm == 30
+
+
+def test_main_total_is_null_for_a_missing_day_or_a_long_stretch(tmp_path: Path) -> None:
+    e = entry()
+    e["outlook"][3]["new_snow_24h_cm"] = None
+    r = one(tmp_path / "a", index=[e], prob=prob_file(stretches=a_stretch(first=2, n_days=2)))
+    assert r.stretches.list_[0].main_total_cm is None
+    r = one(tmp_path / "b", prob=prob_file(stretches=a_stretch(first=2, n_days=4)))
+    assert r.stretches.list_[0].main_total_cm is None
+
+
+def test_every_published_stretch_is_kept(tmp_path: Path) -> None:
+    past = a_stretch(first=0, n_days=1)  # yesterday: the page decides what has passed
+    r = one(tmp_path, prob=prob_file(stretches=past))
+    assert [s.start_date for s in r.stretches.list_] == DATES[:1]
 
 
 @pytest.mark.parametrize(
@@ -219,12 +238,12 @@ def test_sunny_flag_without_hourly_data(tmp_path: Path) -> None:
 
 def test_same_input_same_bytes_and_within_budget(tmp_path: Path) -> None:
     ids = [f"resort-with-a-long-name-{i:02d}" for i in range(36)]
-    three = a_storm()
-    three.storms *= 3
+    three = a_stretch()
+    three.list_ *= 3
     root = write(
         tmp_path,
         index=[entry(i, 123.4) for i in ids],
-        prob=prob_file((0.6123,) * 7, storms=three),
+        prob=prob_file((0.6123,) * 7, stretches=three),
     )
     first = sb.dumps(sb.build_summary(root, now=NOW))
     assert first == sb.dumps(sb.build_summary(root, now=NOW))
@@ -240,10 +259,14 @@ def test_cli_writes_the_file_or_says_there_is_nothing(tmp_path: Path, capsys) ->
     assert doc["generated_at"] == "2027-01-04T20:00:00Z"
     assert doc["source_fetched_at"] == {"forecast": FETCHED, "ensemble": FETCHED}
     assert "class" in doc["resorts"]["a"]["days"][0]
-    assert doc["resorts"]["a"]["storms"] == {
+    a = doc["resorts"]["a"]
+    assert "next_powder_day" not in a and "storms" not in a
+    assert a["stretches"] == {
         "status": "unavailable",
-        "share_runs_any_spell": None,
+        "n_runs": None,
+        "first_day": None,
         "checked_to": None,
+        "share_runs_any_day": None,
         "list": [],
     }
     assert "summary.json: 1 resorts" in capsys.readouterr().out

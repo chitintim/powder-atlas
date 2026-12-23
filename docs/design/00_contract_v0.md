@@ -47,6 +47,8 @@ listed resorts); `generated_at` is when the files were built.
 `outlook` has one entry per day, same dates, order and `kind` (`past`,
 `today`, `forecast`) as the resort file.
 `new_snow_24h_cm` is for the `mid` band, in the 24 h before the snapshot.
+`best_powder_depth_cm` (optional, number or `null`) is the modelled powder depth of the entry's
+`best_cell`, the same figure as that cell's `powder_depth_cm` in the resort file.
 
 ### `resorts/{id}.json` — everything for one resort page
 
@@ -428,5 +430,5 @@ ISO basic>/` holding `meta.json`, `forecast.jsonl.gz` (pipeline) and `probabilit
 
 ## Summary file
 
-`data/summary.json` (optional; all resorts in one file) and the optional `storms` key of the
+`data/summary.json` (optional; all resorts in one file) and the optional `stretches` key of the
 probability files are described in `12_summary_file.md`.

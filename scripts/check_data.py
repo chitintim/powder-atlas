@@ -44,8 +44,9 @@ def check(root: Path, *, allow_stale: bool = False) -> str | None:
     summary = root / "summary.json"
     if summary.is_file():
         rs = json.loads(summary.read_text(encoding="utf-8"))["resorts"].values()
-        found = sum(r["storms"]["status"] == "found" for r in rs)
-        print(f"summary.json: {len(rs)} resorts, {found} with a snowy spell")
+        # .get: a re-published older file has no "stretches"
+        found = sum(r.get("stretches", {}).get("status") == "found" for r in rs)
+        print(f"summary.json: {len(rs)} resorts, {found} with next snow in the runs")
     else:
         print("summary.json: absent (the site works without it)")
     return None
