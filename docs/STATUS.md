@@ -132,7 +132,7 @@ Counts are from runs on 2026-12-23 unless a date is given.
 - **Front-end tests:** 1,551 passed in 127 files (`npm --prefix web test`).
 - **Other checks:** lint, type check, build, `check-dist`, `css-audit` (the built styles use
   only the design tokens) and `validate-data` all pass.
-- **Size:** first-load script 52.0 kB gzip with push 2 (50.3 at push 1, 45.4 before). The resort page
+- **Size:** first-load script 39.9 kB gzip after the About page became a separate chunk (52.0 with push 2, 50.3 at push 1, 45.4 before). The resort page
   is a separate chunk, loaded when a resort is opened. The push 3 run-through measured 51.97 kB against a
   52 kB limit, before its fixes. A test keeps the code for the other
   sorts, the weekend and the map out of the first load (`web/src/entryImports.test.ts`).
@@ -153,11 +153,11 @@ Counts are from runs on 2026-12-23 unless a date is given.
   14 minor) and a run through the running page in an emulated browser (0 blockers, 0 major, 8 minor). The worst: most
   "Show me round" views looked at ground other than their caption named (41 of 199 were right), and the slope-angle
   key and "not a hazard rating" sat far below the map. Fixes followed. A separate verifier then checked them
-  and found each one fixed. Two things it noted: the offline tour test checks the point the camera
-  aims at, not what the camera sees (it compared 18 views in a browser at three resorts by hand and
-  all matched); and in full screen with text enlarged to 200%, with the slope layer on or the look
-  round running, the controls below the map cannot be reached (the look round still stops on any
-  touch or key). The second is a known fault, not yet fixed. The offline tour test now passes for 199
+  and found each one fixed. Two things it noted are now addressed. The offline tour test still checks only the point the
+  camera aims at (no elevation ships to test sight lines), so the map checks the ground at the
+  centre of the screen and leaves out a caption that does not match. In full screen, everything
+  under the pinned safety line now scrolls, so controls stay reachable with enlarged text (checked
+  in a simulated full screen, not a real one). The offline tour test now passes for 199
   of 199 views. The run-through figures on size and timing were taken before the fixes.
 - **Offline pipeline run (2026-12-21):** `36 resorts written, 0 failed.` (from cache, no network).
 - **Push 1 (2026-12-23): four reviews** (code; safety and honesty; accessibility and plain
