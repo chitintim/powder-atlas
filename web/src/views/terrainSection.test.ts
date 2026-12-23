@@ -64,7 +64,7 @@ function fakeMap(): FakeMap {
 function deps(over: Partial<TerrainDeps> = {}, fake: FakeMap = fakeMap()): { deps: Partial<TerrainDeps>; fake: FakeMap } {
   return {
     fake,
-    deps: { webgl2: () => true, loadMap: async () => ({ createTerrainMap: fake.create as unknown as CreateTerrainMap }), now: () => new Date('2026-11-30T01:20:00Z'), reducedMotion: () => false, resortFile: async () => null, ...over },
+    deps: { webgl2: () => true, loadMap: async () => ({ createTerrainMap: fake.create as unknown as CreateTerrainMap }), now: () => new Date('2026-11-30T01:20:00Z'), reducedMotion: () => false, ...over },
   };
 }
 

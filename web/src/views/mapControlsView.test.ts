@@ -19,7 +19,10 @@ const flush = async () => {
   for (let i = 0; i < 8; i++) await vi.advanceTimersByTimeAsync(0);
 };
 
-async function open(reduced = false) {
+// Eight pixels: two each of upper north, upper east, mid south and lower west.
+const ZONE_PIXELS = new Uint8ClampedArray([17, 17, 19, 19, 13, 13, 7, 7].flatMap((code) => [code, 0, 0, 255]));
+
+async function open(reduced = false, extra: { onDayChange?: (date: string, s: TerrainSection) => void } = {}) {
   document.body.innerHTML = '';
   const handle = { setRuns: vi.fn(), setSelected: vi.fn(), focusRun: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setZoneOpacity: vi.fn(), setRunColour: vi.fn(), setLayerVisible: vi.fn(), setView: vi.fn(), resetCamera: vi.fn(), destroy: vi.fn(), getCamera: vi.fn(() => CAMERA), setCamera: vi.fn(), stopCamera: vi.fn(), setMarker: vi.fn() } satisfies TerrainMapHandle;
   let options!: TerrainMapOptions;
@@ -31,15 +34,16 @@ async function open(reduced = false) {
       zoneIndex: async () => ZONES,
       date: first,
       cells,
+      file,
+      ...(extra.onDayChange ? { onDayChange: (d: string) => extra.onDayChange!(d, s) } : {}),
     },
     {
       webgl2: () => true,
       loadMap: async () => ({ createTerrainMap: ((_: HTMLElement, o: TerrainMapOptions) => ((options = o), handle)) as CreateTerrainMap }),
-      loadZones: async () => (async () => ({ width: 4, height: 2, rgba: new Uint8ClampedArray(32), toUrl: () => 'data:,' })) as never,
+      loadZones: async () => (async () => ({ width: 4, height: 2, rgba: ZONE_PIXELS, toUrl: () => 'data:,' })) as never,
       now: () => new Date(`${first}T01:00:00Z`),
       reducedMotion: () => reduced,
       autoLoad: () => false,
-      resortFile: async () => file,
     },
   );
   document.body.append(s.el);
@@ -65,7 +69,6 @@ describe('stepping and playing the days', () => {
     t.q('.map-next').click();
     expect(t.q('.map-day-label').textContent).toMatch(/forecast, (confident|fairly confident|uncertain)/);
     expect(t.handle.setZoneImage).toHaveBeenCalledTimes(2);
-    expect(t.q('.map-day-other').hidden).toBe(false);
   });
 
   it('Play advances every 1.5 s, stops on any touch, and stops at the last day', async () => {
@@ -103,6 +106,44 @@ describe('stepping and playing the days', () => {
   });
 });
 
+describe('one chosen day for the page and the map', () => {
+  const page = (days: string[]) => (date: string, s: TerrainSection) => {
+    days.push(date);
+    const d = file.days.find((x) => x.date === date)!;
+    s.setDay(d.cells, d.date);
+  };
+
+  it('asks the page for the day, once per step, and draws it once', async () => {
+    const days: string[] = [];
+    const t = await open(false, { onDayChange: page(days) });
+    const drawn = t.handle.setZoneImage.mock.calls.length;
+    t.q('.map-next').click();
+    expect(days).toEqual([file.days[1]!.date]);
+    expect(t.handle.setZoneImage.mock.calls.length).toBe(drawn + 1);
+  });
+
+  it('keeps playing while the page answers each step, and a day chosen on the page stops it', async () => {
+    const days: string[] = [];
+    const t = await open(false, { onDayChange: page(days) });
+    t.q('.map-play').click();
+    await vi.advanceTimersByTimeAsync(PLAY_STEP_MS * 3);
+    expect(days).toEqual(file.days.slice(1, 4).map((d) => d.date));
+    expect(t.q('.map-play').textContent).toBe('Pause');
+    t.s.setDay(file.days[0]!.cells, first);
+    expect(t.q('.map-play').textContent).toBe('Play');
+    await vi.advanceTimersByTimeAsync(PLAY_STEP_MS * 3);
+    expect(days).toHaveLength(3);
+    expect(t.q<HTMLButtonElement>('.map-prev').disabled).toBe(true);
+  });
+
+  it('keeps keyboard focus on the step buttons at either end', async () => {
+    const t = await open();
+    t.q('.map-next').focus();
+    for (let i = 0; i < file.days.length; i++) t.q('.map-next').click();
+    expect(document.activeElement).toBe(t.q('.map-prev'));
+  });
+});
+
 describe('wind', () => {
   it('follows the hour and turns with the map', async () => {
     const t = await open();
@@ -117,12 +158,13 @@ describe('wind', () => {
 describe('Show me round', () => {
   const caption = (t: Awaited<ReturnType<typeof open>>) => t.q('.tour-caption');
 
-  it('turns through four captioned sides, then returns to where it started', async () => {
+  it('turns through the captioned sides that have ground, then returns to where it started', async () => {
     const t = await open();
     expect(t.handle.setView).not.toHaveBeenCalled();
     t.q('.map-tour').click();
-    expect(t.handle.setView).toHaveBeenLastCalledWith(180, 60, TOUR_MOVE_MS);
-    expect(caption(t).textContent).toContain('Upper mountain, north-facing');
+    await flush();
+    expect(t.handle.setView).toHaveBeenLastCalledWith(180, 60, TOUR_MOVE_MS, expect.any(Array));
+    expect(caption(t).textContent).toMatch(/^Upper mountain, north-facing: .+ View 1 of 4\.$/);
     await vi.advanceTimersByTimeAsync((TOUR_MOVE_MS + TOUR_DWELL_MS) * 4);
     expect(t.handle.setView).toHaveBeenCalledTimes(4);
     expect(t.handle.setCamera).toHaveBeenLastCalledWith(CAMERA);
@@ -134,6 +176,7 @@ describe('Show me round', () => {
     it(`stops where it is on a ${type}`, async () => {
       const t = await open();
       t.q('.map-tour').click();
+      await flush();
       t.q('.terrain-map').dispatchEvent(new Event(type, { bubbles: true }));
       expect(t.handle.stopCamera).toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(60000);
@@ -147,6 +190,7 @@ describe('Show me round', () => {
     const t = await open(true);
     t.q('.map-tour').click();
     await vi.advanceTimersByTimeAsync(60000);
+    await flush();
     expect(t.handle.setView).toHaveBeenCalledTimes(1);
     for (let i = 0; i < 3; i++) t.q('.map-tour').click();
     expect(t.handle.setView).toHaveBeenCalledTimes(4);
@@ -169,8 +213,8 @@ describe('Show me round', () => {
 
 async function openWithSlope(slope: never): Promise<HTMLElement> {
   const s = createTerrainSection(
-    { resort: { id: 'kiroro', name: 'Kiroro', lat: 43, lon: 141, timezone: 'Asia/Tokyo', elevations: { base: 570, mid: 800, top: 1180 } }, terrain: Promise.resolve(sampleTerrain('kiroro')), terrainIndex: Promise.resolve(null), slopeIndex: async () => slope, date: first, cells },
-    { webgl2: () => true, loadMap: async () => ({ createTerrainMap: (() => ({ setRuns: vi.fn(), setSelected: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setRunColour: vi.fn(), destroy: vi.fn() })) as never }), autoLoad: () => false, resortFile: async () => null, reducedMotion: () => false },
+    { resort: { id: 'kiroro', name: 'Kiroro', lat: 43, lon: 141, timezone: 'Asia/Tokyo', elevations: { base: 570, mid: 800, top: 1180 } }, terrain: Promise.resolve(sampleTerrain('kiroro')), terrainIndex: Promise.resolve(null), slopeIndex: async () => slope, zoneIndex: async () => ZONES, date: first, cells },
+    { webgl2: () => true, loadMap: async () => ({ createTerrainMap: (() => ({ setRuns: vi.fn(), setSelected: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setRunColour: vi.fn(), destroy: vi.fn() })) as never }), autoLoad: () => false, reducedMotion: () => false },
   );
   document.body.append(s.el);
   await flush();

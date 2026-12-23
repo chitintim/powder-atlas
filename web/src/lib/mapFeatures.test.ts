@@ -4,14 +4,15 @@ import { createDemFailover, FAILOVER_WINDOW_MS } from './demFailover';
 import { DEM, DEM_FALLBACK } from '../config/sources';
 import { liftKind, liftText } from './liftKinds';
 import { createPlayer, mapFrames, PLAY_STEP_MS } from './mapFrames';
-import { compositeHex, depthStep, depthStepLabels, MAP_LAND, MAP_RAMP, rampColour } from './mapRamp';
+import { compositeHex, depthStep, depthStepLabels, MAP_LAND, MAP_RAMP, mapRamp, rampColour } from './mapRamp';
+import { renderMapLegend } from '../views/mapLegend';
 import { aboutHeight, patchText, powderText } from './mapReadout';
 import { tourStops } from './mapTour';
 import { windArrowAngle, windAt, windText } from './mapWind';
 import { contrastRatio, SCORE_STEPS } from './scoreScale';
 import { cameraLimits } from './terrainRuns';
 import { ZONE_DEFAULT_OPACITY } from './zoneConstants';
-import { buildZoneLut, zoneCode } from './zones';
+import { buildZoneLut, zoneCode, zoneTerrain } from './zones';
 
 const cell = (band: Cell['band'], aspect: Cell['aspect'], score: number, depth: number | null = 20, cls: Cell['class'] = 'settled_powder'): Cell => ({
   band,
@@ -28,28 +29,43 @@ const cell = (band: Cell['band'], aspect: Cell['aspect'], score: number, depth: 
 });
 
 describe('powder map colours', () => {
-  const tint = (top: string, land: string) => compositeHex(top, land, 0.4);
-  // Land of the light and dark basemaps, plain and under the page's snow tint.
-  const grounds = [MAP_LAND.light, tint('#e4e9ec', MAP_LAND.light), tint('#f6f8fb', MAP_LAND.light), MAP_LAND.dark, tint('#3b4a58', MAP_LAND.dark), tint('#53647a', MAP_LAND.dark)];
+  for (const [theme, dark, ground] of [['light', false, MAP_LAND.light], ['dark', true, MAP_LAND.dark]] as const) {
+    const drawn = mapRamp(dark).map((c) => compositeHex(c, ground, ZONE_DEFAULT_OPACITY));
+    const against = drawn.map((c) => contrastRatio(c, ground));
 
-  // 1.2:1 is about the smallest step in lightness that reads as a different patch on a phone outdoors.
-  it('every step stands off the ground and off its neighbour, on every ground, at the default opacity', () => {
-    expect(MAP_RAMP).toHaveLength(SCORE_STEPS.length);
-    for (const ground of grounds) {
-      const drawn = MAP_RAMP.map((c) => compositeHex(c, ground, ZONE_DEFAULT_OPACITY));
-      drawn.forEach((c, i) => {
-        expect(contrastRatio(c, ground), `${MAP_RAMP[i]} on ${ground}`).toBeGreaterThanOrEqual(1.2);
-        if (i > 0) expect(contrastRatio(c, drawn[i - 1] as string), `steps ${i - 1}/${i} on ${ground}`).toBeGreaterThanOrEqual(1.25);
-      });
-    }
-  });
+    it(`${theme}: as drawn, the lowest step stands off the ground and the best stands out most`, () => {
+      expect(drawn).toHaveLength(SCORE_STEPS.length);
+      expect(against[0]).toBeGreaterThanOrEqual(1.5);
+      expect(against[4]).toBeGreaterThanOrEqual(3);
+      for (let i = 1; i < drawn.length; i++) {
+        expect(against[i]).toBeGreaterThan(against[i - 1] as number);
+        expect(contrastRatio(drawn[i] as string, drawn[i - 1] as string), `steps ${i - 1}/${i}`).toBeGreaterThanOrEqual(1.25);
+      }
+    });
 
-  it('keeps one meaning: a higher score is darker, and the lowest step is not snow white', () => {
-    for (let i = 1; i < MAP_RAMP.length; i++) expect(contrastRatio(MAP_RAMP[i] as string, '#ffffff')).toBeGreaterThan(contrastRatio(MAP_RAMP[i - 1] as string, '#ffffff'));
-    expect(contrastRatio(MAP_RAMP[0] as string, '#f6f8fb')).toBeGreaterThan(1.5);
-    expect(rampColour(0)).toBe(MAP_RAMP[0]);
-    expect(rampColour(100)).toBe(MAP_RAMP[4]);
-    for (const c of ['#0b6670', '#6cc3c9', '#6a4c9c', '#b9a4e6']) expect(MAP_RAMP).not.toContain(c);
+    it(`${theme}: is blue at every step, never the accent or the wind colour`, () => {
+      for (const c of mapRamp(dark)) {
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) as [number, number, number];
+        expect(b).toBeGreaterThan(g);
+        expect(g).toBeGreaterThan(r);
+        expect(['#0b6670', '#6cc3c9', '#6a4c9c', '#b9a4e6']).not.toContain(c);
+      }
+      expect(rampColour(0, dark)).toBe(mapRamp(dark)[0]);
+      expect(rampColour(100, dark)).toBe(mapRamp(dark)[4]);
+    });
+  }
+
+  it('the legend says which way to read it in each theme, with the colours as drawn', () => {
+    const state = { powder: true, runs: true, lifts: false, slope: false, runColour: 'score' as const, scheme: 'europe' as const, difficulties: [] };
+    const light = renderMapLegend({ ...state, dark: false });
+    const night = renderMapLegend({ ...state, dark: true });
+    expect(light.textContent).toContain('Darker is better.');
+    expect(night.textContent).toContain('On this dark map, brighter is better.');
+    expect(night.textContent).not.toContain('Darker');
+    const top = night.querySelectorAll<HTMLElement>('.legend-step')[4] as HTMLElement;
+    const probe = document.createElement('i');
+    probe.style.background = compositeHex(mapRamp(true)[4] as string, MAP_LAND.dark, ZONE_DEFAULT_OPACITY);
+    expect(top.style.background).toBe(probe.style.background);
   });
 
   it('composites by opacity', () => {
@@ -104,13 +120,43 @@ describe('wind line', () => {
 });
 
 describe('show me round', () => {
-  it('goes N, E, S, W on the upper mountain in a fixed order, camera on the side it looks at', () => {
-    const stops = tourStops([cell('top', 'N', 78), cell('top', 'W', 99), cell('top', 'S', 10, 0, 'firm')]);
-    expect(stops.map((x) => x.aspect)).toEqual(['N', 'E', 'S', 'W']);
-    expect(stops.map((x) => x.bearing)).toEqual([180, 270, 0, 90]);
+  const patch = (band: Cell['band'], aspect: Cell['aspect'], share: number) => ({ band, aspect, share, center: [140, 43] as [number, number] });
+  const cells = [cell('top', 'N', 78), cell('top', 'W', 99), cell('mid', 'E', 10, 0, 'firm'), cell('base', 'S', 41)];
+  const all = [patch('top', 'N', 0.2), patch('mid', 'NE', 0.05), patch('mid', 'E', 0.2), patch('base', 'SE', 0.15), patch('base', 'S', 0.2), patch('top', 'W', 0.12), patch('mid', 'W', 0.06), patch('top', 'NW', 0.02)];
+
+  it('goes clockwise from north over the facings with real ground, at more than one height', () => {
+    const stops = tourStops(all, cells);
+    // North-east (5 percent) and north-west (2 percent) are too small to visit.
+    expect(stops.map((x) => x.aspect)).toEqual(['N', 'E', 'SE', 'S', 'W']);
+    expect(new Set(stops.map((x) => x.band)).size).toBeGreaterThanOrEqual(2);
+    expect(stops.map((x) => x.bearing)).toEqual([180, 270, 315, 0, 90]);
     expect(stops[0]?.caption).toBe('Upper mountain, north-facing: 78, very good');
-    expect(stops[1]?.caption).toBe('Upper mountain, east-facing: no score');
-    expect(stops[2]?.caption).toBe('Upper mountain, south-facing: 10, no fresh snow');
+    expect(stops[1]?.caption).toBe('Mid mountain, east-facing: 10, no fresh snow');
+    expect(stops[2]?.caption).toBe('Lower mountain, south-east-facing: no score');
+  });
+
+  it('never changes its views or their order with the scores', () => {
+    const better = cells.map((c) => ({ ...c, score: 100 - c.score }));
+    expect(tourStops(all, better).map((x) => `${x.band}/${x.aspect}`)).toEqual(tourStops(all, cells).map((x) => `${x.band}/${x.aspect}`));
+  });
+
+  it('adds other heights when few facings have ground, and has nothing to show without ground', () => {
+    const stops = tourStops([patch('top', 'N', 0.3), patch('mid', 'N', 0.3), patch('mid', 'S', 0.2), patch('base', 'S', 0.2)], cells);
+    expect(stops.map((x) => `${x.band}/${x.aspect}`)).toEqual(['top/N', 'mid/N', 'mid/S', 'base/S']);
+    expect(tourStops([], cells)).toEqual([]);
+  });
+
+  it('reads each height and facing and its middle from the zone image', () => {
+    const rgba = new Uint8ClampedArray(4 * 2 * 4);
+    const set = (x: number, y: number, code: number) => rgba.set([code, 0, 0, 255], (y * 4 + x) * 4);
+    set(0, 0, zoneCode('top', 'N'));
+    set(1, 0, zoneCode('top', 'N'));
+    set(3, 1, zoneCode('base', 'S'));
+    const found = zoneTerrain({ rgba, width: 4, height: 2, corners: [[10, 46], [11, 46], [11, 45], [10, 45]] });
+    expect(found.map((p) => `${p.band}/${p.aspect}`)).toEqual(['base/S', 'top/N']);
+    expect(found[1]?.share).toBeCloseTo(2 / 3);
+    expect(found[1]?.center[0]).toBeCloseTo(10.25);
+    expect(found[1]?.center[1]).toBeCloseTo(45.75, 1);
   });
 });
 

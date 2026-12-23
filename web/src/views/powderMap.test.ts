@@ -97,7 +97,6 @@ async function setup(
       loadMap: async () => ({ createTerrainMap: fake.create as unknown as CreateTerrainMap }),
       now: () => new Date('2026-11-30T01:20:00Z'),
       reducedMotion: () => false,
-      resortFile: async () => null,
       loadZones: async () => loadZones as unknown as LoadZoneRaster,
       autoLoad: () => false,
       ...over.deps,

@@ -1,19 +1,25 @@
 /**
- * Colours of the powder map. Same five score steps and the same meaning as the rest of the site (darker is better),
- * but the lowest step is a clear blue-grey instead of near-white, so a poor day never looks like an empty map.
- * The legend shows these colours as they appear on the map: blended over the basemap at the current opacity.
+ * Colours of the powder map: the five score steps of the site, in the same blue, spaced so that each one can be told
+ * from the ground and from its neighbours. The best step is always the one that stands out most: the darkest on the
+ * light basemap, the brightest on the dark one. The legend says which, and shows the colours as they appear on the map
+ * (blended over the basemap at the current opacity).
  */
 import { fmtSnow } from './units';
 import { scoreStep, SCORE_STEPS, stepRange } from './scoreScale';
 
 /** Poor to exceptional. */
-export const MAP_RAMP: readonly string[] = ['#b7c9e6', '#86abe3', '#5585d8', '#2f5cc0', '#1c3796'];
+export const MAP_RAMP: readonly string[] = ['#94b4e0', '#6390d8', '#336bd4', '#204aa6', '#112a69'];
+/** Poor to exceptional on the dark basemap: brighter is better. */
+export const MAP_RAMP_DARK: readonly string[] = ['#224876', '#2b65ac', '#4486d7', '#78acec', '#b9d6f9'];
+export const mapRamp = (dark = false): readonly string[] => (dark ? MAP_RAMP_DARK : MAP_RAMP);
 /** A patch with no value: a warm grey, unlike any step. */
 export const MAP_NO_VALUE = '#9a948c';
+export const MAP_NO_VALUE_DARK = '#7a7369';
+export const mapNoValue = (dark = false): string => (dark ? MAP_NO_VALUE_DARK : MAP_NO_VALUE);
 /** The basemap's land colour (OpenFreeMap positron and dark). */
 export const MAP_LAND = { light: '#f2f3f0', dark: '#0c0c0c' } as const;
 
-export const rampColour = (score: number): string => MAP_RAMP[SCORE_STEPS.indexOf(scoreStep(score))] as string;
+export const rampColour = (score: number, dark = false): string => mapRamp(dark)[SCORE_STEPS.indexOf(scoreStep(score))] as string;
 
 /** `fg` drawn over `bg` at `opacity`, as #rrggbb. */
 export function compositeHex(fg: string, bg: string, opacity: number): string {

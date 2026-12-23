@@ -198,14 +198,15 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
   /** Runs by score (grey dashed for unknown) or by piste difficulty (one colour per run, white casing). */
   function applyRunColour(): void {
     const byScore = runColour === 'score';
-    const colour = byScore ? stepColorExpression() : runColour === 'plain' ? PLAIN_RUN_COLOUR : ['get', 'diff'];
+    const colour = byScore ? stepColorExpression(dark) : runColour === 'plain' ? PLAIN_RUN_COLOUR : ['get', 'diff'];
     if (map.getLayer('runs-line')) {
       map.setFilter('runs-line', byScore ? expr(['>=', ['get', 'step'], 0]) : null);
       map.setPaintProperty('runs-line', 'line-color', colour as never);
     }
     if (map.getLayer('runs-sel-line')) map.setPaintProperty('runs-sel-line', 'line-color', colour as never);
     // The dark inner casing helps the palest score steps; in difficulty mode the white halo is the casing.
-    if (map.getLayer('runs-casing')) map.setPaintProperty('runs-casing', 'line-opacity', byScore ? 0.7 : 0);
+    // On the dark map the palest step is the best one, so the casing under it is solid.
+    if (map.getLayer('runs-casing')) map.setPaintProperty('runs-casing', 'line-opacity', byScore ? (dark ? 1 : 0.7) : 0);
     setVisibility(['runs-unknown'], visible.runs && byScore);
   }
 
@@ -263,13 +264,13 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     // Runs: a white halo so every line reads over the powder image, a dark inner casing for the palest score steps, then the colour.
     map.addLayer(layer({ id: 'runs-halo', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#ffffff', 'line-opacity': 0.92, 'line-width': WIDTH(4, 7.6, 12.6) } }));
     map.addLayer(layer({ id: 'runs-casing', type: 'line', source: 'runs', layout: round, paint: { 'line-color': '#0b1626', 'line-opacity': 0.7, 'line-width': WIDTH(3.2, 6.2, 11) } }));
-    map.addLayer(layer({ id: 'runs-line', type: 'line', source: 'runs', filter: known, layout: round, paint: { 'line-color': stepColorExpression(), 'line-width': WIDTH(1.6, 4, 7.5) } }));
+    map.addLayer(layer({ id: 'runs-line', type: 'line', source: 'runs', filter: known, layout: round, paint: { 'line-color': stepColorExpression(dark), 'line-width': WIDTH(1.6, 4, 7.5) } }));
     // Unknown aspect: grey and dashed, so the difference does not rely on colour alone.
     map.addLayer(layer({ id: 'runs-unknown', type: 'line', source: 'runs', filter: unknown, paint: { 'line-color': UNKNOWN_COLOR, 'line-width': WIDTH(1.4, 3.2, 6), 'line-dasharray': [2, 1.4] } }));
 
     map.addLayer(layer({ id: 'runs-sel-halo', type: 'line', source: 'runs', filter: none, layout: round, paint: { 'line-color': '#ffffff', 'line-width': WIDTH(8, 12, 18) } }));
     map.addLayer(layer({ id: 'runs-sel-casing', type: 'line', source: 'runs', filter: none, layout: round, paint: { 'line-color': '#0b1626', 'line-width': WIDTH(5, 8.5, 13) } }));
-    map.addLayer(layer({ id: 'runs-sel-line', type: 'line', source: 'runs', filter: none, layout: round, paint: { 'line-color': stepColorExpression(), 'line-width': WIDTH(2.4, 5.4, 9) } }));
+    map.addLayer(layer({ id: 'runs-sel-line', type: 'line', source: 'runs', filter: none, layout: round, paint: { 'line-color': stepColorExpression(dark), 'line-width': WIDTH(2.4, 5.4, 9) } }));
 
     const textPaint = { 'text-color': '#141b26', 'text-halo-color': '#ffffff', 'text-halo-width': 2 };
     map.addLayer(
@@ -459,9 +460,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       visible[which] = on;
       if (loaded) applyVisibility();
     },
-    setView(bearing, pitch, ms) {
+    setView(bearing, pitch, ms, center) {
       if (!loaded) return;
-      map.easeTo({ ...home(), bearing, pitch, ...(opts.reducedMotion ? { duration: 0 } : { duration: ms ?? 900 }) });
+      map.easeTo({ ...home(), ...(center ? { center } : {}), bearing, pitch, ...(opts.reducedMotion ? { duration: 0 } : { duration: ms ?? 900 }) });
     },
     getCamera() {
       if (!loaded) return null;

@@ -7,7 +7,7 @@ import type { BandKey, Cell, Feature, FeatureCollection, LineStringGeometry, Lif
 import { BAND_LABELS, CLASS_LABELS } from './classes';
 import { difficultyColour, type PisteScheme } from './cartography';
 import { liftKind, type LiftKind } from './liftKinds';
-import { MAP_RAMP } from './mapRamp';
+import { MAP_RAMP, mapRamp } from './mapRamp';
 import { getPrefs } from './prefs';
 import { SCORE_STEPS, scoreStep } from './scoreScale';
 import { fmtLength, mToFt } from './units';
@@ -138,8 +138,8 @@ export const UNKNOWN_LABEL = 'Flat or no clear facing (no score)';
 export const STEP_COLORS: readonly string[] = MAP_RAMP;
 
 /** MapLibre expression: colour by the `step` property, grey for -1. */
-export function stepColorExpression(): unknown[] {
-  return ['match', ['get', 'step'], ...STEP_COLORS.flatMap((c, i) => [i, c]), UNKNOWN_COLOR];
+export function stepColorExpression(dark = false): unknown[] {
+  return ['match', ['get', 'step'], ...mapRamp(dark).flatMap((c, i) => [i, c]), UNKNOWN_COLOR];
 }
 
 export interface StyledLiftProps {

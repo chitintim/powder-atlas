@@ -46,7 +46,6 @@ async function open(fullscreen: boolean): Promise<TerrainSection> {
       loadZones: async () => (async () => ({ width: 4, height: 2, rgba: new Uint8ClampedArray(32), toUrl: () => 'data:,' })) as never,
       now: () => new Date('2026-11-30T01:20:00Z'),
       reducedMotion: () => false,
-      resortFile: async () => null,
       autoLoad: () => false,
     },
   );
@@ -71,12 +70,12 @@ const panel = (s: TerrainSection) => toolbar(s).querySelector('.map-more') as HT
 const controlsOutside = (s: TerrainSection) => [...toolbar(s).querySelectorAll('button, input, select')].filter((c) => !panel(s).contains(c));
 
 describe('the 3D map toolbar on a phone', () => {
-  it('keeps time, layers, the powder view and two buttons in view; the rest is folded', async () => {
+  it('keeps the day, the time, the powder view and two buttons in view; the rest is folded', async () => {
     const s = await open(true);
     const out = controlsOutside(s);
     const has = (sel: string) => out.filter((c) => c.matches(sel)).length;
-    for (const sel of ['.sun-range', '.powder-toggle', '.runs-toggle', '.lifts-toggle', '.map-tour', '.map-more-toggle', '[data-map-view="score"]', '[data-map-view="depth"]']) expect(has(sel), sel).toBe(1);
-    for (const sel of ['.run-colour', '.zone-opacity', '[data-view]', '.fullscreen-toggle', '.hide-3d', '.slope-toggle']) expect(has(sel), sel).toBe(0);
+    for (const sel of ['.sun-range', '.map-prev', '.map-next', '.map-tour', '.map-more-toggle', '[data-map-view="score"]', '[data-map-view="depth"]']) expect(has(sel), sel).toBe(1);
+    for (const sel of ['.powder-toggle', '.runs-toggle', '.lifts-toggle', '.run-colour', '.zone-opacity', '[data-view]', '.fullscreen-toggle', '.hide-3d', '.slope-toggle']) expect(has(sel), sel).toBe(0);
   });
 
   it('puts colour, slope, opacity, viewpoints, full screen and hide in the closed disclosure', async () => {

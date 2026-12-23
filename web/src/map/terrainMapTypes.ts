@@ -91,8 +91,8 @@ export interface TerrainMapHandle {
   setZoneOpacity(opacity: number): void;
   setRunColour(mode: MapRunColour): void;
   setLayerVisible(layer: 'runs' | 'lifts', visible: boolean): void;
-  /** Look at the resort from a compass side (bearing the camera faces) at a pitch. */
-  setView(bearing: number, pitch: number, ms?: number): void;
+  /** Look at the resort from a compass side (bearing the camera faces) at a pitch, centred on `center` when given. */
+  setView(bearing: number, pitch: number, ms?: number, center?: [number, number]): void;
   getCamera(): CameraState | null;
   setCamera(camera: CameraState): void;
   /** Stop any camera movement where it is. */

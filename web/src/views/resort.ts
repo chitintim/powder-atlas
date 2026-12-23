@@ -480,6 +480,12 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       },
       date,
       cells: currentDay().cells,
+      file,
+      // A day stepped to on the map is the page's day too.
+      onDayChange(next) {
+        strip.select(next);
+        chooseDay(next, false);
+      },
     });
     const ensemble = createEnsembleSection({ probability: store.getProbability(id), now: ctx.now ?? Date.now });
     const avalanche = createAvalancheSection({ avalanche: store.getAvalanche(id), retry: () => store.getAvalanche(id), region: regionId, officialUrl, modelRun: file.generated_at });
@@ -568,23 +574,29 @@ export function createResortView(ctx: ViewContext, id: string, dayParam: number 
       }),
       selected: date,
       label: 'Day (dates are local to this resort)',
-      onSelect(next) {
-        date = next;
-        currentDate = next;
-        session.day = offsetOf(file.days.findIndex((d) => d.date === next), todayIdx);
-        ctx.replaceHash(buildHash({ name: 'resort', id, day: null, date: next }));
-        compareLink.setAttribute('href', buildHash({ name: 'compare', ids: [id], day: null, date: next }));
-        setChildren(shareStatus, '');
-        paintDay();
-        const d = currentDay();
-        const p = dayParts(next);
-        const cm = d.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm ?? null;
-        setChildren(dayStatus, `${p.weekday} ${p.day}: score ${bestCell(d).score}, ${scoreWord(d)}, ${newSnowText(cm, { forecast: stillForecast(next) })}.`);
-      },
+      onSelect: (next) => chooseDay(next, true),
     });
+    /**
+     * The one place the chosen day changes, from the day strip or from the map. `announce` is false for the map, which
+     * reads out its own day.
+     */
+    function chooseDay(next: string, announce: boolean): void {
+      date = next;
+      currentDate = next;
+      session.day = offsetOf(file.days.findIndex((d) => d.date === next), todayIdx);
+      ctx.replaceHash(buildHash({ name: 'resort', id, day: null, date: next }));
+      compareLink.setAttribute('href', buildHash({ name: 'compare', ids: [id], day: null, date: next }));
+      setChildren(shareStatus, '');
+      paintDay();
+      const d = currentDay();
+      const p = dayParts(next);
+      const cm = d.bands_summary.find((b) => b.band === 'mid')?.new_snow_24h_cm ?? null;
+      setChildren(dayStatus, announce ? `${p.weekday} ${p.day}: score ${bestCell(d).score}, ${scoreWord(d)}, ${newSnowText(cm, { forecast: stillForecast(next) })}.` : '');
+    }
     /** Past days sit to the left, out of the way: on today, the strip starts at today. */
+    let strip: DayStrip;
     const paintStrip = (): void => {
-      const strip = makeStrip();
+      strip = makeStrip();
       setChildren(stripHost, strip.el);
       if (typeof requestAnimationFrame !== 'function') return;
       requestAnimationFrame(() => {

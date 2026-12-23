@@ -6,7 +6,7 @@
 import { difficultyLegend, type PisteScheme } from '../lib/cartography';
 import { LIFT_LEGEND } from '../lib/liftKinds';
 import type { RunColourMode } from '../lib/mapPrefs';
-import { compositeHex, depthStepLabels, MAP_LAND, MAP_NO_VALUE, MAP_RAMP, scoreStepLabels } from '../lib/mapRamp';
+import { compositeHex, depthStepLabels, MAP_LAND, mapNoValue, mapRamp, scoreStepLabels } from '../lib/mapRamp';
 import { UNKNOWN_LABEL } from '../lib/terrainRuns';
 import { ZONE_DEFAULT_OPACITY } from '../lib/zoneConstants';
 import type { ZoneView } from '../lib/zones';
@@ -43,14 +43,16 @@ export function renderMapLegend(st: MapLegendState): HTMLElement {
   const depth = st.powder && st.view === 'depth';
   const byScore = st.runs && st.runColour === 'score' && !depth;
   if (st.powder || byScore) {
+    const dark = st.dark === true;
+    const better = dark ? 'On this dark map, brighter is better.' : 'Darker is better.';
     const title = depth
-      ? 'Modelled powder by height and facing. Darker is more.'
+      ? `Modelled powder by height and facing. ${dark ? 'On this dark map, brighter is more.' : 'Darker is more.'}`
       : st.powder
-        ? `Score by height and facing${byScore ? ', patches and runs' : ''}. Darker is better.`
-        : 'Runs: score of their height and facing. Darker is better.';
+        ? `Score by height and facing${byScore ? ', patches and runs' : ''}. ${better}`
+        : `Runs: score of their height and facing. ${better}`;
     const shade = (c: string) => (st.powder ? compositeHex(c, st.dark ? MAP_LAND.dark : MAP_LAND.light, st.opacity ?? ZONE_DEFAULT_OPACITY) : c);
-    const rows: Row[] = (depth ? depthStepLabels() : scoreStepLabels()).map((text, i) => ({ swatch: swatch('step', shade(MAP_RAMP[i] as string)), text }));
-    if (st.powder) rows.push({ swatch: swatch('unknown', shade(MAP_NO_VALUE)), text: depth ? 'No modelled value for this patch' : 'No score for this patch' });
+    const rows: Row[] = (depth ? depthStepLabels() : scoreStepLabels()).map((text, i) => ({ swatch: swatch('step', shade(mapRamp(dark)[i] as string)), text }));
+    if (st.powder) rows.push({ swatch: swatch('unknown', shade(mapNoValue(st.dark))), text: depth ? 'No modelled value for this patch' : 'No score for this patch' });
     if (byScore) rows.push({ swatch: swatch('dashed', null), text: `${UNKNOWN_LABEL}: grey dashed run` });
     parts.push(group(title, list(title, rows)));
   }

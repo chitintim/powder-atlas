@@ -13,12 +13,11 @@
 import { ASPECTS, type Aspect, type BandKey, type Cell, type ResortFile, type RunFeature, type SlopeEntry, type SlopeIndex, type TerrainFile, type TerrainIndex, type TerrainIndexEntry, type ZoneEntry, type ZoneIndex } from '../data/types';
 import { BAND_LABELS, CLASS_LABELS } from '../lib/classes';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
-import { loadResort } from '../data/load';
 import { mapExplainer, pisteScheme, VIEWPOINTS } from '../lib/cartography';
 import { fmtNum } from '../lib/format';
 import { liftText } from '../lib/liftKinds';
 import { createPlayer, mapFrames, type MapFrame } from '../lib/mapFrames';
-import { compositeHex, MAP_LAND, MAP_RAMP } from '../lib/mapRamp';
+import { mapRamp } from '../lib/mapRamp';
 import { PATCH_NOTE, patchText } from '../lib/mapReadout';
 import { TOUR_DWELL_MS, TOUR_MOVE_MS, TOUR_PITCH, tourStops, type TourStop } from '../lib/mapTour';
 import { windArrowAngle, windAt, windText } from '../lib/mapWind';
@@ -64,7 +63,7 @@ import {
 } from '../lib/terrainRuns';
 import { hasWebGL2 } from '../lib/webgl';
 import { ZONE_DEFAULT_OPACITY } from '../lib/zoneConstants';
-import { buildZoneLut, recolourZones, zoneAt, type ZoneHit, type ZoneView } from '../lib/zones';
+import { buildZoneLut, recolourZones, zoneAt, zoneTerrain, type ZoneHit, type ZoneView } from '../lib/zones';
 import type { CameraState, CreateTerrainMap, LoadZoneRaster, MapPoint, MapRunColour, MapStatus, TerrainMapHandle, ZoneRasterHandle } from '../map/terrainMapTypes';
 import { h, nextId, s as svg, setChildren } from '../ui/dom';
 import { scoreChip } from '../ui/scoreChip';
@@ -114,6 +113,10 @@ export interface TerrainSectionOptions {
   onSelectCell?: (cell: { band: BandKey; aspect: Aspect }) => void;
   date: string;
   cells: readonly Cell[];
+  /** The resort's forecast file as the page loaded it, for the day steps and the wind. Without it both are left out. */
+  file?: ResortFile | null;
+  /** The visitor stepped to another day on the map. The page owns the chosen day: it answers by calling `setDay`. */
+  onDayChange?: (date: string) => void;
 }
 
 /** Things tests replace. */
@@ -128,8 +131,6 @@ export interface TerrainDeps {
   /** Calls `cb` once when `el` is near the viewport. Returns a function that stops watching. */
   observe(el: Element, cb: () => void): () => void;
   prefs: { load(): MapPrefs; save(p: MapPrefs): void };
-  /** The resort's forecast file, for the day steps and the wind. Null hides both. Asked for when the map opens. */
-  resortFile(id: string): Promise<ResortFile | null>;
 }
 
 const defaultDeps: TerrainDeps = {
@@ -160,7 +161,6 @@ const defaultDeps: TerrainDeps = {
     return () => io.disconnect();
   },
   prefs: { load: () => loadPrefs(), save: (p) => savePrefs(p) },
-  resortFile: (id) => loadResort(id, false).catch(() => null),
 };
 
 const prefersDarkScheme = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
@@ -248,9 +248,9 @@ export function sunSummary(sun: SunPosition): { position: string; lit: string; s
   };
 }
 
-export function legendItems(): { label: string; color: string; kind: 'step' | 'unknown' | 'lift' }[] {
+export function legendItems(dark = prefersDarkScheme()): { label: string; color: string; kind: 'step' | 'unknown' | 'lift' }[] {
   return [
-    ...SCORE_STEPS.map((s, i) => ({ label: `${stepRange(s)} ${s.label}`, color: compositeHex(MAP_RAMP[i] as string, prefersDarkScheme() ? MAP_LAND.dark : MAP_LAND.light, 1), kind: 'step' as const })),
+    ...SCORE_STEPS.map((s, i) => ({ label: `${stepRange(s)} ${s.label}`, color: mapRamp(dark)[i] as string, kind: 'step' as const })),
     { label: UNKNOWN_LABEL, color: UNKNOWN_COLOR, kind: 'unknown' as const },
     { label: 'Lift', color: '#141b26', kind: 'lift' as const },
   ];
@@ -294,10 +294,12 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   let zoneOpacity = ZONE_DEFAULT_OPACITY;
   /** The patch, run or lift last tapped, and where. */
   let picked: { point: MapPoint; hit: ZoneHit | null } | null = null;
-  // The map can step through the days on its own; setDay from the page brings it back to the page's day.
-  let pageDate = opts.date;
-  let frames: MapFrame[] = [];
-  let resortFile: ResortFile | null = null;
+  const resortFile = opts.file ?? null;
+  const frames: MapFrame[] = resortFile ? mapFrames(resortFile.days, resort.timezone, deps.now()) : [];
+  /** True while the page is answering a day chosen on the map. */
+  let stepping = false;
+  /** The colour scheme the open map was built with: the basemap, the patches and the legend must agree. */
+  let mapDark = false;
   let view: ZoneView = 'score';
   let bearing = 0;
   let sentRunColour: MapRunColour = 'score';
@@ -341,6 +343,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     powderLabel: HTMLLabelElement;
     powderBox: HTMLInputElement;
     opacityGroup: HTMLElement;
+    /** Where the slope-angle note sits while that layer is off: with its switch. */
+    slopeHome: HTMLElement;
     slopeToggleHost: HTMLElement;
     readout: HTMLElement;
     viewSwitch: HTMLElement;
@@ -350,7 +354,6 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     nextBtn: HTMLButtonElement;
     playBtn: HTMLButtonElement | null;
     dayLabel: HTMLElement;
-    dayOther: HTMLElement;
     wind: HTMLElement;
     windArrow: Element;
     windLabel: HTMLElement;
@@ -551,7 +554,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
         difficulties: difficultiesPresent(visibleRuns()),
         view,
         opacity: zoneOpacity,
-        dark: prefersDarkScheme(),
+        dark: mapDark,
       }),
     );
   }
@@ -561,8 +564,16 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     return slopeEntry ? slopeSpec(slopeEntry, document.baseURI) : null;
   }
 
+  /** While the layer is on, its key and caveat sit in view under the map; while it is off they stay with the switch. */
+  function placeSlope(): void {
+    if (!ui) return;
+    if (prefs.slope && slopeEntry) ui.stage.after(slopeHost);
+    else ui.slopeHome.append(slopeHost);
+  }
+
   function paintSlope(): void {
     if (!ui) return;
+    placeSlope();
     if (slopeEntry === undefined) {
       setChildren(ui.slopeToggleHost);
       setChildren(slopeHost);
@@ -635,7 +646,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   /** Recolour the zone image for the selected day and hand it to the map: one pass over the pixels, one image update. No network. */
   function paintZones(): void {
     if (!handle || !zoneRaster || !zoneEntry || !prefs.powder) return;
-    zoneBuf = recolourZones(zoneRaster.rgba, buildZoneLut(cells, view), zoneBuf ?? undefined);
+    zoneBuf = recolourZones(zoneRaster.rgba, buildZoneLut(cells, view, mapDark), zoneBuf ?? undefined);
     handle.setZoneImage({ url: zoneRaster.toUrl(zoneBuf), coordinates: zoneEntry.corners });
   }
 
@@ -711,6 +722,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     paintReadout();
     paintMapLegend();
     paintAbout();
+    paintTour();
   }
 
   /** While the patches show modelled powder, score-coloured runs would give the same colours a second meaning: draw them plain. */
@@ -736,8 +748,23 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     const next = frames[frameIndex() + by];
     if (frameIndex() < 0 || !next) return false;
     endTour();
-    showDay(next.cells, next.date);
+    if (opts.onDayChange) askPage(next.date);
+    else showDay(next.cells, next.date);
     return frameIndex() + by >= 0 && frameIndex() + by < frames.length;
+  }
+
+  /** Hand the day to the page, and keep the map where it was on screen although the page above it changed height. */
+  function askPage(next: string): void {
+    const top = () => ui?.mapEl.getBoundingClientRect().top ?? 0;
+    const before = top();
+    stepping = true;
+    try {
+      opts.onDayChange?.(next);
+    } finally {
+      stepping = false;
+    }
+    const moved = top() - before;
+    if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: 'instant' });
   }
 
   function paintDays(): void {
@@ -745,18 +772,19 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     const i = frameIndex();
     ui.days.hidden = i < 0 || frames.length < 2;
     if (ui.days.hidden) return;
+    const focused = document.activeElement;
     ui.prevBtn.disabled = i <= 0;
     ui.nextBtn.disabled = i >= frames.length - 1;
     if (ui.playBtn) {
       ui.playBtn.disabled = !player.playing && i >= frames.length - 1;
       ui.playBtn.textContent = player.playing ? 'Pause' : 'Play';
     }
+    // A button that has just reached the end hands its focus to the other one, so it is not lost.
+    if (focused === ui.nextBtn && ui.nextBtn.disabled) ui.prevBtn.focus({ preventScroll: true });
+    else if (focused === ui.prevBtn && ui.prevBtn.disabled) ui.nextBtn.focus({ preventScroll: true });
     // Announced only when stepped by hand: a voice reading every frame of Play would fall behind.
     ui.dayLabel.setAttribute('aria-live', player.playing ? 'off' : 'polite');
     setChildren(ui.dayLabel, (frames[i] as MapFrame).label);
-    const page = frames.find((f) => f.date === pageDate);
-    ui.dayOther.hidden = date === pageDate || !page;
-    if (page) setChildren(ui.dayOther, `The top of the page still shows ${page.label.split(':')[0]}.`);
   }
 
   function paintWind(): void {
@@ -769,26 +797,14 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     if (wind) (ui.windArrow as SVGElement).style.transform = `rotate(${windArrowAngle(wind.dirDeg, bearing)}deg)`;
   }
 
-  function loadFrames(): void {
-    const mine = handle;
-    void deps
-      .resortFile(resort.id)
-      .catch(() => null)
-      .then((file_) => {
-        if (destroyed || handle !== mine || !file_) return;
-        resortFile = file_;
-        frames = mapFrames(file_.days, resort.timezone, deps.now());
-        paintDays();
-        paintWind();
-      });
-  }
-
   // ---- show me round ------------------------------------------------------------------
   const slopeOn = (): boolean => prefs.slope && !!slopeEntry;
+  /** The views come from the zone image: without one there is nothing to choose them from. */
+  const tourPossible = (): boolean => powderAvailable() && !slopeOn();
 
   function paintTour(): void {
     if (!ui) return;
-    ui.tourBtn.hidden = slopeOn();
+    ui.tourBtn.hidden = !tourPossible();
     ui.tourBtn.textContent = tour ? (tour.reduced ? 'Next view' : 'Stop') : TOUR_LABEL;
     ui.tourStop.hidden = !tour?.reduced;
     ui.caption.hidden = !tour;
@@ -801,7 +817,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   function showStop(): void {
     if (!tour) return;
     const stop = tour.stops[tour.index] as TourStop;
-    handle?.setView(stop.bearing, TOUR_PITCH, TOUR_MOVE_MS);
+    handle?.setView(stop.bearing, TOUR_PITCH, TOUR_MOVE_MS, stop.center);
     paintTour();
     if (!tour.reduced) tour.timer = setTimeout(nextStop, TOUR_MOVE_MS + TOUR_DWELL_MS);
   }
@@ -818,11 +834,19 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     showStop();
   }
 
-  function startTour(): void {
-    const camera = handle?.getCamera();
-    if (!camera || slopeOn()) return;
+  async function startTour(): Promise<void> {
+    const mine = handle;
     player.stop();
-    tour = { stops: tourStops(cells), index: 0, camera, reduced: deps.reducedMotion(), timer: null, unwatch: watchInteraction('.map-tour-controls', interruptTour) };
+    // The image is already there unless the powder layer is off.
+    await loadZoneRaster();
+    if (destroyed || handle !== mine || tour || !tourPossible() || !zoneRaster || !zoneEntry) {
+      if (zoneFailed) paintZoneUi();
+      return;
+    }
+    const camera = handle?.getCamera();
+    const stops = tourStops(zoneTerrain({ rgba: zoneRaster.rgba, width: zoneRaster.width, height: zoneRaster.height, corners: zoneEntry.corners }), cells);
+    if (!camera || stops.length === 0) return;
+    tour = { stops, index: 0, camera, reduced: deps.reducedMotion(), timer: null, unwatch: watchInteraction('.map-tour-controls', interruptTour) };
     showStop();
   }
 
@@ -940,6 +964,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     sunPanel.insertBefore(sunField, sunText);
     setChildren(about);
     legendHost.hidden = false;
+    intro.hidden = false;
+    slopeHost.remove();
   }
 
   const fullscreenSupported = (stage: HTMLElement): boolean => document.fullscreenEnabled === true && typeof stage.requestFullscreen === 'function';
@@ -1009,6 +1035,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     views.push(h('button', { type: 'button', class: 'btn btn-quiet map-btn', 'data-view': 'reset', 'aria-label': 'Reset the view', onClick: () => handle?.resetCamera() }, 'Reset'));
 
     const mapEl = h('div', { class: 'terrain-map', tabindex: '-1', role: 'region', 'aria-label': '3D map of the resort: powder map, runs and lifts. The ranked run list below is the keyboard route to every run.' });
+    const slopeHome = h('div', { class: 'map-slope-home' });
     const caption = h('p', { class: 'tour-caption', role: 'status', hidden: true });
     const stage = h('div', { class: 'map-stage' });
 
@@ -1054,15 +1081,14 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     // No moving frames for visitors who ask for less motion: they have the step buttons.
     const playBtn = deps.reducedMotion() ? null : button('map-play', 'Play', () => (player.playing ? player.stop() : player.start()));
     const dayLabel = h('p', { class: 'map-day-label' });
-    const dayOther = h('p', { class: 'small map-day-other', hidden: true });
-    const days = h('div', { class: 'map-days', role: 'group', 'aria-label': 'Day shown on the map', hidden: true }, h('div', { class: 'map-group' }, prevBtn, playBtn, nextBtn), dayLabel, dayOther);
+    const days = h('div', { class: 'map-days', role: 'group', 'aria-label': 'Day shown on the map', hidden: true }, h('div', { class: 'map-group' }, prevBtn, playBtn, nextBtn), dayLabel);
 
     const windArrow = svg('svg', { class: 'map-wind-arrow', viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, svg('path', { d: 'M12 3v16M5 13l7 7 7-7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5 }));
     const windLabel = h('span');
     const wind = h('p', { class: 'small map-wind', hidden: true }, windArrow, windLabel);
 
     const tourBtn = button('map-tour', TOUR_LABEL, () => {
-      if (!tour) startTour();
+      if (!tour) void startTour();
       else if (tour.reduced) nextStop();
       else interruptTour();
     });
@@ -1073,8 +1099,10 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     const more = h(
       'div',
       { class: 'map-more', id: moreId, hidden: true },
+      group('Map layers', powder.label, runsBox.label, liftsBox.label),
       h('div', { class: 'map-group map-field' }, h('label', { for: colourId }, 'Colour runs by'), colourSelect),
       slopeToggleHost,
+      slopeHome,
       opacityGroup,
       group('Viewpoint', ...views),
       fsBtn,
@@ -1092,11 +1120,10 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     const toolbar = h(
       'div',
       { class: 'terrain-toolbar map-toolbar', role: 'group', 'aria-label': 'Map controls' },
-      h('div', { class: 'map-time' }, sunField),
-      h('div', { class: 'map-chips' }, group('Map layers', powder.label, runsBox.label, liftsBox.label), viewSwitch),
       days,
+      h('div', { class: 'map-time' }, sunField),
+      h('div', { class: 'map-group map-actions' }, viewSwitch, h('span', { class: 'map-group map-tour-controls' }, tourBtn, tourStop), moreBtn),
       wind,
-      h('div', { class: 'map-group map-actions' }, h('span', { class: 'map-group map-tour-controls' }, tourBtn, tourStop), moreBtn),
       more,
     );
 
@@ -1104,7 +1131,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     const legend = h('div', { class: 'map-legend', role: 'group', 'aria-label': 'Map legend' });
     mapEl.setAttribute('aria-describedby', about.id);
     setChildren(stage, h('div', { class: 'map-frame' }, mapEl, caption), readout, toolbar, h('div', { class: 'map-bottom' }, legend));
-    return { stage, mapEl, powderLabel: powder.label, powderBox: powder.input, opacityGroup, slopeToggleHost, readout, viewSwitch, viewButtons, days, prevBtn, nextBtn, playBtn, dayLabel, dayOther, wind, windArrow, windLabel, tourBtn, tourStop, caption, legend };
+    return { stage, mapEl, powderLabel: powder.label, powderBox: powder.input, opacityGroup, slopeHome, slopeToggleHost, readout, viewSwitch, viewButtons, days, prevBtn, nextBtn, playBtn, dayLabel, wind, windArrow, windLabel, tourBtn, tourStop, caption, legend };
   }
 
   async function activate(fromUser: boolean): Promise<void> {
@@ -1125,9 +1152,13 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     try {
       const mod = await deps.loadMap();
       if (ticket !== mapRequested || destroyed) return;
+      mapDark = prefersDarkScheme();
+      zoneBuf = null;
       ui = buildMapUi();
       legendHost.hidden = true;
-      setChildren(mount3d, h('div', { class: 'powder-map' }, ui.stage, slopeHost, mapNote));
+      intro.hidden = true;
+      setChildren(mount3d, h('div', { class: 'powder-map' }, ui.stage, mapNote));
+      placeSlope();
       sentRunColour = prefs.runColour;
       handle = mod.createTerrainMap(ui.mapEl, {
         runs: styleRuns(visibleRuns(), cells, scheme),
@@ -1155,7 +1186,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       paintSlope();
       loadSlope();
       startZones();
-      loadFrames();
+      paintDays();
+      paintWind();
       // The button that had focus is gone: move focus to the map region (not when the map opened by itself on scroll).
       if (fromUser) ui.mapEl.focus({ preventScroll: true });
     } catch {
@@ -1227,6 +1259,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     paintList();
     paintDetail();
     paintAbout();
+    paintWind();
   });
 
   /** Show one day's scores everywhere in this section. */
@@ -1256,11 +1289,13 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   const runsFold = fold('Runs: list, filters and selected run', legendHost, h('h3', { class: 'sub' }, 'Selected run'), detailHost, filterHost, h('h3', { class: 'sub' }, 'Ranked runs'), listHost);
   paintSun();
   paintDetail();
+  /** Shown until the map opens; its legend and "About this map" say the same once it has. */
+  const intro = h('p', { class: 'small terrain-intro' }, 'Patches and runs get the score of their height and facing, for the day you picked. Not a rating of any one run.');
   const el = h(
     'section',
     { class: 'terrain-section', 'aria-labelledby': 'terrain-heading' },
     h('h2', { id: 'terrain-heading' }, 'Resort map'),
-    h('p', { class: 'small' }, 'Each patch of snow and each run gets the score of its height and the way it faces, for the day you picked. It shows which side of the mountain is best, not a rating of any one run.'),
+    intro,
     body,
     mount3d,
     // This map colours terrain by score and can be viewed full screen, so it carries the full notice itself.
@@ -1282,9 +1317,11 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     el,
     mount3d,
     setDay(next, nextDate) {
-      player.stop();
-      endTour();
-      pageDate = nextDate;
+      // A new day chosen elsewhere on the page stops Play and the look round; the map's own step does not.
+      if (!stepping && nextDate !== date) {
+        player.stop();
+        endTour();
+      }
       showDay(next, nextDate);
     },
     destroy() {
