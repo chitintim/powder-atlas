@@ -66,8 +66,11 @@ def test_headlines_and_reasons_over_every_branch() -> None:
     def emit(cell, kinds=(("forecast", "high"), ("past", "low"))) -> None:
         for s in cell.why:
             seen.add(s)
-        for kind, conf in kinds:
+        for kind, conf in (*kinds, ("today", "high")):
             seen.add(day_headline([cell], kind, conf))
+            for cm in (None, 0.0, 4.0, 30.0, 90.0):
+                new = {cell.band: cm}
+                seen.add(day_headline([cell], kind, conf, new_snow_24h_cm=new))
 
     for i, s in enumerate(_all_cells()):
         if i % 7 == 0:  # the grid is large; every seventh case still reaches every branch
@@ -87,6 +90,9 @@ def test_headlines_and_reasons_over_every_branch() -> None:
             emit(score_cell(band, s))
     for text in seen:
         check(text)
+        # new snow is a 24 hours to 09:00 figure, often a forecast: no past or "now" wording
+        assert not re.search(r"\b(fell|fallen|last (day|night|24)|today|lying)\b", text), text
+        assert "—" not in text, text
     assert any("upper mountain" in t for t in seen)
     assert any("north-east-facing" in t for t in seen)
     assert any(t.startswith("No good powder") for t in seen)

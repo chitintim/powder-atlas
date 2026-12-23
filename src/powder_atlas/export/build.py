@@ -81,7 +81,7 @@ NOTES = [
     "Scores are for a 30 degree slope. Real runs are steeper or flatter, sheltered or exposed.",
     "Past days use archived forecasts, not measurements. We are less sure about days further "
     "ahead and when the weather models disagree. A past day is never rated higher than "
-    "'fairly sure'.",
+    "'fairly confident'.",
     "Wind speeds are worked out for 10 m above the ground. The wind on ridges is stronger than "
     "the number shown.",
     "Scores are for 09:00 local time, at first lifts. Each hourly value is labelled with the end "
@@ -365,7 +365,6 @@ def build_resort(
         conf = day_confidence(
             fc, run.met, run.met.bands["mid"], h, kind, params, data_gap_hours=gap_h
         )
-        headline = day_headline(scored, kind, conf, params)
         summaries = []
         for band in BANDS:
             bs = band_summary(run.met.bands[band], run.met, h, day_idx[d], params)
@@ -405,6 +404,13 @@ def build_resort(
                     ground_depth_date=ev.date,
                 )
             )
+        headline = day_headline(
+            scored,
+            kind,
+            conf,
+            params,
+            new_snow_24h_cm={s.band: s.new_snow_24h_cm for s in summaries},
+        )
         cells = [_cell_doc(c, params) for c in scored]
         day_docs.append(
             sc.Day(
