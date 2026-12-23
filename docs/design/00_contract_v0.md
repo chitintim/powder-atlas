@@ -411,3 +411,8 @@ ISO basic>/` holding `meta.json`, `forecast.jsonl.gz` (pipeline) and `probabilit
   precip_p90_mm, precip_spread_mm}}}`.
 - Offline replays are not archived unless `--archive`; `--no-archive` and `--archive-dir` exist on
   both commands. `uv run python -m powder_atlas.archive.cli list | verify-layout`.
+
+## Summary file
+
+`data/summary.json` (optional; all resorts in one file) and the optional `storms` key of the
+probability files are described in `12_summary_file.md`.
