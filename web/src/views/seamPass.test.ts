@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { validateProbabilityFile } from '../data/validate';
-import { powderDayNote, POWDER_DAY_FALLBACK } from '../lib/ensemble';
+import { currentShares, powderDayNote, POWDER_DAY_FALLBACK } from '../lib/ensemble';
 import { reloadPrefs } from '../lib/prefs';
 import { FIXTURE } from '../lib/trip/testFixtures';
 import { rawProbability, sampleStore } from '../testing/sampleFixtures';
@@ -78,5 +78,16 @@ describe('the powder-day note from the data', () => {
     const reworded = 'By powder day this page means 15 cm or more; a simple rule.';
     expect(withNotes('x', reworded)).toBe(reworded);
     expect(withNotes('x')).toBe(POWDER_DAY_FALLBACK);
+  });
+});
+
+describe('forecast-run shares on the list pages', () => {
+  it('are dropped once they are older than the resort page will summarise', () => {
+    const at = '2026-12-22T00:00:00Z';
+    const index = { schema_version: 1 as const, generated_at: at, fetched_at: at, model: 'm', band: 'mid' as const, note: '', resorts: {} };
+    const hours = (n: number): number => Date.parse(at) + n * 3_600_000;
+    expect(currentShares(index, hours(17))).toBe(index);
+    expect(currentShares(index, hours(19))).toBeNull();
+    expect(currentShares(null, hours(1))).toBeNull();
   });
 });

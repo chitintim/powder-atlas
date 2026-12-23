@@ -12,8 +12,8 @@ describe('compare logic', () => {
     expect(dayLabel('2026-12-26')).toBe('Sat 26');
     expect(placeWords({ elevation: { base_m: 800, mid_m: 1200, top_m: 1700 } }, { band: 'top', aspect: 'N' })).toBe('upper mountain (1700 m), north-facing');
     expect(placeWords({ elevation: { base_m: 800, mid_m: 1200, top_m: 1700 } }, { band: 'base', aspect: 'SW' })).toContain('lower mountain');
-    expect(sureWords('high')).toBe('pretty sure');
-    expect(sureWords('low')).toBe('not very sure');
+    expect(sureWords('high')).toBe('confident');
+    expect(sureWords('low')).toBe('uncertain');
     expect(sureWords(undefined)).toBeNull();
   });
 

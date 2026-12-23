@@ -15,6 +15,8 @@ export interface RankedResort {
 /** A best score under this is a quiet day: we say so instead of calling it "best". */
 export const QUIET_BELOW = 40;
 export const ANSWER_COUNT = 3;
+/** How many ranked rows (the answer card included) show before "Show all". */
+export const FIRST_ROWS = 12;
 
 /**
  * Resorts for a day offset (relative to each resort's own local today), best score first;

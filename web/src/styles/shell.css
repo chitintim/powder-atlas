@@ -1,5 +1,6 @@
 /* Shell pieces: the header search and the short footer. Tokens only. */
-.shell-search { position: relative; flex: 1 1 auto; min-width: 0; max-width: 24rem; margin-left: auto; }
+/* The brand keeps its width; the field takes the rest. With large text the brand breaks at its hyphen instead. */
+.shell-search { position: relative; flex: 1 1 0; min-width: min(9rem, 45%); max-width: 24rem; margin-left: auto; }
 .shell-search .search-box { position: relative; }
 .shell-search .search-input { width: 100%; }
 /* The result list drops below the field and floats over the page. */

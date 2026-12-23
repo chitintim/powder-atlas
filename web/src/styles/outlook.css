@@ -1,30 +1,42 @@
 /* ---- #/outlook "Week ahead": a card list on phones, a table from 600 px. Tokens only. ---- */
 .outlook { min-width: 0; }
 .outlook .page-head { padding-block: var(--sp-3) var(--sp-2); }
-.og-controls { align-items: end; }
+.og-controls { align-items: end; margin-bottom: var(--sp-3); }
 /* On a phone the first resort's days should be in the first screen. */
 @media (max-width: 37.49rem) { .outlook .lede { display: none; } }
 .og-check { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); font-weight: var(--fw-medium); }
 .og-sort-help { margin: 0 0 var(--sp-2); max-width: var(--prose); }
-.og-summary { font-weight: var(--fw-medium); margin: 0 0 var(--sp-4); max-width: var(--prose); }
+.og-summary { font-weight: var(--fw-medium); margin: 0 0 var(--sp-2); max-width: var(--prose); }
 
 /* Phones: one card per resort, a row of day chips, no two-way scrolling box. */
 .og-scroll { display: none; }
-.og-cards { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
-.og-card { background: var(--color-surface); border-radius: var(--r-surface); box-shadow: var(--shadow-card); padding: var(--sp-2) var(--sp-3) var(--sp-3); min-width: 0; }
-.og-card-head { display: flex; align-items: center; gap: var(--sp-2); }
+.og-cards { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
+.og-card { background: var(--color-surface); border-radius: var(--r-surface); box-shadow: var(--shadow-card); padding: var(--sp-1) var(--sp-2) var(--sp-2); min-width: 0; }
+.og-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.og-card-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); }
 .og-card-link { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; min-height: var(--tap); color: var(--color-text); text-decoration: none; border-radius: var(--r-control); }
 .og-card-link:hover .og-card-name { text-decoration: underline; }
 .og-card-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.og-card-name { font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.og-card-meta { font-size: var(--fs-sm); color: var(--color-muted); }
-.og-chips { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); gap: var(--sp-1); }
+.og-card-name { font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); overflow-wrap: anywhere; }
+.og-card-meta { font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--color-muted); }
+/* Seven across at normal text size; with larger text the days wrap instead of running into each other. */
+.og-chips { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); }
+/* On the narrowest phones the rows run to the screen edges, so that seven days keep a 44 px target each. */
+@media (max-width: 22.5rem) {
+  .og-cards { margin-inline: calc(-1 * var(--gutter)); }
+  .og-card { padding-inline: 0; border-radius: 0; }
+  .og-card-head { padding-inline: var(--sp-4); }
+}
+.og-show-all { width: 100%; margin-bottom: var(--sp-4); }
+.og-show-all[hidden] { display: none; }
+.outlook .av-notice a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.og-key { max-width: var(--prose); margin: 0 0 var(--sp-2); font-size: var(--fs-xs); color: var(--color-muted); }
 .og-chip-link { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-height: var(--tap); padding: var(--sp-1) 0; color: var(--color-text); text-decoration: none; border-radius: var(--r-control); }
 .og-chip-link:hover { background: var(--color-tint-strong); }
 .og-chip-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 .og-chip-wd { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--color-muted); line-height: var(--lh-head); }
 .og-chip-snow { font-size: var(--fs-xs); font-weight: var(--fw-strong); line-height: var(--lh-head); white-space: nowrap; }
-.og-chip-day.og-today .og-chip-wd { color: var(--color-accent); }
+.og-chip-day.og-today .og-chip-wd { color: var(--color-accent); font-weight: var(--fw-strong); }
 .og-chip-day.og-today.og-picked .og-chip-wd, .og-chip-day.og-today .og-chip-link:hover .og-chip-wd { color: var(--color-text); }
 .og-chip-day.og-picked .og-chip-link { background: var(--color-tint-strong); outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .og-chip-day.og-empty .og-chip-link { color: var(--color-muted); justify-content: center; }
@@ -34,7 +46,7 @@
 .og-chips .og-chip { min-width: 0; width: 100%; padding: 0; }
 
 @media (min-width: 37.5rem) {
-  .og-cards { display: none; }
+  .og-cards, .og-show-all { display: none; }
   .og-scroll { display: block; position: relative; overflow: auto; scroll-padding: 3rem 0 0 11rem; max-height: calc(100vh - 8rem); max-width: 100%; background: var(--color-surface); border-radius: var(--r-surface); }
   .og-scroll:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 }
@@ -43,9 +55,9 @@
 .og-table thead th { position: sticky; top: 0; z-index: 3; font-size: var(--fs-xs); font-weight: var(--fw-medium); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--color-muted); white-space: nowrap; padding: var(--sp-3) var(--sp-1); background: var(--color-tint); }
 .og-table .og-first { position: sticky; left: 0; z-index: 2; text-align: left; width: 11rem; min-width: 11rem; max-width: 11rem; padding-left: var(--sp-3); font-weight: var(--fw-medium); background: var(--color-surface); }
 .og-table thead .og-first { z-index: 4; background: var(--color-tint); }
-.og-name { display: flex; align-items: center; min-height: var(--tap); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); text-decoration: none; }
+.og-name { display: flex; align-items: center; min-height: var(--tap); overflow-wrap: anywhere; color: var(--color-text); text-decoration: none; }
 .og-name:hover { color: var(--color-accent); }
-.og-table .og-region th { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--color-tint); font-size: var(--fs-xs); font-weight: var(--fw-medium); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--color-muted); padding: var(--sp-2) var(--sp-3); }
+.og-table .og-region th { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--color-tint); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--color-muted); padding: var(--sp-2) var(--sp-3); }
 .og-day { min-width: 5.4rem; }
 .og-link { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding: var(--sp-2) 0; min-height: var(--tap); color: var(--color-text); text-decoration: none; border-radius: var(--r-control); transition: background-color var(--ease); }
 .og-link:hover { background: var(--color-tint-strong); }

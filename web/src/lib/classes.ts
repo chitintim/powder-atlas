@@ -45,15 +45,9 @@ export const FLAG_LABELS: Record<Flag, string> = {
   rain_snow_line_near: 'Rain-snow line near',
 };
 
-/** The explanation behind "How sure" (the data calls it confidence). */
+/** The explanation behind "Forecast: confident / fairly confident / uncertain" (the data calls it confidence). */
 export const CONFIDENCE_HELP =
-  '"How sure" says how far to trust a day. It is based on how far ahead the day is, and on how closely two weather models agree about it. It is about the weather forecast only. The powder score itself has never been checked against how skiing felt. It is not a probability.';
-
-/** The plain version of confidence for lists: "How sure" (product vocabulary). */
-const SURE_TEXT: Record<string, string> = { low: 'Not very sure', medium: 'Fairly sure', high: 'Pretty sure' };
-export function sureText(c: string | null | undefined): string | null {
-  return c ? (SURE_TEXT[c] ?? null) : null;
-}
+  '"Forecast: confident", "fairly confident" or "uncertain" says how far to trust a day. It is based on how far ahead the day is, and on how closely two weather models agree about it. It is about the weather forecast only. The powder score itself has never been checked against how skiing felt. It is not a probability.';
 
 export const COMPONENT_INFO: Record<ComponentKey, { label: string; help: string }> = {
   depth: { label: 'Depth', help: 'How much soft, skiable snow lies on top. More is better, with diminishing returns.' },
@@ -106,6 +100,7 @@ export interface ScoreReading {
  */
 export function readScore(cls: SnowClass, stepLabel: string, freshCm: number | null | undefined): ScoreReading {
   if (cls === 'unknown') return { kind: 'unknown', text: NO_DATA_CLASS_TEXT, className: NO_DATA_CLASS_TEXT };
-  if (cls === 'firm' && (freshCm ?? 0) <= 0) return { kind: 'dry', text: DRY_TEXT, className: 'No fresh snow' };
+  // Under half a centimetre prints as "No new snow", so it counts as none here too.
+  if (cls === 'firm' && (freshCm ?? 0) < 0.5) return { kind: 'dry', text: DRY_TEXT, className: 'No fresh snow' };
   return { kind: 'normal', text: `${CLASS_LABELS[cls]}, ${stepLabel}`, className: CLASS_LABELS[cls] };
 }

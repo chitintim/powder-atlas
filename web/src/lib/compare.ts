@@ -7,7 +7,7 @@ import { fmtLength } from './units';
 import { dayParts } from './format';
 import { addDays } from './shareDate';
 import { MAX_COMPARE } from './router';
-import { BAND_WORDS, SURE_WORDS, facing } from './verdict';
+import { BAND_WORDS, facing } from './verdict';
 
 export { MAX_COMPARE };
 
@@ -32,10 +32,16 @@ export function placeWords(resort: Pick<IndexResort, 'elevation'>, cell: { band:
   return `${BAND_WORDS[cell.band]} (${fmtLength(metres)}), ${facing(cell.aspect)}`;
 }
 
-/** "pretty sure", or null when the file does not say. */
+/** The one scale for how much to trust a day's forecast, as the resort page words it. */
+const SURE_SCALE: Record<Confidence, string> = { high: 'confident', medium: 'fairly confident', low: 'uncertain' };
+
+/** "confident", "fairly confident" or "uncertain"; null when the file does not say. */
 export function sureWords(confidence: Confidence | undefined): string | null {
-  return confidence ? SURE_WORDS[confidence] : null;
+  return confidence ? SURE_SCALE[confidence] : null;
 }
+
+/** Shown once on a page whose pipeline sentences quote a powder amount. */
+export const MODELLED_NOTE = 'Powder amounts are modelled, not measured.';
 
 /** The resort's own day with this calendar date, or null (its list may start later or end sooner than another resort's). */
 export function dayOn(resort: Pick<IndexResort, 'outlook'>, date: string): OutlookDay | null {

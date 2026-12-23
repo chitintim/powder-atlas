@@ -56,12 +56,12 @@ describe('outlook view', () => {
     expect(links).toHaveLength(10);
     const tomorrow = links[4] as HTMLAnchorElement;
     expect(tomorrow.getAttribute('href')).toBe('#/resort/kiroro?date=2026-12-01');
-    expect(tomorrow.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, Tomorrow, Tue 1 Dec local date: score 10, poor, settled powder, in 4 of 10 forecast runs, a powder day (mid mountain).');
+    expect(tomorrow.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, Tomorrow, Tue 1 Dec local date: score 10, poor, settled powder, no new snow by 09:00, forecast, in 4 of 10 forecast runs, a powder day (mid mountain).');
     const d5 = links[5] as HTMLAnchorElement;
-    expect(d5.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8\u00a0cm new snow, not very sure.');
+    expect(d5.querySelector('[data-cell-name]')?.textContent).toBe('Kiroro, In 2 days, Wed 2 Dec local date: score 62, very good, settled powder, 8\u00a0cm new by 09:00, forecast, forecast uncertain.');
     expect(d5.textContent).toContain('62');
     expect(d5.textContent).toContain('8\u00a0cm');
-    expect(d5.textContent).toContain('not very sure');
+    expect(d5.textContent).toContain('uncertain');
     expect(row.querySelector('th a')?.getAttribute('href')).toBe('#/resort/kiroro');
   });
   it('shows each resort\'s own local date in its cells', async () => {
@@ -172,8 +172,9 @@ describe('week ahead on a phone and the new controls', () => {
     expect(kiroro.querySelector('.og-card-meta')?.textContent).toBe('Hokkaido · Best Wed 2');
     const chips = [...kiroro.querySelectorAll('.og-chips > li')];
     expect(chips).toHaveLength(7);
+    // Today first; the letter over each tile is its weekday.
     expect(chips[0]?.querySelector('.og-chip-wd')?.textContent).toBe('Today');
-    expect(chips[2]?.querySelector('.og-chip-wd')?.textContent).toBe('Wed 2');
+    expect(chips[2]?.querySelector('.og-chip-wd')?.textContent).toBe('We');
     expect(chips[2]?.querySelector('.score-chip')?.textContent).toBe('62');
     expect(chips[2]?.querySelector('.og-chip-snow')?.textContent).toBe('8\u00a0cm');
     expect(chips[2]?.querySelector('a')?.getAttribute('href')).toBe('#/resort/kiroro?date=2026-12-02');

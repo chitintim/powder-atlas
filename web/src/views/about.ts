@@ -11,7 +11,7 @@ import '../styles/about.css';
 
 export const REPO_URL = 'https://github.com/chitintim/powder-atlas';
 
-const link = (href: string, text: string) => h('a', { href, rel: 'noopener', target: '_blank' }, text);
+const link = (href: string, text: string) => h('a', { href, rel: 'noopener', target: '_blank' }, text, h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
 
 /** The heading id each `#/about?s=` section opens at. */
 export const ABOUT_SECTION_IDS: Record<AboutSection, string> = { avalanche: 'about-ava', data: 'about-data' };
@@ -41,7 +41,7 @@ export function createAboutView(opts: { section?: AboutSection } = {}): View {
       h('p', null, 'Every score comes with a short plain reason, the biggest drawback first. The formulas, the numbers behind them and an honest look at how good it is live on ', h('a', { href: '#/model' }, 'The geeky stuff'), '.'),
     ),
     h('section', { class: 'section', 'aria-labelledby': 'about-days' },
-      h('h2', { id: 'about-days' }, 'Days, dates and how sure'),
+      h('h2', { id: 'about-days' }, 'Days, dates and how far to trust them'),
       h('p', null, 'Resorts sit in different time zones, so "today" is a different date in Japan and France. The day strip counts from each resort\u2019s own local today (3 days ago to 6 days ahead), and every row shows that resort\u2019s own date.'),
       h('p', { id: 'about-confidence' }, CONFIDENCE_HELP),
       h('p', null, 'Skiable powder depth is shown as "about" a number. When the data has a range, you get that too, because the same snowfall gives deeper or shallower snow depending on how dense it is.'),
@@ -54,22 +54,24 @@ export function createAboutView(opts: { section?: AboutSection } = {}): View {
     ),
     h('section', { class: 'section', 'aria-labelledby': 'about-context' },
       h('h2', { id: 'about-context' }, 'The weather behind it'),
-      h('p', null, `Under the day on a resort page, up to three plain sentences say what the weather model shows over the region, such as the wind at about ${fmtLength(1500)}. Some quote a rule of thumb forecasters use, with its source. They are background only: they never change the score, the snow type or how sure we are.`),
+      h('p', null, `Under the day on a resort page, up to three plain sentences say what the weather model shows over the region, such as the wind at about ${fmtLength(1500)}. Some quote a rule of thumb forecasters use, with its source. They are background only: they never change the score, the snow type or the forecast label.`),
     ),
     h('section', { class: 'section', 'aria-labelledby': 'about-trip' },
       h('h2', { id: 'about-trip' }, 'Trips'),
       h('p', null, 'Tell the planner when you can leave and when you must be back. It adds time for airports, sleep, the drive and the lifts, and lists the resorts that fit, with their powder scores for the days on snow.'),
       h('p', null, 'These are rough times for choosing, not booking:'),
       h('ul', null,
-        h('li', null, 'It does not know timetables, prices, visas or what is open.'),
-        h('li', null, 'So it shows windows ("take off between 20:30 and 22:01") and links out to flight-search sites.'),
+        h('li', null, 'It shows no prices or timetables, and does not know visas or what is open.'),
+        h('li', null, 'It shows the window you could fly in, such as "take off between 20:30 and 22:01".'),
+        h('li', null, 'It says whether a nonstop is listed. That was read from Wikipedia airport pages on 23 Dec 2026, so it may be out of date, and a listed flight may not fly every day.'),
+        h('li', null, 'The Google Flights and Skyscanner links open a search with the airports and dates filled in.'),
         h('li', null, 'Flight times, the time for each step, the extra time for winter roads and lift hours are assumptions you can change.'),
         h('li', null, 'Drive times come from OpenStreetMap routing for free-flowing roads: no traffic, no snow, no closed passes.'),
         h('li', null, 'Routes over a pass shut in winter are left out unless you ask for them.'),
         h('li', null, 'Train legs in Japan are not in the data; you type them in.'),
         h('li', null, 'A ski day beyond the forecast has no score and is shown as such.'),
       ),
-      h('p', null, 'Your choices are kept in your browser. A flight-search link you open can carry airports and dates to that site. The powder scores describe snow quality only.'),
+      h('p', null, 'Your choices are kept in your browser. A flight-search link sends its airports and dates to that site; we add no tracking. The powder scores describe snow quality only.'),
     ),
     h('section', { class: 'section', 'aria-labelledby': 'about-not' },
       h('h2', { id: 'about-not' }, 'What the score is not'),
@@ -87,7 +89,9 @@ export function createAboutView(opts: { section?: AboutSection } = {}): View {
         h('li', null, 'Weather: ', link('https://open-meteo.com/', 'Open-Meteo'), ' (CC BY 4.0, free for non-commercial use). Weather data by Open-Meteo.com.'),
         h('li', null, 'Basemap: ', link('https://openfreemap.org/', 'OpenFreeMap'), ' with OpenMapTiles and data from OpenStreetMap contributors (ODbL).'),
         h('li', null, 'Terrain tiles: Mapterhorn, with AWS Terrain Tiles as a fallback. Check each provider for its own terms.'),
-        h('li', null, 'Runs and lifts: OpenStreetMap and OpenSkiMap contributors (ODbL).'),
+        h('li', null, 'Runs, lifts and resort facts: OpenStreetMap and OpenSkiMap contributors (ODbL).'),
+        h('li', null, 'Nonstop routes: adapted from ', link('https://en.wikipedia.org/', 'Wikipedia'), ' airport pages (CC BY-SA 4.0).'),
+        h('li', null, 'Resort links go to the resorts\u2019 and lift companies\u2019 own websites.'),
       ),
       h('p', null, 'The app needs no account or key, and has no analytics, cookies or tracking of its own. The maps load tiles from OpenFreeMap, Mapterhorn and AWS Terrain Tiles, and those hosts can see your IP address and the area you view, as with any web map.'),
     ),

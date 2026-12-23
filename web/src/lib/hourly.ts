@@ -13,6 +13,7 @@
 import type { BandKey, Hourly } from '../data/types';
 import { compass16 } from './format';
 import { addDays } from './shareDate';
+import { newSnowText } from './snowLabel';
 import { fmtLength, fmtSnow, fmtWind } from './units';
 import { getPrefs } from './prefs';
 
@@ -178,6 +179,45 @@ export function buildSteps(hourly: Hourly, date: string, band: BandKey, stepHour
     });
 }
 
+/** A row of the hourly list: one step, or a run of steps with nothing falling. */
+export interface ListStep extends HourStep {
+  /** Set when the row stands for several dry steps (or one dry step). */
+  dry?: { label: string; tempLo: number | null; tempHi: number | null };
+}
+
+const isDry = (s: HourStep): boolean => s.snowCm !== null && s.snowCm < 0.05 && s.rainMm !== null && s.rainMm < 0.1;
+
+/**
+ * Runs of two or more dry steps become one row, never across the start of lift hours. A step with a missing number is
+ * not dry: it keeps its own row.
+ */
+export function mergeDry(steps: readonly HourStep[]): ListStep[] {
+  const runs: HourStep[][] = [];
+  for (const s of steps) {
+    const run = runs[runs.length - 1];
+    if (run && isDry(s) && isDry(run[0] as HourStep) && (run[0] as HourStep).lift === s.lift) run.push(s);
+    else runs.push([s]);
+  }
+  return runs.map((run) => {
+    const first = run[0] as HourStep;
+    if (run.length === 1) return first;
+    const last = run[run.length - 1] as HourStep;
+    const temps = run.map((s) => s.tempC).filter(real);
+    const winds = run.filter((s) => s.windKmh !== null).sort((a, b) => (b.windKmh as number) - (a.windKmh as number));
+    // Offsets count from 09:00 the day before: 12 is 21:00, 21 is 06:00, 24 is 09:00.
+    const label = first.lift ? 'Dry' : first.startOffset === 0 && last.endOffset >= OVERNIGHT_HOURS ? 'Dry all day and night' : first.startOffset <= 12 && last.endOffset >= 21 ? 'Dry all night' : 'Dry';
+    return {
+      ...first,
+      endOffset: last.endOffset,
+      endHour: last.endHour,
+      hours: run.flatMap((s) => s.hours),
+      windKmh: winds[0]?.windKmh ?? null,
+      windDirDeg: winds[0]?.windDirDeg ?? null,
+      dry: { label, tempLo: temps.length ? Math.min(...temps) : null, tempHi: temps.length ? Math.max(...temps) : null },
+    };
+  });
+}
+
 /** "09–12", the clock range of a step (hour numbers only; 00 is midnight). */
 export function stepRange(s: Pick<HourStep, 'startHour' | 'endHour'>): string {
   return `${pad(s.startHour)}–${pad(s.endHour)}`;
@@ -199,6 +239,10 @@ export interface SummaryOptions {
   kind?: DayKind;
   /** Band whose snow and wind the sentence describes. Default: snow from the mid band, wind from the upper mountain. */
   band?: BandKey;
+  /** True while the day's 09:00 has not passed. Default: a day of kind "forecast". */
+  forecast?: boolean;
+  /** The day's published mid-mountain new snow, so the sentence quotes the same figure as the rest of the page. */
+  dailyNewSnowCm?: number | null;
   /** Text formatters; the defaults follow the unit settings. */
   fmt?: { snow(cm: number): string; wind(kmh: number): string; length(m: number): string };
 }
@@ -244,7 +288,7 @@ export function summariseDay(hourly: Hourly, date: string, bands: readonly { key
   if (!known) {
     // skip the snow sentence
   } else if (over + lift < 0.5 || wet.length === 0) {
-    parts.push(past ? 'Little or no snow fell (an estimate).' : 'Little or no snow is expected.');
+    parts.push(past ? 'The archived forecast has little or no snow (an estimate).' : 'Little or no snow is expected.');
   } else {
     const first = wet[0] as { v: number; off: number };
     const last = wet[wet.length - 1] as { v: number; off: number };
@@ -253,13 +297,21 @@ export function summariseDay(hourly: Hourly, date: string, bands: readonly { key
     const a = clockText(WINDOW_START_HOUR + first.off);
     const b = clockText(WINDOW_START_HOUR + last.off + 1);
     const pk = clockText(WINDOW_START_HOUR + peak.off + 1);
-    const verb = past ? 'Snow fell' : 'Snow';
-    const when = wet.length < span * 0.6 ? `${verb} on and off from about ${a} to ${b}` : `${verb} from about ${a} to ${b}`;
+    const verb = past ? 'Archived forecast: snow' : 'Snow';
+    const forecast = opts.forecast ?? opts.kind === 'forecast';
+    const mark = forecast ? ', forecast' : '';
+    const overnight = typeof opts.dailyNewSnowCm === 'number' && Number.isFinite(opts.dailyNewSnowCm) ? newSnowText(opts.dailyNewSnowCm, { forecast }) : null;
+    // Hours of the day before are counted from its midnight, so under 24 means "the day before".
+    const eve = WINDOW_START_HOUR + last.off + 1 < 24;
+    const often = wet.length < span * 0.6 ? ' on and off' : '';
+    const bare = (t: string): string => t.replace(' the day before', '');
+    const when = eve ? `${verb}${often} the day before, from about ${bare(a)} to ${bare(b)}` : `${verb}${often} from about ${a} to ${b}`;
     const amounts: string[] = [];
-    if (over >= 0.5 && lift >= 0.5) amounts.push(`about ${fmt.snow(over)} by 09:00, then about ${fmt.snow(lift)} more while the lifts run`);
-    else if (over >= 0.5) amounts.push(`about ${fmt.snow(over)} by 09:00`);
+    const by9 = overnight ?? `about ${fmt.snow(over)} by 09:00${mark}`;
+    if (over >= 0.5 && lift >= 0.5) amounts.push(`${by9}, then about ${fmt.snow(lift)} more while the lifts run`);
+    else if (over >= 0.5) amounts.push(by9);
     else amounts.push(`about ${fmt.snow(lift)} while the lifts run`);
-    const heavy = wet.length > 1 && peak.v >= 0.5 ? `, heaviest around ${pk}` : '';
+    const heavy = wet.length > 1 && peak.v >= 0.5 ? `, heaviest around ${eve ? bare(pk) : pk}` : '';
     parts.push(`${when}${heavy}; ${amounts[0]} (an estimate).`);
   }
 

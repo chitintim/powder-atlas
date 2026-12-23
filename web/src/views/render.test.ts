@@ -118,10 +118,10 @@ describe('shell', () => {
     localStorage.setItem('powder-atlas.prefs.v1', JSON.stringify({ lastRegion: 'french-alps' }));
     reloadPrefs();
     const root = await mountAt('#/');
-    expect(root.querySelector('.region-chips [aria-checked=true]')?.getAttribute('data-value')).toBe('french-alps');
+    expect(root.querySelector<HTMLSelectElement>('#home-region')?.value).toBe('french-alps');
     localStorage.setItem('powder-atlas.prefs.v1', JSON.stringify({ lastRegion: 'atlantis' }));
     reloadPrefs();
-    expect((await mountAt('#/')).querySelector('.region-chips [aria-checked=true]')?.getAttribute('data-value')).not.toBe('atlantis');
+    expect((await mountAt('#/')).querySelector<HTMLSelectElement>('#home-region')?.value).not.toBe('atlantis');
     localStorage.clear();
     reloadPrefs();
   });
@@ -152,7 +152,7 @@ describe('home', () => {
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
     expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for today');
     expect(root.querySelector('.rank-link')?.getAttribute('href')).toMatch(/^#\/resort\/[a-z-]+\?date=\d{4}-\d{2}-\d{2}$/);
-    expect(root.querySelector('.rank-item')?.textContent).toMatch(/cm new snow/);
+    expect(root.querySelector('.rank-item')?.textContent).toMatch(/cm new by 09:00/);
     expect(root.querySelector('.map-pane .note')?.textContent).toContain('WebGL');
     expect(root.querySelectorAll('.legend li')).toHaveLength(5);
     expect(document.title).toBe('Best snow — powder-atlas');
@@ -162,7 +162,7 @@ describe('home', () => {
     expect(root.querySelector('[role=radio][aria-checked=true]')?.getAttribute('data-day')).toBe('0');
     expect([...root.querySelectorAll('[role=radio][data-day]')].map((r) => r.getAttribute('data-day'))).toEqual(['-3', '-2', '-1', '0', '+1', '+2', '+3', '+4', '+5', '+6']);
     (root.querySelector('[role=radio][data-day="+2"]') as HTMLElement).click();
-    expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for 2 days from now');
+    expect(root.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for Wed 2');
     expect(location.hash).toBe('#/?date=2026-12-02');
     expect(root.querySelector('.rank-link')?.getAttribute('href')).toMatch(/\?date=2026-12-0[12]$/);
   });
@@ -178,7 +178,7 @@ describe('home', () => {
   });
   it('shows how sure as text and a stale tag in the list', async () => {
     const root = await mountAt('#/');
-    expect(root.querySelector('.rank-item[data-resort-id="kiroro"] .rank-sure')?.textContent).toBe('Pretty sure');
+    expect(root.querySelector('.rank-item[data-resort-id="kiroro"] .rank-sure')?.textContent).toBe('Forecast: confident');
     expect(root.querySelector('.rank-item[data-resort-id="hakuba"] .tag-stale')?.textContent).toBe('Old data');
     expect(root.querySelector('.rank-item[data-resort-id="kiroro"] .tag-stale')).toBeNull();
   });
@@ -188,10 +188,11 @@ describe('home', () => {
   });
   it('region switch filters the list', async () => {
     const root = await mountAt('#/');
-    const chips = [...root.querySelectorAll<HTMLElement>('.region-chips [role=radio]')];
-    expect(chips.map((o) => o.textContent)).toEqual(['All', 'Hokkaido', 'Nagano & Niigata', 'French Alps']);
-    (chips.find((c) => c.dataset.value === 'french-alps') as HTMLElement).click();
-    expect(root.querySelector('.region-chips [aria-checked=true]')?.textContent).toBe('French Alps');
+    const select = root.querySelector<HTMLSelectElement>('#home-region') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual(['All regions', 'Hokkaido', 'Nagano & Niigata', 'French Alps']);
+    select.value = 'french-alps';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(root.querySelector<HTMLSelectElement>('#home-region')?.selectedOptions[0]?.textContent).toBe('French Alps');
     expect(root.querySelectorAll('.rank-item')).toHaveLength(2);
   });
   it('rankResorts sorts and filters', () => {
@@ -226,6 +227,7 @@ describe('resort page', () => {
       'Avalanche information',
       'Fresh snow across the forecast runs',
       'Why this score',
+      'Resort facts and links',
       'Data and limits',
     ]);
     const cells = root.querySelectorAll('.rose-cell');
@@ -241,12 +243,12 @@ describe('resort page', () => {
     expect(root.querySelector('.summary-table caption')?.textContent).toContain('Tue 1 Dec');
     expect(root.querySelectorAll('.summary-table thead th')).toHaveLength(4);
     expect(root.querySelector('.day-detail .hr-whole summary')?.textContent).toMatch(/^See the whole \d+ days$/);
-    expect(root.querySelector('.summary-table')?.textContent).toContain('Refill during lift hours (09:00–16:00)');
+    expect(root.querySelector('.summary-table')?.textContent).toContain('Snow falling while lifts run (09:00 to 16:00)');
     expect(root.querySelector('#terrain-3d-mount')).not.toBeNull();
     expect(root.querySelector('.terrain-body')?.textContent).toContain('No run data');
     expect(root.querySelector('#avalanche-heading')?.parentElement?.textContent).toContain('That is not a sign of safety.');
-    expect(root.querySelector('#prov-heading')?.parentElement?.textContent).toContain('Track-out');
-    expect(root.querySelector('#prov-heading')?.parentElement?.textContent).toContain('JMA MSM');
+    expect(root.querySelector('.resort-prov')?.textContent).toContain('Track-out');
+    expect(root.querySelector('.resort-prov')?.textContent).toContain('JMA MSM');
   });
   it('the why panel changes when another cell is selected (click and keyboard)', async () => {
     const root = await mountAt('#/resort/kiroro');
@@ -291,7 +293,7 @@ describe('resort page', () => {
   it('shows how sure, the depth range and a stale banner', async () => {
     const root = await mountAt('#/resort/hakuba');
     expect(root.querySelector('.stale-banner')?.textContent).toContain('out of date');
-    expect(root.querySelector('.resort-sure')?.textContent).toMatch(/(Not very|Fairly|Pretty) sure about the weather forecast\. /);
+    expect(root.querySelector('.resort-sure')?.textContent).toMatch(/^Forecast: (confident|fairly confident|uncertain).*\. (It is|This day) /);
     const stats = root.querySelector('.why-panel .stats')?.textContent ?? '';
     expect(stats).toMatch(/about \d+ cm/);
     expect(stats).toMatch(/\(\d+–\d+ cm depending on snow density\)/);

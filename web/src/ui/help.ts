@@ -15,6 +15,8 @@ export function helpTerm(termId: string, label?: string): HTMLElement {
   const id = nextId('help');
   const pop = h('span', { class: 'help-pop', id, role: 'note', hidden: true }, entry.text);
   const btn = h('button', { type: 'button', class: 'help-btn', 'aria-expanded': 'false', 'aria-controls': id, 'data-term': termId }, text);
+  // A lone word ("Confident") gives no hint that it opens anything; a question already does.
+  if (!text.endsWith('?')) btn.setAttribute('aria-label', `${text}. What does this mean?`);
   const wrap = h('span', { class: 'help-term' }, btn, pop);
   const outside = (ev: Event): void => {
     if (!wrap.contains(ev.target as Node)) set(false);

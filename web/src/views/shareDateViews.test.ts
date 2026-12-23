@@ -25,12 +25,12 @@ const selected = (root: HTMLElement): string | null | undefined => root.querySel
 // Sample dates: France is on 2026-11-30 "today", Japan one day later; the sample index has two of each, so 2026-11-30 is the common today.
 describe('views honour an incoming absolute date', () => {
   it('home turns a date into an offset from the common today', async () => {
-    expect((await mountAt('#/?date=2026-12-02')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for 2 days from now');
+    expect((await mountAt('#/?date=2026-12-02')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for Wed 2');
     expect((await mountAt('#/?date=2026-11-30')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for today');
   });
   it('lets the date win over day, and falls back to day when the date is out of range', async () => {
-    expect((await mountAt('#/?day=+4&date=2026-12-02')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for 2 days from now');
-    expect((await mountAt('#/?day=+4&date=2027-03-01')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for 4 days from now');
+    expect((await mountAt('#/?day=+4&date=2026-12-02')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for Wed 2');
+    expect((await mountAt('#/?day=+4&date=2027-03-01')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for Fri 4');
     expect((await mountAt('#/?day=+1')).querySelector('#list-heading')?.textContent).toBe('Resorts ranked for tomorrow');
   });
   it('the resort page opens on that date in its own days', async () => {

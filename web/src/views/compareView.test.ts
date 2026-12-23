@@ -38,7 +38,7 @@ describe('compare view', () => {
     const facts = card.querySelector('.cmp-facts')?.textContent ?? '';
     expect(facts).toContain('New snow');
     expect(facts).toMatch(/mountain \(.*\sm\), .*-facing/);
-    expect(facts).toContain('How sure');
+    expect(facts).toContain('Forecast');
     expect(card.querySelector('.cmp-reason')?.textContent?.length).toBeGreaterThan(3);
     expect(card.querySelector('a')?.getAttribute('href')).toBe('#/resort/kiroro?date=2026-12-02');
     expect(card.querySelector('.fav-btn')).not.toBeNull();
@@ -59,7 +59,9 @@ describe('compare view', () => {
 
   it('says which dates are each resort’s own, and draws the week as a table with one row per resort', () => {
     const { el } = mount({ ids: ['kiroro', 'chamonix'], date: '2026-12-02' });
-    expect(el.textContent).toContain('own local dates');
+    expect(el.textContent).toContain('Dates are local to each resort.');
+    // Once, not once per block.
+    expect(el.textContent?.split('local to each resort')).toHaveLength(2);
     const rows = [...el.querySelectorAll('.cmp-table tbody tr')];
     expect(rows.map((r) => r.getAttribute('data-resort-id'))).toEqual(['kiroro', 'chamonix']);
     expect(el.querySelectorAll('.cmp-table thead th')).toHaveLength(8);

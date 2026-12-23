@@ -56,11 +56,12 @@ describe('opening day and the URL', () => {
     const { root } = await mount('kiroro');
     const btns = [...root.querySelectorAll<HTMLElement>('.day-strip [role=radio]')];
     expect(btns).toHaveLength(10);
-    for (const b of btns) expect(b.textContent).toMatch(/\d+\scm/);
+    for (const b of btns) expect(b.textContent).toMatch(/\d+\scm new|none new/);
+    for (const b of btns) expect(b.getAttribute('aria-label')).toMatch(/new by 09:00|No new snow by 09:00|not available/);
     const before = root.querySelector('.resort-verdict')?.textContent;
     (root.querySelector('[role=radio][data-day="2026-12-04"]') as HTMLElement).click();
     expect(root.querySelector('.resort-verdict')?.textContent).not.toBe('');
-    expect(root.querySelector('.stat-sub')?.textContent).toContain('Fri 4 Dec');
+    expect(root.querySelector('.resort-score-sub')?.textContent).toContain('Fri 4 Dec');
     expect(root.querySelector('.day-detail-summary')?.textContent ?? root.querySelector('.day-detail')?.textContent).toBeTruthy();
     expect(before).toBeTruthy();
   });
@@ -69,7 +70,7 @@ describe('opening day and the URL', () => {
 describe('the order of the page', () => {
   it('follows the product brief and every chip points at a heading that exists', async () => {
     const { root } = await mount('kiroro');
-    expect(SECTIONS.map((s) => s.id)).toEqual(['day-detail-heading', 'where-heading', 'spoilers-heading', 'terrain-heading', 'avalanche-heading', 'ensemble-heading', 'why-heading', 'prov-heading']);
+    expect(SECTIONS.map((s) => s.id)).toEqual(['day-detail-heading', 'where-heading', 'spoilers-heading', 'terrain-heading', 'avalanche-heading', 'ensemble-heading', 'why-heading', 'facts-heading', 'prov-heading']);
     const chips = [...root.querySelectorAll<HTMLAnchorElement>('.resort-chips a.chip-link')];
     expect(chips.map((a) => a.getAttribute('href'))).toEqual(SECTIONS.map((s) => `#${s.id}`));
     for (const s of SECTIONS) {
@@ -79,7 +80,7 @@ describe('the order of the page', () => {
     }
     const heads = [...root.querySelectorAll('.block h2')].map((x) => x.textContent);
     // The map heading (index 3) is the map package's own words: only its place is checked.
-    expect(heads.filter((_, i) => i !== 3)).toEqual(['The day, hour by hour', 'Where on the mountain', 'What might spoil the skiing', 'Avalanche information', 'Fresh snow across the forecast runs', 'Why this score', 'Data and limits']);
+    expect(heads.filter((_, i) => i !== 3)).toEqual(['The day, hour by hour', 'Where on the mountain', 'What might spoil the skiing', 'Avalanche information', 'Fresh snow across the forecast runs', 'Why this score', 'Resort facts and links', 'Data and limits']);
   });
   it('the hero comes first: name, star, share, compare, score, new snow, verdict, how sure', async () => {
     const { root } = await mount('kiroro');
@@ -88,12 +89,16 @@ describe('the order of the page', () => {
     expect(hero.querySelector('.resort-actions button.fav-btn')?.getAttribute('aria-pressed')).toBe('false');
     expect(hero.querySelector('.resort-actions button.resort-share')?.textContent).toBe('Share');
     expect(hero.querySelector('.resort-actions a.resort-compare')?.textContent).toBe('Compare');
-    expect([...hero.querySelectorAll('.stat-label')].map((n) => n.textContent)).toEqual(['Best score', 'New snow, 24 h']);
-    expect(hero.querySelector('.stat .score-chip')?.textContent).toMatch(/^\d+$/);
+    expect([...hero.querySelectorAll('.resort-depths dt')].map((n) => n.textContent)).toEqual(['New snow', 'Modelled powder at the best spot', 'Snow on the ground']);
+    expect(hero.querySelector('.resort-depths dd')?.textContent).toMatch(/by 09:00$|by 09:00, forecast$|not available/);
+    expect(hero.querySelector('.resort-snow-note')?.textContent).toContain('24 hours to 09:00');
+    expect(hero.querySelector('.resort-score .score-chip')?.textContent).toMatch(/^\d+$/);
+    expect(hero.querySelector('.resort-score .score-word')?.textContent).toBeTruthy();
+    expect(hero.querySelectorAll('.score-legend')).toHaveLength(1);
     expect(hero.querySelector('.resort-verdict')?.textContent).toMatch(/\.$/);
     expect(hero.querySelector('.resort-verdict')?.textContent).not.toMatch(/ sure\./);
-    expect(hero.querySelector('.resort-sure')?.textContent).toMatch(/^How sure.*: (Pretty|Fairly|Not very) sure about the weather forecast\. /);
-    expect(hero.querySelector('.resort-sure .help-btn')?.textContent).toBe('How sure');
+    expect(hero.querySelector('.resort-sure')?.textContent).toMatch(/^Forecast: (confident|fairly confident|uncertain).*\. It is today/);
+    expect(hero.querySelector('.resort-sure .help-btn')?.textContent).toMatch(/^(confident|fairly confident|uncertain)$/);
     expect(root.querySelector('.resort-facts .meta')?.textContent).toMatch(/^Lower mountain 523\sm, mid mountain \d+\sm, upper mountain 1181\sm$/);
     expect(hero.querySelector('.hero-link a')?.getAttribute('href')).toBe('#avalanche-heading');
     // week strip right after the hero, hour by hour right after the chips
@@ -128,7 +133,7 @@ describe('share', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(writeText.mock.calls[0]?.[0]).toMatch(new RegExp(`#/resort/kiroro\\?date=${todayOf('kiroro')}$`));
-    expect(root.querySelector('.resort-share-status')?.textContent).toBe('Link copied.');
+    expect(root.querySelector('.resort-share-status')?.textContent).toBe('Copied. Paste it anywhere.');
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
     (root.querySelector('.resort-share') as HTMLElement).click();
     expect(root.querySelector('.resort-share-status')?.textContent).toMatch(new RegExp(`^Copy this link: .*date=${todayOf('kiroro')}$`));
@@ -210,7 +215,7 @@ describe('safety', () => {
       const { root, v } = await mount(id);
       for (const b of [...root.querySelectorAll<HTMLElement>('.day-strip [role=radio]')]) {
         b.click();
-        const parts = ['.resort-verdict', '.resort-sure', '.best-line', '.resort-spoilers', '.resort-selected', '.stat-row'].map((s) => root.querySelector(s)?.textContent ?? '');
+        const parts = ['.resort-verdict', '.resort-sure', '.best-line', '.resort-spoilers', '.resort-selected', '.resort-glance'].map((s) => root.querySelector(s)?.textContent ?? '');
         for (const t of parts) expect(t).not.toMatch(BANNED);
         expect(root.querySelector('.resort-verdict')?.textContent).not.toMatch(/avalanche/i);
       }
@@ -228,10 +233,9 @@ describe('units and clean-up', () => {
   it('repaints the numbers when the units change, and stops listening after destroy', async () => {
     const { root, v } = await mount('kiroro');
     expect(root.querySelector('.meta')?.textContent).toContain('523\u00a0m');
-    expect(root.querySelector('.stat-value')?.parentElement?.textContent).toBeTruthy();
     setPrefs({ units: { length: 'ft', snow: 'in' } });
     expect(root.querySelector('.meta')?.textContent).toContain('ft');
-    expect(root.querySelectorAll('.stat-value')[1]?.textContent).toMatch(/\sin$|\u00a0in$/);
+    expect(root.querySelector('[data-depth="new"] dd')?.textContent).toMatch(/\sin new by 09:00, forecast$/);
     v.destroy?.();
     setPrefs({ units: { length: 'm', snow: 'cm' } });
     expect(root.querySelector('.meta')?.textContent).toContain('ft');

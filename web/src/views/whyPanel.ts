@@ -18,6 +18,9 @@ export function announceText(cell: Cell): string {
   return `${where}. ${cell.score}, ${step.label}. ${r.className}.`;
 }
 
+/** "kg/m³" said in words. */
+const plainDensity = (t: string): string => t.replace(/kg\/m(³|3)/g, 'kg per cubic metre');
+
 /** Renders the why panel for one cell into `container`. It is not a live region: the rose announces the short line instead. */
 export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number | null): void {
   const step = scoreStep(cell.score);
@@ -38,10 +41,10 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
       'dl',
       { class: 'stats' },
       h('div', null, h('dt', null, 'Skiable powder depth'), h('dd', null, depthText(cell.powder_depth_cm, cell.powder_depth_low_cm, cell.powder_depth_high_cm))),
-      h('div', null, h('dt', null, 'Surface density'), h('dd', null, cell.surface_density_kg_m3 === null ? '–' : `about ${fmtNum(cell.surface_density_kg_m3)} kg/m³`)),
+      h('div', null, h('dt', null, 'Surface density'), h('dd', null, cell.surface_density_kg_m3 === null ? '–' : `about ${fmtNum(cell.surface_density_kg_m3)} kg per cubic metre`)),
     ),
     h('h4', { class: 'sub' }, 'Why'),
-    h('ul', { class: 'why-list' }, cell.why.map((t) => h('li', null, localiseText(t)))),
+    h('ul', { class: 'why-list' }, cell.why.map((t) => h('li', null, plainDensity(localiseText(t))))),
     cell.flags.length > 0
       ? h('div', null, h('h4', { class: 'sub' }, 'Good to know'), h('ul', { class: 'chips' }, cell.flags.map((f) => h('li', { class: 'chip' }, FLAG_LABELS[f]))))
       : null,
@@ -68,6 +71,6 @@ export function renderWhy(container: HTMLElement, cell: Cell, elevationM: number
         );
       }),
     ),
-    h('p', { class: 'small' }, h('a', { href: '#/model' }, 'The geeky stuff: how the score is built')),
+    h('p', { class: 'small' }, h('a', { class: 'why-model-link', href: '#/model' }, 'The geeky stuff: how the score is built')),
   );
 }

@@ -37,7 +37,7 @@ export function createMoreView(ctx: ShellContext): View {
       { class: 'more-list' },
       MORE_LINKS.map((l) => h('li', null, h('a', { class: 'more-link', href: l.href }, h('span', { class: 'more-title' }, l.title), h('span', { class: 'more-note' }, l.note)))),
     ),
-    h('section', { class: 'section more-feedback', 'aria-labelledby': 'more-feedback-heading' }, h('h2', { id: 'more-feedback-heading' }, 'Was the forecast right?'), h('p', null, feedbackLink()), h('p', { class: 'muted' }, 'Say what the page said and what you found on the snow. You need a GitHub account.')),
+    h('section', { class: 'section more-feedback', 'aria-labelledby': 'more-feedback-heading' }, h('h2', { id: 'more-feedback-heading' }, 'Was the forecast right?'), h('p', null, feedbackLink()), h('p', { class: 'muted' }, 'Say what the page said and what you found on the snow.')),
     h('section', { class: 'section more-settings', 'aria-labelledby': 'more-settings-heading' }, h('h2', { id: 'more-settings-heading' }, 'Settings'), prefs),
   );
   return { el, title: MORE_TITLE, destroy: () => stop?.() };

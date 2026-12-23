@@ -23,7 +23,12 @@ async function mount(initial: { region?: string | null; day?: number | null; dat
   return { view, el: view.el, hashes, session };
 }
 const ids = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.rank-item')].map((li) => li.dataset.resortId);
-const chips = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.region-chips [role=radio]')].map((c) => c.textContent);
+const chips = (el: HTMLElement) => [...el.querySelectorAll<HTMLOptionElement>('#home-region option')].map((c) => c.textContent);
+const choose = (el: HTMLElement, value: string) => {
+  const select = el.querySelector<HTMLSelectElement>('#home-region') as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+};
 const click = (el: Element | null) => (el as HTMLElement).click();
 
 beforeEach(() => {
@@ -32,20 +37,24 @@ beforeEach(() => {
 });
 
 describe('Best snow: the answer card', () => {
-  it('leads with the heading and a short line, then the best three with a reason each', async () => {
+  it('leads with the heading, then the best three: the first with its reason, the other two compact', async () => {
     const { el } = await mount();
     expect(el.querySelector('h1')?.textContent).toBe('Best snow');
     expect(el.querySelector('#answer-heading')?.textContent).toMatch(/^(Best today, Mon 30|Not much good snow today)/);
     const picks = [...el.querySelectorAll('.home-answer-item')];
     expect(picks).toHaveLength(3);
-    // The three are the first three rows of the list.
-    expect(picks.map((p) => (p as HTMLElement).dataset.resortId)).toEqual(ids(el).slice(0, 3));
-    // The reason is the top pick's alone, so that the card stays short; every ranked row below gives its own.
+    // The three are ranks 1 to 3 and are not repeated in the list below, which starts at 4.
+    const picked = picks.map((p) => (p as HTMLElement).dataset.resortId);
+    expect(picked).toEqual(ids(el).slice(0, 3));
+    expect(new Set(ids(el)).size).toBe(ids(el).length);
+    expect([...el.querySelectorAll<HTMLElement>('.rank-list .rank-item')].map((li) => li.dataset.resortId).filter((id) => picked.includes(id))).toEqual([]);
+    expect(el.querySelector('.rank-list')?.getAttribute('start')).toBe('4');
+    // The reason is the top pick's alone, so that the card stays short.
     expect(picks[0]?.querySelector('.home-answer-reason')?.textContent?.length).toBeGreaterThan(0);
     expect(el.querySelectorAll('.home-answer-reason')).toHaveLength(1);
     for (const p of picks) {
       expect(p.querySelector('.score-chip')).not.toBeNull();
-      expect(p.querySelector('.home-answer-line')?.textContent).toMatch(/new snow|unknown/);
+      expect(p.querySelector('.rank-meta')?.textContent).toMatch(/new by 09:00|No new snow by 09:00|New snow: not available/);
     }
   });
   it('names the chosen day by weekday and writes the date, not an offset, to the address', async () => {
@@ -53,7 +62,7 @@ describe('Best snow: the answer card', () => {
     click(el.querySelector('[role=radio][data-day="+2"]'));
     expect(session.day).toBe(2);
     expect(el.querySelector('#answer-heading')?.textContent).toMatch(/Wed 2$|Wed 2 /);
-    expect(el.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for 2 days from now');
+    expect(el.querySelector('#list-heading')?.textContent).toBe('Resorts ranked for Wed 2');
     expect(hashes.at(-1)).toBe('#/?date=2026-12-02');
   });
   it('opens on a shared date', async () => {
@@ -86,8 +95,8 @@ describe('Best snow: the day strip and rows', () => {
     expect(row.querySelector('.rank-region')?.textContent).toBe('Hokkaido');
     expect(row.querySelector('.rank-headline')?.textContent?.length).toBeGreaterThan(0);
     expect(row.querySelector('.rank-class')?.textContent).toMatch(/\w/);
-    expect(row.querySelector('.rank-meta')?.textContent).toMatch(/cm new snow|new snow unknown/);
-    expect(row.querySelector('.rank-sure')?.textContent).toBe('Pretty sure');
+    expect(row.querySelector('.rank-meta')?.textContent).toMatch(/cm new by 09:00|No new snow by 09:00|New snow: not available/);
+    expect(row.querySelector('.rank-sure')?.textContent).toBe('Forecast: confident');
     expect(row.querySelector('.rank-link')?.getAttribute('href')).toMatch(/^#\/resort\/kiroro\?date=\d{4}-\d{2}-\d{2}$/);
     // No avalanche-style words in the row text.
     expect(row.textContent).not.toMatch(/\b(safe|safety|risk|danger|slab|loaded|stable|unstable)\b/i);
@@ -112,11 +121,11 @@ describe('Best snow: the day strip and rows', () => {
 describe('Best snow: region chips and favourites', () => {
   it('offers All and the regions, with the new names, and no My resorts without a star', async () => {
     const { el } = await mount();
-    expect(chips(el)).toEqual(['All', 'Hokkaido', 'Nagano & Niigata', 'French Alps']);
+    expect(chips(el)).toEqual(['All regions', 'Hokkaido', 'Nagano & Niigata', 'French Alps']);
   });
   it('filters by region, remembers it in prefs and writes it to the address', async () => {
     const { el, hashes } = await mount();
-    click(el.querySelector('.region-chips [data-value="french-alps"]'));
+    choose(el, 'french-alps');
     expect(ids(el)).toHaveLength(2);
     expect(el.querySelector('#answer-heading')?.textContent).toContain('in French Alps');
     expect(getPrefs().lastRegion).toBe('french-alps');
@@ -125,10 +134,10 @@ describe('Best snow: region chips and favourites', () => {
   it('adds "My resorts" when a resort is starred, and filters to the starred ones', async () => {
     const { el, hashes, session } = await mount();
     click(el.querySelector('.rank-item[data-resort-id="kiroro"] .fav-btn'));
-    expect(chips(el)).toEqual(['All', 'My resorts', 'Hokkaido', 'Nagano & Niigata', 'French Alps']);
+    expect(chips(el)).toEqual(['All regions', 'My resorts', 'Hokkaido', 'Nagano & Niigata', 'French Alps']);
     // The list was not redrawn by the star (the focus stays on the star that was pressed).
     expect(ids(el)).toHaveLength(4);
-    click(el.querySelector('.region-chips [data-value="my"]'));
+    choose(el, 'my');
     expect(ids(el)).toEqual(['kiroro']);
     expect(session.region).toBe('my');
     expect(el.querySelector('#answer-heading')?.textContent).toContain('among my resorts');

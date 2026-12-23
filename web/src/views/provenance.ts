@@ -6,13 +6,14 @@ import { BAND_WORDS } from '../lib/verdict';
 import { FOOTER_ATTRIBUTION, type AttributionLink } from '../config/sources';
 import { h } from '../ui/dom';
 import { helpTerm } from '../ui/help';
+import { fold } from './resortFacts';
 import { coverMismatch, groundEvidence } from './spoilers';
 
 /** The forecast models by the names their makers use, not the identifiers of the download service. */
 const MODEL_NAMES: Record<string, string> = { jma_msm: 'JMA MSM', meteofrance_arome_france: 'Météo-France AROME', ecmwf_ifs025: 'ECMWF IFS', gfs_global: 'NOAA GFS', gfs_hrrr: 'NOAA HRRR' };
 
 function links(items: readonly AttributionLink[]): (HTMLElement | string)[] {
-  return items.flatMap((l, i) => [i > 0 ? ', ' : '', h('a', { href: l.href, rel: 'noopener', target: '_blank' }, l.label)]);
+  return items.flatMap((l, i) => [i > 0 ? ', ' : '', h('a', { href: l.href, rel: 'noopener', target: '_blank' }, l.label, h('span', { class: 'visually-hidden' }, ' (another site, opens in a new tab)'))]);
 }
 
 export const NOT_MODELLED = [
@@ -60,10 +61,9 @@ function hourSpan([from, to]: readonly number[]): string {
 }
 
 export function renderProvenance(file: ResortFile, sample: boolean, evidence?: HTMLElement | null): HTMLElement {
-  return h(
-    'section',
-    { 'aria-labelledby': 'prov-heading' },
-    h('h2', { id: 'prov-heading' }, 'Data and limits'),
+  const f = fold('prov-heading', 'Data and limits', 'prov-fold');
+  f.sub.textContent = 'Where the numbers come from, and what the model does not know.';
+  f.body.append(...[
     h('p', { class: 'limits-line' }, LIMITS_LINE),
     h('ul', { class: 'prov-more' }, h('li', null, h('a', { href: '#/model?s=good' }, 'Is it any good?')), h('li', null, h('a', { href: '#/model?s=limits' }, 'What this can\u2019t tell you'))),
     evidence ?? null,
@@ -97,11 +97,12 @@ export function renderProvenance(file: ResortFile, sample: boolean, evidence?: H
       'ul',
       { class: 'attrib' },
       h('li', null, 'Basemap: ', links(FOOTER_ATTRIBUTION.basemap), ', with data from ', links(FOOTER_ATTRIBUTION.osm), '.'),
-      h('li', null, 'Elevation for the 3D map: ', links(FOOTER_ATTRIBUTION.terrain.slice(0, 1)), ' (made from national elevation models), with ', links(FOOTER_ATTRIBUTION.terrain.slice(1)), ' as an automatic backup. The backup is coarser (about 30 m).'),
+      h('li', null, 'Elevation for the 3D map: ', links(FOOTER_ATTRIBUTION.terrain.slice(0, 1)), ' (made from national elevation models), with ', links(FOOTER_ATTRIBUTION.terrain.slice(1)), localiseText(' as an automatic backup. The backup is coarser (about 30 m).')),
       h('li', null, 'Runs and lifts: ', links(FOOTER_ATTRIBUTION.runs), '. Open Database Licence: derived data stays under the same licence. The facing direction of each run is estimated from its line.'),
       h('li', null, 'Sun position: calculated in your browser from the NOAA solar formulas. Nothing is fetched.'),
     ),
     h('h3', null, 'What this does not model'),
     h('ul', null, NOT_MODELLED.map((n) => h('li', null, n))),
-  );
+  ].filter((n): n is HTMLElement => n !== null));
+  return h('section', { class: 'resort-prov', 'aria-labelledby': 'prov-heading' }, f.el);
 }

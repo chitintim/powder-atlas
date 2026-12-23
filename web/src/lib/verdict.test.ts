@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Cell, Day } from '../data/types';
 import { sampleResort } from '../testing/sampleFixtures';
-import { bestCell, bestLineText, bestSpotWords, facing, groundSourceWords, shortDate, sureReason, sureWord, verdictSentence } from './verdict';
+import { bestCell, bestLineText, bestSpotWords, facing, groundSourceWords, shortDate, sureLineParts, verdictSentence } from './verdict';
 
 /** The words wording.test.ts bans outside the avalanche section. */
 const BANNED = /\b(slabs?|loaded|danger(ous)?|risks?|risky|safe|safely|safety|stable|unstable)\b/i;
@@ -26,23 +26,33 @@ describe('verdict sentence', () => {
     expect(verdictSentence(day([cell({ class: 'unknown', score: 0 })]))).toBe('We have no snow data for this day.');
     expect(verdictSentence(day([]))).toBe('No snow data for this day.');
   });
-  it('picks the best cell, first on a tie', () => {
-    const d = day([cell({ score: 50, band: 'base' }), cell({ score: 70, band: 'mid' }), cell({ score: 70, band: 'top' })]);
+  it('breaks a tie as the pipeline does: the higher part, then the facing first from north', () => {
+    const tied = day([cell({ score: 70, band: 'mid', aspect: 'N' }), cell({ score: 70, band: 'top', aspect: 'S' }), cell({ score: 70, band: 'top', aspect: 'E' }), cell({ score: 70, band: 'base', aspect: 'N' })]);
+    expect(bestCell(tied)).toMatchObject({ band: 'top', aspect: 'E' });
+    expect(bestCell(day([...tied.cells].reverse()))).toMatchObject({ band: 'top', aspect: 'E' });
+    expect(bestCell(day([cell({ score: 71, band: 'base', aspect: 'NW' }), ...tied.cells]))).toMatchObject({ band: 'base', aspect: 'NW' });
+  });
+  it('takes the published best spot when the day carries one', () => {
+    const cells = [cell({ score: 70, band: 'mid', aspect: 'W' }), cell({ score: 70, band: 'top', aspect: 'N' })];
+    expect(bestCell(day(cells, { best_cell: { band: 'mid', aspect: 'W' } } as Partial<Day>))).toMatchObject({ band: 'mid', aspect: 'W' });
+  });
+  it('picks the best cell and names it', () => {
+    const d = day([cell({ score: 50, band: 'base' }), cell({ score: 70, band: 'mid' })]);
     expect(bestCell(d).band).toBe('mid');
     expect(bestSpotWords(bestCell(d))).toBe('mid mountain, north-facing');
     expect(bestLineText(d)).toBe('Best: mid mountain, north-facing.');
     expect(facing('NE')).toBe('north-east-facing');
   });
-  it('how sure: three words and one reason each', () => {
-    expect(['high', 'medium', 'low'].map((c) => sureWord(c as 'high'))).toEqual(['Pretty sure', 'Fairly sure', 'Not very sure']);
-    const reasons = (['past', 'today', 'forecast'] as const).flatMap((kind) => (['high', 'medium', 'low'] as const).map((confidence) => sureReason({ kind, confidence })));
-    expect(new Set(reasons).size).toBe(6);
-    for (const r of reasons) expect(r).toMatch(/\.$/);
+  it('certainty: the product\u2019s three words and one reason each', () => {
+    const parts = (['past', 'today', 'forecast'] as const).flatMap((kind) => (['high', 'medium', 'low'] as const).map((confidence) => sureLineParts({ kind, confidence })));
+    expect([...new Set(parts.map((p) => p.word))]).toEqual(['Confident', 'Fairly confident', 'Uncertain']);
+    expect(new Set(parts.map((p) => p.reason)).size).toBe(6);
+    for (const p of parts) expect(p.reason).toMatch(/\.$/);
   });
   it('never uses the avalanche words and never speaks about avalanches, on every sample day', () => {
     const texts: string[] = [];
     for (const id of ['kiroro', 'hakuba', 'val-disere', 'chamonix']) {
-      for (const d of sampleResort(id).days) texts.push(verdictSentence(d), bestLineText(d), sureReason(d));
+      for (const d of sampleResort(id).days) texts.push(verdictSentence(d), bestLineText(d), sureLineParts(d).reason);
     }
     expect(texts.length).toBeGreaterThan(100);
     for (const t of texts) {

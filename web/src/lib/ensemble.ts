@@ -63,6 +63,13 @@ function relativeAge(hours: number): string {
   return `${Math.round(hours / 24)} days ago`;
 }
 
+/** The list pages' shares, or null when the runs are as old as the resort page refuses to summarise. */
+export function currentShares(index: ProbabilityIndex | null, nowMs: number): ProbabilityIndex | null {
+  if (!index) return null;
+  const t = Date.parse(index.fetched_at ?? index.generated_at);
+  return Number.isFinite(t) && (nowMs - t) / 3_600_000 > STALE_ENSEMBLE_HOURS ? null : index;
+}
+
 /** When the ensemble run was fetched, as of `nowMs`; computed at view time. `warning` is set when it is more than 18 hours old. */
 export function ensembleFreshness(file: ProbabilityFile, nowMs: number): { line: string; warning: string | null } | null {
   const t = Date.parse(file.fetched_at ?? file.generated_at);
@@ -99,6 +106,11 @@ export function midNewSnow(bands: readonly BandSummary[]): number | null {
 /** The caveat: the file's first note, word for word. */
 export function caveatNote(file: ProbabilityFile): string {
   return file.notes[0] as string;
+}
+
+/** The same caveat in plain words, shown with the figures; the file's full note stays with the numbers. */
+export function plainCaveat(members: number): string {
+  return `The weather model is run ${members} times, each from slightly different starting points. Each figure is a share of those ${members} runs, not a true chance. The runs tend to agree too much, and big snowfalls are often under-forecast. Nothing was done to correct this.`;
 }
 
 /** The file's own definition of a powder day (the note that says "A powder day here means ..."). */

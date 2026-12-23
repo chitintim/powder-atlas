@@ -55,13 +55,16 @@
 
 /* ---- form fields ---- */
 .controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-4); margin-bottom: var(--sp-5); }
-.field { display: flex; flex-direction: column; gap: var(--sp-1); }
+.field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: 100%; }
 .field-label { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--color-muted); }
 .select, .input {
   font: inherit; font-size: var(--fs-md); color: var(--color-text); background: var(--color-surface);
   border: 1px solid var(--color-control-border); border-radius: var(--r-control); padding: 0 var(--sp-4); min-height: var(--tap);
+  min-width: 0; max-width: 100%;
   transition: border-color var(--ease);
 }
+/* The browser's own placeholder grey is under 4.5:1 on a dark card. */
+::placeholder { color: var(--color-muted); opacity: 1; }
 .select:hover, .input:hover { border-color: var(--color-text); }
 input[type='checkbox'] { width: var(--sp-5); height: var(--sp-5); accent-color: var(--color-accent); margin: 0; }
 input[type='range'] { accent-color: var(--color-accent); }
@@ -75,7 +78,9 @@ input[type='range'] { accent-color: var(--color-accent); }
   background: var(--color-tint); border: 1px solid var(--color-control-border); border-radius: var(--r-pill);
   position: relative; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
 }
-.segmented { align-self: flex-start; }
+/* Switches wrap when the words are large; only the day strip is a sideways strip. */
+.segmented { align-self: flex-start; flex-wrap: wrap; border-radius: var(--r-surface); }
+.segmented .seg-btn { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: center; }
 .segmented::-webkit-scrollbar, .day-strip::-webkit-scrollbar { display: none; }
 .seg-btn, .day-btn {
   flex: 0 0 auto; min-width: var(--tap); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
@@ -105,7 +110,7 @@ input[type='range'] { accent-color: var(--color-accent); }
 /* ---- chips and tags ---- */
 .chips { list-style: none; padding: 0; margin: 0 0 var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .chip, .chip-link {
-  display: inline-flex; align-items: center; min-height: var(--hit); padding: 0 var(--sp-3);
+  display: inline-flex; align-items: center; min-height: var(--hit); max-width: 100%; padding: 0 var(--sp-3);
   border-radius: var(--r-pill); font-size: var(--fs-sm); background: var(--color-tint); color: var(--color-text); text-decoration: none; border: 0;
 }
 .chip-link { min-height: var(--tap); border: 1px solid transparent; font-weight: var(--fw-medium); color: var(--color-muted); transition: background-color var(--ease), color var(--ease); }
@@ -128,7 +133,7 @@ input[type='range'] { accent-color: var(--color-accent); }
 .page-head .home-notice { padding: 0; background: none; font-size: var(--fs-sm); color: var(--color-text); max-width: var(--prose); }
 .av-notice a { text-underline-offset: 0.2em; }
 /* A taller touch target than the line, without moving anything. */
-.home-notice a { display: inline-block; padding-block: var(--sp-2); margin-block: calc(-1 * var(--sp-2)); }
+.home-notice a { display: inline-block; padding-block: var(--sp-3); margin-block: calc(-1 * var(--sp-3)); }
 .score-caption, .limits-line { margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--color-text); max-width: var(--prose); }
 
 /* ---- disclosure (details) ---- */
@@ -162,9 +167,11 @@ details[open] > summary { margin-bottom: var(--sp-2); }
 @media (prefers-color-scheme: dark) {
   .score-chip[data-step='poor'], .score-chip[data-step='fair'], .score-chip[data-step='good'] { border-color: transparent; }
   .score-chip[data-step='exceptional'] { border-color: var(--color-control-border); }
+  /* The best score is the darkest fill, so on a dark card a bright ring makes it stand out. */
+  .score-chip[data-step='exceptional'] { outline: 2px solid var(--color-text); }
 }
-.score-tile { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-.score-word { font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.score-tile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 100%; }
+.score-word { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .score-tile-lg .score-word { font-size: var(--fs-lg); }
 .score-legend { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--color-text); max-width: var(--prose); }
 
@@ -174,6 +181,8 @@ details[open] > summary { margin-bottom: var(--sp-2); }
 
 /* ---- a link that leaves the site ---- */
 .outside-link { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--tap); }
+/* A link on its own line or in a list of links, not inside a sentence: a full touch target. */
+main a.stand-alone { display: inline-flex; align-items: center; min-height: var(--tap); }
 .score-chip-lg { min-width: var(--sp-7); height: var(--sp-7); font-size: var(--fs-lg); }
 .score-chip-xl { min-width: var(--sp-8); height: var(--sp-8); font-size: var(--fs-xl); }
 .score-chip.is-nodata { background: var(--color-surface); color: var(--color-muted); }

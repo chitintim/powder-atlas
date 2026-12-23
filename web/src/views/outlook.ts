@@ -2,21 +2,23 @@
 import '../styles/outlook.css';
 import type { OutlookDay, ProbabilityIndex } from '../data/types';
 import { noticeLink } from './avalancheSection';
-import { SCORE_CAPTION, readScore, regionLabel } from '../lib/classes';
+import { SCORE_CAPTION, regionLabel, readScore } from '../lib/classes';
 import { dataInstant } from '../lib/dataAge';
 import { dataOffsets, todayOf, todaysOf } from '../lib/days';
 import { dayParts } from '../lib/format';
+import { currentShares } from '../lib/ensemble';
 import { buildGrid, cellName, columnLabel, ensembleBit, SORT_HELP, SORT_LABELS, sortRows, summarise, type GridRow } from '../lib/outlookGrid';
 import { getPrefs, setPrefs, subscribe } from '../lib/prefs';
 import { inRegion, presentRegions, regionChipOptions, validRegion, MY_RESORTS_ID } from '../lib/regions';
 import { buildHash, OUTLOOK_SORTS, type OutlookSort } from '../lib/router';
 import { scoreStep } from '../lib/scoreScale';
 import { addDays, commonToday } from '../lib/shareDate';
+import { NEW_SNOW_NOTE, isStillForecast } from '../lib/snowLabel';
 import { fmtSnow } from '../lib/units';
 import { h, setChildren } from '../ui/dom';
 import { createFavButton } from '../ui/favButton';
 import { createRadioGroup } from '../ui/radioGroup';
-import { scoreChip } from '../ui/scoreChip';
+import { scoreChip, scoreLegendLine } from '../ui/scoreChip';
 import { keepFocus } from '../ui/keepFocus';
 import { renderDataAge } from './dataAge';
 import { createViewSwitch } from './homeSwitch';
@@ -28,6 +30,8 @@ export const NO_DATA_CELL = 'no data';
 export { OUTLOOK_TITLE };
 /** Wide screens start with the past days shown; narrow ones save the width. */
 export const PAST_MIN_WIDTH = 900;
+/** Phone rows shown before "Show all". */
+export const FIRST_ROWS = 12;
 
 export interface OutlookInitial {
   region: string | null;
@@ -62,6 +66,9 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
   const status = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
   const scroller = h('div', { class: 'og-scroll', role: 'region', tabindex: '0', 'aria-label': 'Week ahead table. Scroll sideways to see more days.' });
   const cards = h('ol', { class: 'og-cards', 'aria-label': 'Resorts, best day first' });
+  let showAll = false;
+  const key = h('p', { class: 'og-key' });
+  const moreBtn = h('button', { type: 'button', class: 'btn btn-quiet og-show-all', 'data-value': 'all', hidden: true });
   const chipsHost = h('div', { class: 'home-chips' });
 
   const hash = (): string => buildHash({ name: 'outlook', region, sort, past: pastChoice, date: pickedDate });
@@ -98,6 +105,9 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     return buildHash({ name: 'resort', id: row.resort.id, day: date ? null : offset, date });
   }
 
+  /** True while that day's 09:00 at the resort has not passed. */
+  const ahead = (row: GridRow, date: string): boolean => isStillForecast(date, row.resort.timezone, new Date((ctx.now ?? Date.now)()));
+
   /** The visible parts of a day: weekday, score, new snow, how sure, runs share. Hidden from screen readers; the link's hidden sentence is its name. */
   function cell(row: GridRow, offset: number): HTMLElement {
     const c = row.cells.find((x) => x.offset === offset);
@@ -110,7 +120,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     }
     const ens = ensembleBit(probIndex, row.resort.id, day.date);
     const unknown = readScore(day.class, scoreStep(day.best_score).label, day.new_snow_24h_cm).kind === 'unknown';
-    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
+    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 0.5 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
     const parts = dayParts(day.date);
     return h(
       'td',
@@ -120,14 +130,14 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
         { href, class: 'og-link' },
         // The accessible name is the full sentence as hidden text; the visible parts are hidden from screen readers,
         // so the name never disagrees with what a sighted visitor reads (WCAG 2.5.3).
-        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens)),
+        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens, ahead(row, day.date))),
         h(
           'span',
           { class: 'og-visible', 'aria-hidden': 'true' },
           scoreChip(unknown ? null : day.best_score, 'score-chip og-chip'),
           h('span', { class: 'og-small og-date' }, `${parts.weekday} ${parts.day}`),
           snow ? h('span', { class: 'og-snow' }, snow) : null,
-          day.confidence === 'low' ? h('span', { class: 'og-small og-lowconf' }, 'not very sure') : null,
+          day.confidence === 'low' ? h('span', { class: 'og-small og-lowconf' }, 'uncertain') : null,
           ens ? h('span', { class: 'og-small og-ens', title: ens.full }, ens.cell) : null,
         ),
       ),
@@ -144,20 +154,21 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     }
     const ens = ensembleBit(probIndex, row.resort.id, day.date);
     const unknown = readScore(day.class, scoreStep(day.best_score).label, day.new_snow_24h_cm).kind === 'unknown';
-    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
+    const snow = day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 0.5 ? fmtSnow(Math.round(day.new_snow_24h_cm)) : null;
     return h(
       'li',
       { class: cls },
       h(
         'a',
         { href, class: 'og-chip-link' },
-        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens)),
+        h('span', { class: 'visually-hidden', 'data-cell-name': '' }, cellName(row.resort.name, offset, day, ens, ahead(row, day.date))),
         h(
           'span',
           { class: 'og-visible', 'aria-hidden': 'true' },
-          h('span', { class: 'og-chip-wd' }, offset === 0 ? 'Today' : `${dayParts(day.date).weekday} ${dayParts(day.date).day}`),
+          // Two letters tell Tuesday from Thursday; today is said in words, not only coloured.
+          h('span', { class: 'og-chip-wd' }, offset === 0 ? 'Today' : dayParts(day.date).weekday.slice(0, 2)),
           scoreChip(unknown ? null : day.best_score, 'score-chip og-chip'),
-          h('span', { class: 'og-chip-snow' }, snow ?? ' '),
+          snow ? h('span', { class: 'og-chip-snow' }, snow) : null,
         ),
       ),
     );
@@ -179,6 +190,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     const offsets = all.filter((o) => o >= 0 || showPast() || !all.some((x) => x >= 0));
     setChildren(summary, summarise(rows));
     setChildren(sortHelp, SORT_HELP[sort]);
+    setChildren(key, `${offsets[0] === 0 ? 'Today comes first. ' : ''}${NEW_SNOW_NOTE} A figure under a score is that new snow. No figure means none or not available.`);
     // Dates head the columns only while every listed resort has the same today; otherwise "Tomorrow", "+2 days".
     const todays = todaysOf(shown.map((r) => r.outlook));
     const headToday = todays.length > 1 ? null : (todays[0] ?? todayDate);
@@ -214,7 +226,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
       scroller,
       groups.length === 0
         ? h('p', { class: 'empty' }, empty)
-        : h('table', { class: 'og-table' }, h('caption', { class: 'visually-hidden' }, 'Best powder score for each resort and day. Columns count from each resort’s own local today.'), h('thead', null, head), bodies),
+        : h('table', { class: 'og-table' }, h('caption', { class: 'visually-hidden' }, 'Best powder score for each resort and day. Dates are local to each resort.'), h('thead', null, head), bodies),
     );
     // Phones: the same rows as cards, best first (or by the chosen sort), with the day chips in a row.
     const ordered = sortRows(rows, sort);
@@ -222,7 +234,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
       cards,
       ordered.length === 0
         ? h('li', { class: 'empty' }, empty)
-        : ordered.map((row) => {
+        : ordered.slice(0, showAll ? ordered.length : FIRST_ROWS).map((row) => {
             const r = row.resort;
             return h(
               'li',
@@ -231,10 +243,14 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
                 'div',
                 { class: 'og-card-head' },
                 h(
-                  'a',
-                  { class: 'og-card-link', href: buildHash({ name: 'resort', id: r.id, day: null }) },
-                  h('span', { class: 'og-card-name' }, r.name),
-                  h('span', { class: 'og-card-meta' }, `${regionLabel(r.region)} · ${bestLine(row)}`),
+                  'h2',
+                  { class: 'og-card-title' },
+                  h(
+                    'a',
+                    { class: 'og-card-link', href: buildHash({ name: 'resort', id: r.id, day: null }) },
+                    h('span', { class: 'og-card-name' }, r.name),
+                    h('span', { class: 'og-card-meta' }, `${regionLabel(r.region)} · ${bestLine(row)}`),
+                  ),
                 ),
                 r.status === 'stale' ? h('span', { class: 'tag tag-stale' }, 'Old data') : null,
                 createFavButton(r.id, r.name),
@@ -243,9 +259,18 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
             );
           }),
     );
+    moreBtn.hidden = showAll || ordered.length <= FIRST_ROWS;
+    setChildren(moreBtn, `Show all ${ordered.length}`);
     setChildren(status, announce ? `${SORT_LABELS[sort]}${region ? `, ${regionLabel(region)}` : ''}. ${summary.textContent ?? ''}` : null);
   }
 
+  moreBtn.addEventListener('click', () => {
+    const before = cards.children.length;
+    showAll = true;
+    render(false);
+    cards.children[before]?.querySelector<HTMLElement>('a')?.focus();
+    status.textContent = `Showing all ${cards.children.length} resorts.`;
+  });
   sortSel.addEventListener('change', () => {
     sort = OUTLOOK_SORTS.find((s) => s === sortSel.value) ?? 'best';
     render(true);
@@ -268,7 +293,7 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
       h('h1', { id: 'page-heading', tabindex: '-1' }, OUTLOOK_TITLE),
       h('p', { class: 'lede' }, 'Which days stand out at each resort, at a glance.'),
       age.line,
-      h('details', { class: 'hero-details' }, h('summary', null, 'How to read this'), h('p', { class: 'small' }, CELL_EXPLAINER, ' Days count from each resort’s own local today, so the date can differ between Japan and France.')),
+      h('details', { class: 'hero-details' }, h('summary', null, 'How to read this'), h('p', { class: 'small' }, CELL_EXPLAINER, ' Dates are local to each resort, so they can differ between Japan and France.'), sortHelp),
       store.skipped > 0 ? h('p', { class: 'skipped-note', role: 'status' }, `${store.skipped} ${store.skipped === 1 ? 'resort' : 'resorts'} could not be loaded.`) : null,
     ),
     h('div', { class: 'home-controls' }, chipsHost, switcher.el),
@@ -280,9 +305,11 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
     ),
     summary,
     status,
+    scoreLegendLine(),
+    key,
     scroller,
     cards,
-    sortHelp,
+    moreBtn,
     h('p', { class: 'score-caption' }, SCORE_CAPTION),
     h('p', { class: 'home-notice av-notice' }, noticeLink(), ' Each resort page links to the official bulletin where one exists, or says we have no source.'),
   );
@@ -309,7 +336,8 @@ export function createOutlookView(ctx: ViewContext, initial: OutlookInitial): Vi
   });
 
   // The runs share arrives later and is optional: with no file, nothing changes.
-  void store.getProbabilityIndex().then((p) => {
+  void store.getProbabilityIndex().then((raw) => {
+    const p = currentShares(raw, (ctx.now ?? Date.now)());
     if (destroyed || !p) return;
     probIndex = p;
     render(false);

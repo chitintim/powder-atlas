@@ -1,5 +1,4 @@
 import { BAND_KEYS, type BandKey, type Hourly } from '../data/types';
-import { BAND_LABELS } from '../lib/classes';
 import { getPrefs } from '../lib/prefs';
 import { cToF, cmToIn, fmtMm, fmtSnow, fmtTemp, fmtWind, kmhToMph, mmToIn, unitLabels } from '../lib/units';
 import { BAND_WORDS } from '../lib/verdict';
@@ -206,7 +205,7 @@ export function createTimeline(hourly: Hourly, opts: { now?: () => number } = {}
 
   const picker = createRadioGroup({
     label: 'Height for snow, rain, wind and table',
-    options: [...BAND_KEYS].reverse().map((k) => ({ value: k, label: BAND_LABELS[k] })),
+    options: [...BAND_KEYS].reverse().map((k) => ({ value: k, label: { top: 'Upper', mid: 'Mid', base: 'Lower' }[k] })),
     selected: band,
     onChange(v) {
       band = v as BandKey;

@@ -27,7 +27,7 @@ export function feedbackLink(context?: FeedbackContext): HTMLAnchorElement {
   return h(
     'a',
     { class: 'outside-link feedback-link', href: feedbackUrl(context), target: '_blank', rel: 'noopener noreferrer' },
-    'Was this right? Tell us on GitHub',
+    'Was this right? Tell us on GitHub (account needed, public)',
     h('span', { 'aria-hidden': 'true' }, '↗'),
     h('span', { class: 'visually-hidden' }, ' (another site, opens in a new tab)'),
   );

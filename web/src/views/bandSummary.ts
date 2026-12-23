@@ -5,6 +5,7 @@ import { getPrefs } from '../lib/prefs';
 import { fmtLength, fmtMm, fmtSnow, fmtTemp, fmtWind } from '../lib/units';
 import { h } from '../ui/dom';
 import { noData, valueOrNoData } from '../ui/noData';
+import { createRadioGroup } from '../ui/radioGroup';
 
 interface Row {
   label: string;
@@ -22,14 +23,14 @@ export const range = (lo: number | null, hi: number | null): string => {
 };
 
 export const SUMMARY_ROWS: readonly Row[] = [
-  { label: 'New snow, 24 h', value: (b) => fmtSnow(b.new_snow_24h_cm) },
-  { label: 'New snow, 72 h', value: (b) => fmtSnow(b.new_snow_72h_cm) },
+  { label: 'New snow, 24 h to 09:00', value: (b) => fmtSnow(b.new_snow_24h_cm) },
+  { label: 'New snow, 72 h to 09:00', value: (b) => fmtSnow(b.new_snow_72h_cm) },
   {
     label: 'New-snow density',
     help: 'Under 70 very light, 70 to 100 light, 100 to 150 medium, over 150 heavy (kg/m³).',
     value: (b) => (b.new_snow_density_kg_m3 === null ? '–' : `${fmtNum(b.new_snow_density_kg_m3)}\u00a0kg/m³, ${densityWord(b.new_snow_density_kg_m3)}`),
   },
-  { label: 'Refill during lift hours (09:00–16:00)', help: 'New snow that falls between 09:00 and 16:00 local time, while the lifts usually run.', value: (b) => fmtSnow(b.refill_lift_hours_cm) },
+  { label: 'Snow falling while lifts run (09:00 to 16:00)', help: 'New snow that falls between 09:00 and 16:00 local time, while the lifts usually run.', value: (b) => fmtSnow(b.refill_lift_hours_cm) },
   { label: 'Temperature range', value: (b) => range(b.temp_min_c, b.temp_max_c) },
   { label: 'Snow-melt temperature (wet-bulb), highest', help: 'Wet-bulb temperature combines air temperature and humidity. Near freezing or above, snow turns to rain.', value: (b) => fmtTemp(b.wet_bulb_max_c, 1) },
   {
@@ -66,8 +67,18 @@ export function groundLines(byBand: ReadonlyMap<BandKey, BandSummary>): { band: 
   return out;
 }
 
-/** "Snow by height": the table of numbers per height, then the base-depth evidence when the data has any. */
-export function renderBandSummary(day: Day, elevations: Record<BandKey, number>): HTMLElement {
+/** The height a phone shows, kept by the page so it survives a change of day. */
+export interface BandChoice {
+  band: BandKey;
+}
+
+const SHORT: Record<BandKey, string> = { top: 'Upper', mid: 'Mid', base: 'Lower' };
+
+/**
+ * "Snow by height": the table of numbers per height, then the base-depth evidence when the data has any. A phone shows
+ * one height at a time (the other columns are hidden by the stylesheet); a wide screen shows all three.
+ */
+export function renderBandSummary(day: Day, elevations: Record<BandKey, number>, choice: BandChoice = { band: 'mid' }): HTMLElement {
   const order: BandKey[] = [...BAND_KEYS].reverse();
   const byBand = new Map(day.bands_summary.map((b) => [b.band, b]));
   const table = h(
@@ -80,7 +91,7 @@ export function renderBandSummary(day: Day, elevations: Record<BandKey, number>)
       h(
         'thead',
         null,
-        h('tr', null, h('th', { scope: 'col' }, 'Measure'), order.map((b) => h('th', { scope: 'col' }, `${BAND_LABELS[b]} (${fmtLength(elevations[b])})`))),
+        h('tr', null, h('th', { scope: 'col' }, 'Measure'), order.map((b) => h('th', { scope: 'col', 'data-col': b }, `${BAND_LABELS[b]} (${fmtLength(elevations[b])})`))),
       ),
       h(
         'tbody',
@@ -92,7 +103,7 @@ export function renderBandSummary(day: Day, elevations: Record<BandKey, number>)
             h('th', { scope: 'row' }, row.label, row.help ? h('span', { class: 'row-help' }, row.help) : null),
             order.map((b) => {
               const bs = byBand.get(b);
-              return h('td', null, bs ? valueOrNoData(row.value(bs)) : noData());
+              return h('td', { 'data-col': b }, bs ? valueOrNoData(row.value(bs)) : noData());
             }),
           ),
         ),
@@ -100,9 +111,19 @@ export function renderBandSummary(day: Day, elevations: Record<BandKey, number>)
     ),
   );
   const ground = groundLines(byBand);
-  return h(
+  const picker = createRadioGroup({
+    label: 'Height in the table',
+    options: order.map((b) => ({ value: b, label: SHORT[b] })),
+    selected: choice.band,
+    onChange(v) {
+      choice.band = v as BandKey;
+      el.dataset.show = v;
+    },
+  });
+  const el: HTMLElement = h(
     'div',
-    { class: 'band-summary' },
+    { class: 'band-summary', 'data-show': choice.band },
+    h('div', { class: 'band-pick' }, picker.el),
     table,
     ground.length === 0
       ? null
@@ -113,4 +134,5 @@ export function renderBandSummary(day: Day, elevations: Record<BandKey, number>)
           h('ul', null, ground.map((g) => h('li', { 'data-band': g.band }, h('strong', null, BAND_LABELS[g.band]), `: ${g.text}`))),
         ),
   );
+  return el;
 }

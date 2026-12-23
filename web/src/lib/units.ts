@@ -135,7 +135,7 @@ function converter(unit: string, units: Readonly<Units>): { to: string; of: (n: 
 export function localiseText(text: string): string {
   const units = getPrefs().units;
   if (units.snow !== 'in' && units.temp !== 'f' && units.wind !== 'mph' && units.length !== 'ft') return text;
-  return text.replace(QUANTITY, (match: string, before: string, numbers: string, space: string, unit: string) => {
+  return text.replace(QUANTITY, (match: string, before: string, numbers: string, space: string, unit: string, offset: number) => {
     const c = converter(unit, units);
     if (!c) return match;
     const parts = splitList(numbers);
@@ -145,6 +145,8 @@ export function localiseText(text: string): string {
       if (parts[i]?.startsWith(',') && !parts.slice(i + 2).some((p, k) => k % 2 === 0 && /\b(?:and|or)\b/.test(p))) from = i + 1;
     }
     const out = parts.map((p, i) => (i < from || i % 2 === 1 ? p : c.of(Number(p.replace('−', '-').replace(/,/g, '')))));
-    return `${before}${out.join('')}${space}${c.to}`;
+    // "about 10 in in all" reads as a stutter, so the unit is spelled out before the word "in".
+    const to = c.to === 'in' && text.slice(offset + match.length).startsWith(' in ') ? 'inches' : c.to;
+    return `${before}${out.join('')}${space}${to}`;
   });
 }

@@ -149,4 +149,26 @@ describe('createModelView', () => {
     await v.ready;
     expect(root.querySelector('[role=alert]')?.textContent).toContain('malformed');
   });
+  it('offers Try again when the file cannot load, and loads the page on the next try', async () => {
+    let calls = 0;
+    const f: FetchLike = async () => (++calls === 1 ? respond(500, 'no', 'text/plain') : respond(200, JSON.stringify(sample)));
+    const v = createModelView({ fetchFn: f, allowSample: false });
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    root.append(v.el);
+    await v.ready;
+    (root.querySelector('.load-retry') as HTMLButtonElement).click();
+    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(root.querySelectorAll('.mdl-card')).toHaveLength(6);
+    expect(root.querySelector('[role=alert]')).toBeNull();
+  });
+  it('opens with a contents list that names every section', async () => {
+    const v = createModelView({ fetchFn: async () => respond(200, JSON.stringify(sample)), allowSample: false });
+    const root = document.createElement('div');
+    root.append(v.el);
+    await v.ready;
+    const links = [...root.querySelectorAll('.mdl-contents a')].map((a) => a.textContent);
+    expect(links.length).toBeGreaterThan(3);
+    expect(links).toEqual([...root.querySelectorAll('.mdl-section > h2')].map((x) => x.textContent));
+  });
 });

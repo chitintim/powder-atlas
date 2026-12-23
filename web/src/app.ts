@@ -35,7 +35,7 @@ export interface App {
 }
 
 function links(items: readonly AttributionLink[]): (HTMLElement | string)[] {
-  return items.flatMap((l, i) => [i > 0 ? ', ' : '', h('a', { href: l.href, rel: 'noopener', target: '_blank' }, l.label)]);
+  return items.flatMap((l, i) => [i > 0 ? ', ' : '', h('a', { href: l.href, rel: 'noopener', target: '_blank' }, l.label, h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'))]);
 }
 
 export const NO_DATA_HEADING = 'No forecast data has been published yet';
@@ -214,7 +214,7 @@ export function createApp(root: HTMLElement, store: Store | null, loadError: str
     } else if (def) {
       view = createRouteView(def, env, route);
     } else {
-      view = { el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Page not found'), h('p', null, h('a', { href: '#/' }, 'Go to Best snow'))), title: 'Not found' };
+      view = { el: h('div', { class: 'prose' }, h('h1', { id: 'page-heading', tabindex: '-1' }, 'Page not found'), h('p', null, h('a', { class: 'stand-alone', href: '#/' }, 'Go to Best snow'))), title: 'Not found' };
     }
     current = view;
     clear(main);

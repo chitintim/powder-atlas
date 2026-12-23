@@ -58,7 +58,9 @@ describe('at 16:30 UTC', () => {
     expect(text(all.querySelector('.rank-item[data-resort-id="asahidake"] .rank-date'))).toContain('23');
     expect(text(all.querySelector('.rank-item[data-resort-id="chamonix"] .rank-date'))).toContain('22');
     // Changing the region changes which date the strip calls today.
-    (all.querySelector('.home-chips [data-value="hokkaido"]') as HTMLButtonElement).click();
+    const region = all.querySelector('#home-region') as HTMLSelectElement;
+    region.value = 'hokkaido';
+    region.dispatchEvent(new Event('change', { bubbles: true }));
     expect(all.querySelector('.day-btn[aria-checked="true"]')?.getAttribute('aria-label')).toContain('23');
   });
 

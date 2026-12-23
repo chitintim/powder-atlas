@@ -47,14 +47,12 @@ describe('the home map on a phone sits behind the Map switch, near the top', () 
     expect(list).not.toBeNull();
     expect((pane as HTMLElement).compareDocumentPosition(list as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-  it('the region filter is a radio group of chips and moves with the keyboard like the day strip', async () => {
+  it('the region filter is one labelled select, so it shares a line with the view switch and works from the keyboard', async () => {
     const root = await mountHome();
-    const group = root.querySelector('.region-chips') as HTMLElement;
-    expect(group.getAttribute('role')).toBe('radiogroup');
-    const chips = [...group.querySelectorAll<HTMLElement>('[role=radio]')];
-    expect(chips[0]?.getAttribute('aria-checked')).toBe('true');
-    expect(chips.filter((c) => c.tabIndex === 0)).toHaveLength(1);
-    chips[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-    expect(group.querySelector('[aria-checked=true]')?.textContent).toBe(chips[1]?.textContent);
+    const select = root.querySelector('.home-line select#home-region') as HTMLSelectElement;
+    expect(root.querySelector('label[for=home-region]')?.textContent).toBe('Region');
+    expect(root.querySelector('.home-line .home-switch')).not.toBeNull();
+    expect(select.value).toBe('');
+    expect(select.options.length).toBeGreaterThan(2);
   });
 });

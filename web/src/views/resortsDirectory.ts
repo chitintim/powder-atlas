@@ -1,5 +1,5 @@
 import type { IndexResort } from '../data/types';
-import { readScore, regionLabel } from '../lib/classes';
+import { regionLabel, readScore } from '../lib/classes';
 import { outlookAt } from '../lib/days';
 import { dataInstant } from '../lib/dataAge';
 import { getPrefs, subscribe } from '../lib/prefs';
@@ -7,11 +7,11 @@ import { presentRegions } from '../lib/regions';
 import { buildHash } from '../lib/router';
 import { searchResorts } from '../lib/search';
 import { scoreStep } from '../lib/scoreScale';
-import { fmtSnow } from '../lib/units';
+import { NEW_SNOW_NOTE, isStillForecast, newSnowText } from '../lib/snowLabel';
 import '../styles/resorts.css';
 import { h, nextId, setChildren } from '../ui/dom';
 import { createFavButton } from '../ui/favButton';
-import { scoreChip } from '../ui/scoreChip';
+import { scoreLegendLine, scoreTile } from '../ui/scoreChip';
 import { keepFocus } from '../ui/keepFocus';
 import { renderDataAge } from './dataAge';
 import { RESORTS_TITLE } from './titles';
@@ -42,16 +42,22 @@ export function createResortsView(ctx: ViewContext, initial: { q: string | null 
     const step = day ? scoreStep(day.best_score) : null;
     const reading = day && step ? readScore(day.class, step.label, day.new_snow_24h_cm) : null;
     const known = day !== null && reading?.kind !== 'unknown';
-    const snow = day && known && day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 1 ? ` · ${fmtSnow(Math.round(day.new_snow_24h_cm))} new` : '';
-    const today = !day ? 'No data today' : !known ? 'No score today' : `Today ${step?.label}${snow}`;
+    const snow = day && known && day.new_snow_24h_cm !== null && day.new_snow_24h_cm >= 0.5 ? ` · ${newSnowText(Math.round(day.new_snow_24h_cm), { forecast: isStillForecast(day.date, r.timezone, new Date((ctx.now ?? Date.now)())) })}` : '';
+    const tile =
+      !known || !day
+        ? scoreTile(null, { wordText: day ? 'no score' : 'no data' })
+        : reading?.kind === 'dry'
+          ? scoreTile(day.best_score, { wordText: 'no fresh snow' })
+          : scoreTile(day.best_score, { word: true });
+    // The score word sits with the tile; the line says what kind of snow.
+    const today = !day ? 'No data today' : !known || !reading ? 'No score today' : `Today ${reading.className.toLowerCase()}${snow}`;
     return h(
       'li',
       { class: 'resorts-item', 'data-resort-id': r.id },
       h(
         'a',
         { class: 'resorts-link', href: buildHash({ name: 'resort', id: r.id, day: null }) },
-        h('span', { class: 'visually-hidden' }, 'Powder score '),
-        scoreChip(known && day ? day.best_score : null, 'score-chip score-chip-lg'),
+        tile,
         h(
           'span',
           { class: 'resorts-main' },
@@ -124,6 +130,9 @@ export function createResortsView(ctx: ViewContext, initial: { q: string | null 
       { class: 'page-head' },
       h('h1', { id: 'page-heading', tabindex: '-1' }, RESORTS_TITLE),
       h('p', { class: 'lede' }, 'Every resort we cover. Star the ones you ski most.'),
+      // Said once, and only when some row carries a new-snow figure.
+      all.some((r) => (outlookAt(r.outlook, 0)?.new_snow_24h_cm ?? 0) >= 0.5) ? h('p', { class: 'resorts-figures' }, NEW_SNOW_NOTE) : null,
+      scoreLegendLine(),
       age.line,
     ),
     ...(age.notice ? [age.notice] : []),

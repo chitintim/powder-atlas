@@ -7,42 +7,42 @@
 .home-controls { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-3); min-width: 0; }
 .home-controls .controls { margin: 0; align-items: stretch; }
 .home-controls .day-strip-wrap { flex: 1 1 100%; }
-.region-chips { display: flex; flex-wrap: nowrap; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding-block: var(--sp-1); }
+.region-chips { position: relative; display: flex; flex-wrap: nowrap; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding-block: var(--sp-1); }
 .region-chips::-webkit-scrollbar { display: none; }
 .region-chips .chip-btn { flex: none; white-space: nowrap; }
-.home-chips { min-width: 0; }
-/* The chips are 44 px tall already: no padding round them, so the focus ring sits inside. */
+/* One line: the region select takes what the view switch leaves. */
+.home-line { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.home-region-host { flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); }
+.home-region-label { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--color-muted); }
+.home-region { flex: 1 1 6rem; min-width: 0; padding: 0 var(--sp-2); font-size: var(--fs-sm); text-overflow: ellipsis; }
 .home-chips .region-chips { padding-block: 0; }
 .home-chips .chip-btn:focus-visible { outline-offset: -2px; }
 
 /* List | Week ahead | Map */
 .home-switch { display: flex; gap: var(--sp-1); background: var(--color-tint); border-radius: var(--r-pill); align-self: flex-start; max-width: 100%; }
+.home-line .home-switch-item { padding: 0 var(--sp-3); }
+@media (max-width: 22.5rem) { .home-line .home-switch-item { padding: 0 var(--sp-2); } }
 .home-switch-item {
-  display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--sp-4); border: 0; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); padding: 0 var(--sp-4); border: 1px solid transparent; border-radius: var(--r-pill);
   background: transparent; color: var(--color-text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-medium); text-decoration: none; cursor: pointer; white-space: nowrap;
   transition: background-color var(--ease), color var(--ease);
 }
 .home-switch-item:hover { background: var(--color-tint-strong); }
-.home-switch-item.is-current { background: var(--color-accent); color: var(--color-accent-contrast); }
+.home-switch-item.is-current { background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); border-color: var(--color-accent); color: var(--color-accent); font-weight: var(--fw-strong); }
 .home-switch-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-/* The answer card: the best three for the chosen day */
-.home-answer { margin-bottom: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--color-surface); border-radius: var(--r-surface); box-shadow: var(--shadow-card); }
-.home-answer-title { margin: 0 0 var(--sp-1); font-size: var(--fs-md); letter-spacing: var(--track-head); line-height: var(--lh-head); }
-.home-answer-note { margin: 0 0 var(--sp-1); color: var(--color-muted); font-size: var(--fs-sm); }
+/* The answer card: the top three rows for the chosen day, the first one large */
+.home-answer { margin-bottom: var(--sp-5); padding: var(--sp-3) var(--sp-3) var(--sp-2); background: var(--color-surface); border-radius: var(--r-surface); box-shadow: var(--shadow-card); }
+.home-answer-title { margin: 0; font-size: var(--fs-md); letter-spacing: var(--track-head); line-height: var(--lh-head); }
+.home-answer-note { margin: var(--sp-1) 0 0; color: var(--color-muted); font-size: var(--fs-sm); }
 .home-answer[hidden] { display: none; }
-.home-answer .score-caption { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); line-height: var(--lh-head); color: var(--color-muted); }
+.home-answer .score-caption { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); line-height: var(--lh-head); color: var(--color-muted); }
+.home-answer .age-line { font-size: var(--fs-xs); }
 .home-answer-list { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .home-answer-item + .home-answer-item { border-top: 1px solid var(--color-hairline); }
-.home-answer-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); padding: 0; min-height: var(--tap); color: var(--color-text); text-decoration: none; border-radius: var(--r-control); }
-.home-answer-link:hover .home-answer-name { text-decoration: underline; }
-.home-answer-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.home-answer-rank { flex: none; width: var(--sp-4); font-weight: var(--fw-strong); color: var(--color-muted); text-align: center; }
-.home-answer-main { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0; line-height: var(--lh-head); }
-.home-answer-name { font-weight: var(--fw-strong); font-size: var(--fs-md); }
-.home-answer-line, .home-answer-reason { font-size: var(--fs-sm); color: var(--color-muted); overflow-wrap: anywhere; }
-/* The reason takes a line of its own across the whole card, wrapping as far as it needs. */
-.home-answer-reason { flex: 1 0 100%; line-height: var(--lh-head); }
+.home-answer-item.is-first .rank-name { font-size: var(--fs-lg); }
+.home-answer-rank { flex: none; width: var(--sp-3); font-weight: var(--fw-strong); color: var(--color-muted); text-align: center; }
+.home-answer-reason { color: var(--color-text); }
 
 /* Map and list */
 .home-grid { display: grid; gap: var(--sp-5); grid-template-columns: minmax(0, 1fr); }
@@ -58,11 +58,12 @@
 @media (max-width: 59.99rem) {
   .home.is-map .home-answer, .home.is-map .list-pane, .map-pane .skip-inline { display: none; }
 }
-.map-pane > h2 { margin: 0; }
+.map-pane > h2 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--color-muted); }
 .map-body { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; flex: 1; }
 .map { height: 22rem; border-radius: var(--r-surface); background: var(--color-tint); overflow: hidden; flex: none; }
 .map[hidden] { display: none; }
-.skip-inline { display: inline-flex; align-items: center; min-height: var(--hit); font-size: var(--fs-sm); }
+.home .av-notice a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.skip-inline { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--fs-sm); }
 .map-marker {
   width: var(--sp-6); height: var(--sp-6); padding: 0; border-radius: var(--r-pill);
   border: 2px solid var(--color-on-map);
@@ -73,11 +74,11 @@
 .map-marker.is-highlighted { transform: scale(1.25); outline: 3px solid var(--color-accent); outline-offset: 2px; }
 .map-marker.is-nodata { background: var(--color-surface); color: var(--color-muted); }
 
-/* Compact rows: about 76 px */
-.rank-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
+/* A row: score tile and word beside name, region and new snow; the sentence and the small facts below, full width. */
+.rank-list { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
 .rank-item { position: relative; min-width: 0; }
 .rank-link {
-  display: flex; gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-7) var(--sp-2) var(--sp-3); min-height: 4.75rem;
+  display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); min-height: var(--tap);
   color: var(--color-text); text-decoration: none; background: var(--color-surface);
   border-radius: var(--r-surface); box-shadow: var(--shadow-card);
   transition: background-color var(--ease);
@@ -85,18 +86,32 @@
 .rank-link:hover { background: var(--color-tint-strong); }
 .rank-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .rank-fav { position: absolute; top: var(--sp-1); right: var(--sp-1); }
-.rank-main { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1; }
-.rank-name { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); flex-wrap: wrap; overflow-wrap: anywhere; }
-.rank-region { font-weight: var(--fw-regular); font-size: var(--fs-xs); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; }
-.rank-headline { font-size: var(--fs-sm); color: var(--color-muted); line-height: var(--lh-head); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.rank-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); font-size: var(--fs-sm); color: var(--color-muted); }
+.rank-top { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; min-width: 0; }
+.rank-top .score-tile { flex: none; flex-direction: column; justify-content: center; gap: 0; width: 5.25rem; }
+.rank-top .score-word { font-size: var(--fs-xs); line-height: var(--lh-head); text-align: center; }
+.rank-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 8rem; line-height: var(--lh-head); gap: var(--sp-1); }
+/* Room for the star beside the name. */
+.rank-name { font-weight: var(--fw-strong); font-size: var(--fs-md); letter-spacing: var(--track-head); overflow-wrap: anywhere; padding-right: var(--sp-6); }
+.rank-region { font-size: var(--fs-xs); color: var(--color-muted); }
+.rank-headline { font-size: var(--fs-sm); color: var(--color-muted); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.home-figures { font-size: var(--fs-xs); color: var(--color-muted); line-height: var(--lh-body); max-width: var(--prose); margin: var(--sp-2) 0; }
+.home-figures p { margin: 0; }
+.home-figures[hidden] { display: none; }
+.rank-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-muted); line-height: var(--lh-body); }
+.home-answer-line { overflow-wrap: anywhere; }
 .rank-line .rank-class { color: var(--color-text); }
 .rank-line > * + *::before { content: '\00b7'; margin-right: var(--sp-2); }
 .rank-line .tag::before { content: none; }
 .rank-item.is-linked .rank-link { outline: 2px solid var(--color-accent); outline-offset: 0; }
 .rank-item.is-nodata .rank-link { background: var(--color-tint); box-shadow: none; }
-.rank-meta { font-size: var(--fs-sm); color: var(--color-muted); }
+.rank-meta { font-size: var(--fs-sm); }
 .rank-item.is-nodata .rank-meta { color: var(--color-muted); }
+/* Inside the answer card a row is flat: no card inside a card. */
+.home-answer-item .rank-link { padding: var(--sp-2) 0; background: none; box-shadow: none; border-radius: var(--r-control); }
+.home-answer-item .rank-link:hover { background: var(--color-tint-strong); }
+.home-answer-item .rank-fav { right: calc(-1 * var(--sp-2)); }
+.home-show-all { width: 100%; }
+.home-show-all[hidden] { display: none; }
 
 @media (min-width: 60rem) {
   .home-grid { grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); height: clamp(32rem, calc(100vh - 20rem), 54rem); }

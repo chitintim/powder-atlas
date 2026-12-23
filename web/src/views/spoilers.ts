@@ -11,7 +11,7 @@ import { BAND_WORDS, facing, groundSourceWords, shortDate } from '../lib/verdict
 import { h } from '../ui/dom';
 import { helpTerm } from '../ui/help';
 import { jumpLink } from '../ui/jump';
-import { renderContext } from './contextBlock';
+import { CONTEXT_TITLE, renderContext } from './contextBlock';
 import { LIFT_NOTES_STANDING } from './liftNotesBlock';
 
 export interface Spoiler {
@@ -164,6 +164,7 @@ export function renderSpoilers(day: Day, spot: SpoilerSpot): HTMLElement {
           h('p', { class: 'small resort-spoilers-scope' }, SPOILERS_SCOPE, jumpLink('avalanche-heading', 'For avalanche information see below.')),
         ],
     hasLift ? h('p', { class: 'small resort-spoilers-note' }, LIFT_NOTES_STANDING) : null,
-    context,
+    // Background only, and long: one tap away.
+    context ? h('details', { class: 'resort-context' }, h('summary', null, CONTEXT_TITLE), context) : null,
   );
 }

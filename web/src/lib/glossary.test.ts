@@ -17,7 +17,7 @@ describe('glossary', () => {
 });
 
 describe('glossary: the full list', () => {
-  const needed = ['score', 'score-poor', 'score-fair', 'score-good', 'score-very-good', 'score-exceptional', 'new-snow', 'band', 'facing', 'how-sure', 'score-parts', 'part-depth', 'part-density', 'part-wind', 'part-surface', 'part-layering', 'part-underneath', 'powder-day', 'forecast-runs', 'rain-line', 'freezing-level', 'wind-hold', 'crust', 'base-depth', 'estimate'];
+  const needed = ['score', 'score-poor', 'score-fair', 'score-good', 'score-very-good', 'score-exceptional', 'new-snow', 'modelled-powder', 'ground-snow', 'band', 'facing', 'how-sure', 'score-parts', 'part-depth', 'part-density', 'part-wind', 'part-surface', 'part-layering', 'part-underneath', 'powder-day', 'forecast-runs', 'rain-line', 'freezing-level', 'wind-hold', 'crust', 'base-depth', 'estimate'];
   it('has an entry for every term a skier meets', () => {
     for (const id of needed) expect(isTermId(id), id).toBe(true);
   });
