@@ -81,7 +81,7 @@ export const MORE_OPTIONS_LABEL = 'More map options';
 export const FEWER_OPTIONS_LABEL = 'Fewer map options';
 export const ZONE_UNAVAILABLE = 'The powder-map layer is not available for this resort yet. Runs are still coloured by score.';
 export const ZONE_FAILED = 'The powder-map layer could not be loaded. Runs are still coloured by score.';
-export const READOUT_HINT = 'Tap or click the powder map to read a patch.';
+export const READOUT_HINT = 'Tap the map to read a patch.';
 export const UNCOLOURED_TEXT = 'No colour here: the ground is gentle, or well above or below the lifts.';
 export const TOUR_LABEL = 'Show me round';
 export const NO_WEBGL_MESSAGE =
@@ -667,13 +667,13 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     ui.readout.hidden = !on && !hasCard;
     if (ui.readout.hidden) return;
     if (!picked || !hasCard) {
-      setChildren(ui.readout, h('p', { class: 'small map-readout-text' }, READOUT_HINT, opts.onSelectCell ? [' No mouse? ', jumpLink('where-heading', 'Pick a height and facing'), '.'] : null));
+      setChildren(ui.readout, h('p', { class: 'small map-readout-text' }, READOUT_HINT, opts.onSelectCell ? [' ', jumpLink('where-heading', 'Or pick from a list'), '.'] : null));
       return;
     }
     const { hit } = picked;
     const cell = hit ? (cells.find((c) => c.band === hit.band && c.aspect === hit.aspect) ?? null) : null;
     const actions = [
-      on && hit && opts.onSelectCell ? h('button', { type: 'button', class: 'btn btn-quiet map-btn map-to-rose', onClick: selectPickedInRose }, 'Show this spot in the circle chart above') : null,
+      on && hit && opts.onSelectCell ? h('button', { type: 'button', class: 'btn btn-quiet map-btn map-to-rose', onClick: selectPickedInRose }, 'Show in circle chart') : null,
       run ? h('button', { type: 'button', class: 'btn btn-quiet map-btn map-to-run', onClick: openRunDetails }, 'Run details') : null,
       h('button', { type: 'button', class: 'btn btn-quiet map-btn map-card-close', onClick: closeCard }, 'Close'),
     ];
@@ -764,7 +764,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     ui.wind.hidden = !resortFile;
     if (!resortFile) return;
     const wind = windAt(resortFile.hourly, date, sunMin);
-    setChildren(ui.windLabel, `${windText(wind)} at ${clockText(sunMin).slice(0, 2)}:00`);
+    setChildren(ui.windLabel, windText(wind));
     (ui.windArrow as SVGElement).style.display = wind ? '' : 'none';
     if (wind) (ui.windArrow as SVGElement).style.transform = `rotate(${windArrowAngle(wind.dirDeg, bearing)}deg)`;
   }

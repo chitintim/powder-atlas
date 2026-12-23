@@ -106,7 +106,7 @@ describe('stepping and playing the days', () => {
 describe('wind', () => {
   it('follows the hour and turns with the map', async () => {
     const t = await open();
-    expect(t.q('.map-wind').textContent).toMatch(/^Wind, upper mountain: (from the .+, \d+\s?km\/h|not available) at \d\d:00$/);
+    expect(t.q('.map-wind').textContent).toMatch(/^Wind, upper mountain: (from the .+, \d+\s?km\/h|not available)$/);
     const arrow = t.q('.map-wind-arrow') as unknown as SVGElement;
     const before = arrow.style.transform;
     t.options().onBearing?.(90);

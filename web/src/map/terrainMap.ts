@@ -279,7 +279,8 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
         source: 'lifts',
         minzoom: LABEL_MINZOOM,
         filter: ['!=', ['get', 'name'], ''],
-        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-letter-spacing': 0.04, 'symbol-spacing': 400, 'text-max-angle': 60 },
+        // One name per lift, at its middle: names repeated along a line mostly fail to fit on the slope.
+        layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 11.5, 'text-max-angle': 60 },
         paint: textPaint,
       }),
     );
@@ -291,7 +292,7 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
         minzoom: LABEL_MINZOOM,
         filter: ['!=', ['get', 'name'], ''],
         // Longer runs first; MapLibre drops a name that would overlap another.
-        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 11.5, 14, 12.5, 17, 15], 'symbol-spacing': 320, 'text-max-angle': 60, 'symbol-sort-key': ['-', 0, ['get', 'len']] },
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 11.5, 14, 12.5, 17, 15], 'symbol-spacing': 250, 'text-padding': 1, 'text-max-angle': 60, 'symbol-sort-key': ['-', 0, ['get', 'len']] },
         paint: textPaint,
       }),
     );
@@ -312,7 +313,8 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
         return layers.length > 0 ? map.queryRenderedFeatures(box, { layers })[0]?.properties : undefined;
       };
       const runId = hit(RUN_LAYERS, visible.runs)?.id;
-      const lift = runId ? undefined : hit(LIFT_LINES, visible.lifts);
+      // A lift and a run often cross under one fingertip: report both.
+      const lift = hit(LIFT_LINES, visible.lifts);
       if (typeof runId === 'string' && runId) opts.onRunClick(runId);
       // The map gives the height as drawn, stretched: undo the stretch.
       const drawn = map.queryTerrainElevation?.(e.lngLat) ?? null;
@@ -366,6 +368,9 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
     if (!id || map.hasImage(id)) return;
     map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
   });
+
+  // The basemap's road and shield labels go as soon as its style is read, before any tile is laid out with them.
+  map.once('style.load', () => muteBasemap());
 
   map.on('load', () => {
     try {

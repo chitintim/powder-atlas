@@ -276,7 +276,7 @@ describe('runs and lifts', () => {
   it('lift names and run names are labelled along the lines at close zooms, haloed', async () => {
     const { fake } = await create();
     const l = (id: string) => fake.layers.find((x) => x.spec.id === id)!.spec as { minzoom: number; layout: Record<string, unknown>; paint: Record<string, unknown> };
-    expect(l('lifts-label').layout['symbol-placement']).toBe('line');
+    expect(l('lifts-label').layout['symbol-placement']).toBe('line-center');
     expect(l('runs-label').layout['symbol-placement']).toBe('line');
     expect(l('runs-label').paint['text-halo-width']).toBeGreaterThanOrEqual(2);
     expect(l('runs-label').minzoom).toBeLessThanOrEqual(12);
