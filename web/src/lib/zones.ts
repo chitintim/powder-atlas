@@ -49,7 +49,8 @@ export function buildZoneLut(cells: readonly Cell[], view: ZoneView = 'score', d
     const z = decodeZoneCode(code) as { band: BandKey; aspect: Aspect };
     const cell = byKey.get(`${z.band}/${z.aspect}`);
     let colour = mapNoValue(dark);
-    if (cell) {
+    // A patch the model could not judge is grey, never a step of the scale.
+    if (cell && cell.class !== 'unknown') {
       const step = view === 'depth' ? depthStep(cell.powder_depth_cm) : -1;
       if (view === 'score') colour = rampColour(cell.score, dark);
       else if (step >= 0) colour = mapRamp(dark)[step] as string;

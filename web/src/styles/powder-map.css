@@ -1,5 +1,5 @@
 /* ---- powder map: one large block, one toolbar over it, one legend over it ---- */
-.powder-map { display: grid; gap: var(--sp-3); }
+.powder-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
 .powder-map [hidden] { display: none !important; }
 
 /* The stage is one column: the map, then the tapped patch, the controls and the legend. Nothing covers the terrain but the
@@ -7,7 +7,7 @@
 .map-stage { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-surface); overflow: hidden; background: var(--color-surface); color: var(--color-text); }
 .map-frame { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 /* Tall on a phone (at least 26.5rem, 424 px), but never more than the screen can show when it is short. */
-.map-stage .terrain-map { grid-area: 1 / 1; height: clamp(min(26.5rem, 80vh), 56vh, 47.5rem); min-width: 0; border-radius: 0; }
+.map-stage .terrain-map { grid-area: 1 / 1; height: clamp(min(26.5rem, 80vh), 52vh, 47.5rem); min-width: 0; border-radius: 0; }
 .tour-caption { grid-area: 1 / 1; align-self: start; justify-self: start; z-index: 2; margin: var(--sp-2) var(--sp-8) 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-control); background: var(--color-surface); box-shadow: var(--shadow-card); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .map-stage.is-fullscreen { height: 100vh; border-radius: 0; overflow: auto; }
 .map-stage.is-fullscreen .map-frame { flex: 1 0 55vh; grid-template-rows: minmax(0, 1fr); }
@@ -24,9 +24,9 @@
 .map-view-switch .map-btn[aria-pressed='true'] { background: var(--color-tint-strong); font-weight: var(--fw-strong); text-decoration: underline; }
 .map-view-switch { gap: var(--sp-1); }
 .map-days { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); min-width: 0; }
-.map-day-label { flex: 1 1 10rem; margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.map-day-label { flex: 1 1 100%; margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .map-slope-home { flex-basis: 100%; min-width: 0; }
-.map-wind { display: flex; align-items: center; gap: var(--sp-2); margin: 0; }
+.map-wind { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-xs); }
 .map-wind-arrow { flex: none; }
 
 .map-readout { padding: var(--sp-2) var(--sp-3) 0; font-size: var(--fs-sm); min-width: 0; }
@@ -51,7 +51,7 @@
 .map-legend-body { display: flex; flex-direction: column; gap: var(--sp-1); }
 .map-legend-group { min-width: 0; }
 .map-legend-title { margin: 0; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--color-muted); }
-.map-legend .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); margin: 0; gap: 0 var(--sp-3); font-size: var(--fs-xs); }
+.map-legend .legend { display: flex; flex-wrap: wrap; margin: 0; gap: 0 var(--sp-3); font-size: var(--fs-xs); }
 .map-legend-note { margin: 0; }
 .map-legend .legend-swatch { width: var(--sp-3); height: var(--sp-3); }
 .map-legend .legend-swatch.legend-lift { width: var(--sp-5); height: 0; }

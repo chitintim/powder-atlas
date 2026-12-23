@@ -4,7 +4,7 @@ import { createDemFailover, FAILOVER_WINDOW_MS } from './demFailover';
 import { DEM, DEM_FALLBACK } from '../config/sources';
 import { liftKind, liftText } from './liftKinds';
 import { createPlayer, mapFrames, PLAY_STEP_MS } from './mapFrames';
-import { compositeHex, depthStep, depthStepLabels, MAP_LAND, MAP_RAMP, mapRamp, rampColour } from './mapRamp';
+import { compositeHex, depthStep, depthStepLabels, MAP_LAND, MAP_RAMP, mapRamp, mapNoValue, rampColour } from './mapRamp';
 import { renderMapLegend } from '../views/mapLegend';
 import { aboutHeight, patchText, powderText } from './mapReadout';
 import { tourStops } from './mapTour';
@@ -87,6 +87,14 @@ describe('modelled powder view', () => {
     expect(at(zoneCode('top', 'N'))).toBe(MAP_RAMP[0]);
     expect(at(zoneCode('mid', 'N'))).toBe(MAP_RAMP[4]);
     expect(MAP_RAMP).not.toContain(at(zoneCode('base', 'N')));
+  });
+});
+
+describe('a day with no snow data', () => {
+  it('leaves those patches grey, not on the scale', () => {
+    const lut = buildZoneLut([cell('top', 'N', 0, null, 'unknown')], 'score');
+    const k = zoneCode('top', 'N') * 4;
+    expect(`#${[...lut.slice(k, k + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`).toBe(mapNoValue());
   });
 });
 

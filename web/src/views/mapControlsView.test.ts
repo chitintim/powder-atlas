@@ -214,7 +214,7 @@ describe('Show me round', () => {
 async function openWithSlope(slope: never): Promise<HTMLElement> {
   const s = createTerrainSection(
     { resort: { id: 'kiroro', name: 'Kiroro', lat: 43, lon: 141, timezone: 'Asia/Tokyo', elevations: { base: 570, mid: 800, top: 1180 } }, terrain: Promise.resolve(sampleTerrain('kiroro')), terrainIndex: Promise.resolve(null), slopeIndex: async () => slope, zoneIndex: async () => ZONES, date: first, cells },
-    { webgl2: () => true, loadMap: async () => ({ createTerrainMap: (() => ({ setRuns: vi.fn(), setSelected: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setRunColour: vi.fn(), destroy: vi.fn() })) as never }), autoLoad: () => false, reducedMotion: () => false },
+    { webgl2: () => true, loadMap: async () => ({ createTerrainMap: (() => ({ setRuns: vi.fn(), setSelected: vi.fn(), setSun: vi.fn(), setSlopeOverlay: vi.fn(), setZoneImage: vi.fn(), setRunColour: vi.fn(), destroy: vi.fn() })) as never }), autoLoad: () => false, reducedMotion: () => false, loadZones: async () => (async () => ({ width: 4, height: 2, rgba: ZONE_PIXELS, toUrl: () => 'data:,' })) as never },
   );
   document.body.append(s.el);
   await flush();

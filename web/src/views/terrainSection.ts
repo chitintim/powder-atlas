@@ -76,11 +76,11 @@ export const SHOW_3D_LABEL = 'Show 3D map';
 export const HIDE_3D_LABEL = 'Hide 3D map';
 export const FULLSCREEN_LABEL = 'Full screen';
 export const EXIT_FULLSCREEN_LABEL = 'Exit full screen';
-export const MORE_OPTIONS_LABEL = 'More map options';
-export const FEWER_OPTIONS_LABEL = 'Fewer map options';
+export const MORE_OPTIONS_LABEL = 'More';
+export const FEWER_OPTIONS_LABEL = 'Less';
 export const ZONE_UNAVAILABLE = 'The powder-map layer is not available for this resort yet. Runs are still coloured by score.';
 export const ZONE_FAILED = 'The powder-map layer could not be loaded. Runs are still coloured by score.';
-export const READOUT_HINT = 'Tap the map to read a patch.';
+export const READOUT_HINT = 'Tap a patch to read it.';
 export const UNCOLOURED_TEXT = 'No colour here: the ground is gentle, or well above or below the lifts.';
 export const TOUR_LABEL = 'Show me round';
 export const NO_WEBGL_MESSAGE =
@@ -678,7 +678,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     ui.readout.hidden = !on && !hasCard;
     if (ui.readout.hidden) return;
     if (!picked || !hasCard) {
-      setChildren(ui.readout, h('p', { class: 'small map-readout-text' }, READOUT_HINT, opts.onSelectCell ? [' ', jumpLink('where-heading', 'Or pick from a list'), '.'] : null));
+      setChildren(ui.readout, h('p', { class: 'small map-readout-text' }, READOUT_HINT, opts.onSelectCell ? [' ', jumpLink('where-heading', 'Pick from a list'), '.'] : null));
       return;
     }
     const { hit } = picked;
@@ -771,6 +771,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     if (!ui) return;
     const i = frameIndex();
     ui.days.hidden = i < 0 || frames.length < 2;
+    ui.dayLabel.hidden = ui.days.hidden;
     if (ui.days.hidden) return;
     const focused = document.activeElement;
     ui.prevBtn.disabled = i <= 0;
@@ -1080,8 +1081,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     }, 'Next day');
     // No moving frames for visitors who ask for less motion: they have the step buttons.
     const playBtn = deps.reducedMotion() ? null : button('map-play', 'Play', () => (player.playing ? player.stop() : player.start()));
-    const dayLabel = h('p', { class: 'map-day-label' });
-    const days = h('div', { class: 'map-days', role: 'group', 'aria-label': 'Day shown on the map', hidden: true }, h('div', { class: 'map-group' }, prevBtn, playBtn, nextBtn), dayLabel);
+    const dayLabel = h('p', { class: 'map-day-label', hidden: true });
+    const days = h('div', { class: 'map-group', role: 'group', 'aria-label': 'Day shown on the map', hidden: true }, prevBtn, playBtn, nextBtn);
 
     const windArrow = svg('svg', { class: 'map-wind-arrow', viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true' }, svg('path', { d: 'M12 3v16M5 13l7 7 7-7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5 }));
     const windLabel = h('span');
@@ -1113,16 +1114,19 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       more.hidden = !open;
       moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       moreBtn.textContent = open ? FEWER_OPTIONS_LABEL : MORE_OPTIONS_LABEL;
+      moreBtn.setAttribute('aria-label', open ? 'Less: hide the extra map options' : 'More map options');
     });
     moreBtn.setAttribute('aria-expanded', 'false');
+    // The short word on the button; the full name for a screen reader.
+    moreBtn.setAttribute('aria-label', 'More map options');
     moreBtn.setAttribute('aria-controls', moreId);
 
     const toolbar = h(
       'div',
       { class: 'terrain-toolbar map-toolbar', role: 'group', 'aria-label': 'Map controls' },
-      days,
+      h('div', { class: 'map-days' }, days, h('span', { class: 'map-group map-tour-controls' }, tourBtn, tourStop), dayLabel),
       h('div', { class: 'map-time' }, sunField),
-      h('div', { class: 'map-group map-actions' }, viewSwitch, h('span', { class: 'map-group map-tour-controls' }, tourBtn, tourStop), moreBtn),
+      h('div', { class: 'map-group map-actions' }, viewSwitch, moreBtn),
       wind,
       more,
     );

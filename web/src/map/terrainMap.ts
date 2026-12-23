@@ -364,11 +364,13 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
 
   // The basemap style names a fill pattern ("wood-pattern") that its sprite does not contain. Give any such name an empty
   // image, which draws exactly what a missing one drew (nothing) and stops MapLibre warning about it.
-  map.on('styleimagemissing', (e) => {
-    const id = (e as { id?: string }).id;
+  const supplyImage = (id: string | undefined) => {
     if (!id || map.hasImage(id)) return;
     map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
-  });
+  };
+  // MapLibre 6 takes the image only from a resolver; the event is what older versions offered.
+  if (typeof map.setMissingStyleImageResolver === 'function') map.setMissingStyleImageResolver(supplyImage);
+  else map.on('styleimagemissing', (e) => supplyImage((e as { id?: string }).id));
 
   // The basemap's road and shield labels go as soon as its style is read, before any tile is laid out with them.
   map.on('style.load', () => muteBasemap());
