@@ -11,7 +11,7 @@ import { clear, h } from './ui/dom';
 import { loadFailed } from './ui/noData';
 import { createSearchBox } from './ui/searchBox';
 import { createTabBar, hideTabBarWhileTyping, markTab } from './ui/tabBar';
-import { REPO_URL } from './views/about';
+import { REPO_URL } from './config/sources';
 import type { ShellContext, View } from './views/types';
 
 /** The one line every page ends with. The full notice lives in the avalanche section and on About. */

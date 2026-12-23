@@ -8,7 +8,7 @@ import { BAND_LABELS, readScore } from './classes';
 import { scoreStep } from './scoreScale';
 import { ASPECT_BEARING } from './solar';
 import { ASPECT_WORDS } from './verdict';
-import type { ZonePatch } from './zones';
+import type { ZoneHit, ZonePatch } from './zones';
 
 export const TOUR_PITCH = 50;
 export const TOUR_MIN_ZOOM = 13;
@@ -73,6 +73,15 @@ export function tourPatches(terrain: readonly ZonePatch[]): ZonePatch[] {
     if (next) stops.push(next);
   }
   return stops.sort((a, b) => ASPECTS.indexOf(a.aspect) - ASPECTS.indexOf(b.aspect) || HEIGHTS.indexOf(a.band) - HEIGHTS.indexOf(b.band));
+}
+
+/**
+ * Whether a view's caption may be shown: the ground under the middle of the screen, as the map drew it (a ridge
+ * in front hides what the camera aims at), must be the height and facing the caption names. Null is ground with no
+ * height or facing, or off the zone image.
+ */
+export function captionHolds(stop: Pick<TourStop, 'band' | 'aspect'>, seen: ZoneHit | null): boolean {
+  return seen?.band === stop.band && seen.aspect === stop.aspect;
 }
 
 /** Zoom that shows a patch `metres` long at about TOUR_PATCH_PX, within the tour's limits. */

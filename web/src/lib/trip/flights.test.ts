@@ -233,7 +233,18 @@ describe('small Japanese airports', () => {
     const r = evaluateResort(rules, T, 'asahidake');
     const i = flightInfo(r.best as GatewayPlan, rules, T, '2026-12-25', r.alternatives.slice(1));
     expect(r.best?.gateway).toBe('AKJ');
-    expect(i?.lines.at(-1)).toBe('A nonstop to New Chitose is listed, with a 3 h 30 min drive to this resort.');
+    expect(i?.lines.at(-1)).toBe('A nonstop to New Chitose is listed, but its longer drive (3 h 30 min, against 1 h 4 min from Asahikawa) leaves no daytime way home for your dates.');
+  });
+  it('says why Seoul flies to Hanamaki rather than to Aomori, which has a nonstop', () => {
+    const at = (leave: string, back: string) => {
+      const rules = { ...defaultRules(NOW, T, 'seoul'), earliestDeparture: leave, latestReturn: back };
+      const r = evaluateResort(rules, T, 'appi-kogen');
+      expect(r.best?.gateway).toBe('HNA');
+      return flightInfo(r.best as GatewayPlan, rules, T, leave.slice(0, 10), r.alternatives.slice(1))?.lines.at(-1);
+    };
+    const lead = 'A nonstop to Aomori is listed, but its longer drive (2 h 33 min, against 1 h 21 min from Hanamaki)';
+    expect(at('2027-01-07T18:00', '2027-01-11T08:00')).toBe(`${lead} leaves no daytime way home for your dates.`);
+    expect(at('2027-01-07T12:00', '2027-01-11T23:00')).toBe(`${lead} gives you less time on the lifts.`);
   });
 });
 

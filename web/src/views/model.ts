@@ -10,7 +10,7 @@ import { h, s } from '../ui/dom';
 import { loadFailed } from '../ui/noData';
 import { jumpLink } from '../ui/jump';
 import { helpTerm } from '../ui/help';
-import { REPO_URL } from './about';
+import { REPO_URL } from '../config/sources';
 import { MODEL_TITLE } from './titles';
 import type { View } from './types';
 

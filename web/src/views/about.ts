@@ -8,8 +8,8 @@ import { AVALANCHE_RULE } from './avalancheSection';
 import { NOT_MODELLED } from './provenance';
 import type { View } from './types';
 import '../styles/about.css';
+import { REPO_URL } from '../config/sources';
 
-export const REPO_URL = 'https://github.com/chitintim/powder-atlas';
 
 const link = (href: string, text: string) => h('a', { href, rel: 'noopener', target: '_blank' }, text, h('span', { class: 'visually-hidden' }, ' (opens in a new tab)'));
 

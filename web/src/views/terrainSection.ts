@@ -19,7 +19,7 @@ import { liftText } from '../lib/liftKinds';
 import { createPlayer, mapFrames, type MapFrame } from '../lib/mapFrames';
 import { mapRamp } from '../lib/mapRamp';
 import { depthDoubt, PATCH_NOTE, patchText } from '../lib/mapReadout';
-import { TOUR_DWELL_MS, TOUR_MOVE_MS, TOUR_NOTE, TOUR_PITCH, tourStops, type TourStop } from '../lib/mapTour';
+import { captionHolds, TOUR_DWELL_MS, TOUR_MOVE_MS, TOUR_NOTE, TOUR_PITCH, tourStops, type TourStop } from '../lib/mapTour';
 import { windArrowAngle, windAt, windText } from '../lib/mapWind';
 import { fmtSnow, localiseText } from '../lib/units';
 import { subscribe as subscribePrefs } from '../lib/prefs';
@@ -89,6 +89,8 @@ export const BULLETIN_LINK_LABEL = 'Read the official avalanche bulletin (outsid
 export const NO_BULLETIN_LINE = 'No official avalanche bulletin is listed for this area.';
 export const TOUR_SLOPE_REASON = 'Not available with the slope angle layer on.';
 export const TOUR_LABEL = 'Show me round';
+/** After a camera move, before the drawn ground is read. */
+export const TOUR_CHECK_MS = 300;
 export const NO_WEBGL_MESSAGE =
   'The 3D map needs WebGL 2, which this browser or device does not offer. Everything else on this page, including the ranked run list, works without it.';
 export const MAP_FAILED_MESSAGE = 'The 3D map could not be started. The ranked run list below still works.';
@@ -311,7 +313,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   let view: ZoneView = 'score';
   let bearing = 0;
   let sentRunColour: MapRunColour = 'score';
-  let tour: { stops: TourStop[]; index: number; camera: CameraState; reduced: boolean; timer: ReturnType<typeof setTimeout> | null; unwatch: () => void } | null = null;
+  let tour: { stops: TourStop[]; index: number; camera: CameraState; reduced: boolean; timer: ReturnType<typeof setTimeout> | null; unwatch: () => void; caption: boolean; check: ReturnType<typeof setTimeout> | null } | null = null;
   let unwatchPlay: (() => void) | null = null;
   const player = createPlayer(
     () => stepDay(1),
@@ -858,7 +860,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     ui.caption.hidden = !tour;
     if (tour) {
       const stop = tour.stops[tour.index] as TourStop;
-      setChildren(ui.caption, h('p', { class: 'tour-view' }, `${stop.caption}. View ${tour.index + 1} of ${tour.stops.length}.`), h('p', { class: 'tour-note' }, TOUR_NOTE));
+      const count = `View ${tour.index + 1} of ${tour.stops.length}.`;
+      setChildren(ui.caption, h('p', { class: 'tour-view' }, tour.caption ? `${stop.caption}. ${count}` : count), h('p', { class: 'tour-note' }, TOUR_NOTE));
     } else setChildren(ui.caption);
   }
 
@@ -868,8 +871,27 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     handle?.setView(stop.bearing, TOUR_PITCH, TOUR_MOVE_MS, stop.center, stop.zoom);
     // A marker on the ground being named.
     handle?.setMarker(stop.center);
+    // Where the map can say what it drew, the caption waits until the camera has arrived and the ground is checked.
+    if (tour.check !== null) clearTimeout(tour.check);
+    tour.caption = !handle?.viewCentre;
+    tour.check = tour.caption ? null : setTimeout(checkStop, (tour.reduced ? 0 : TOUR_MOVE_MS) + TOUR_CHECK_MS);
     paintTour();
     if (!tour.reduced) tour.timer = setTimeout(nextStop, TOUR_MOVE_MS + TOUR_DWELL_MS);
+  }
+
+  /** Show the stop's caption only when the ground in the middle of the screen is what it names. */
+  function checkStop(): void {
+    if (!tour || !zoneRaster || !zoneEntry) return;
+    const stop = tour.stops[tour.index] as TourStop;
+    const at = handle?.viewCentre?.();
+    const seen = at ? zoneAt(at[0], at[1], { rgba: zoneRaster.rgba, width: zoneRaster.width, height: zoneRaster.height, corners: zoneEntry.corners }) : null;
+    tour.check = null;
+    tour.caption = !at || captionHolds(stop, seen);
+    if (!tour.caption) {
+      handle?.setMarker(null);
+      if (import.meta.env.DEV) console.warn(`show me round: view ${tour.index + 1} does not show the ground it names`, stop, seen);
+    }
+    paintTour();
   }
 
   function nextStop(): void {
@@ -902,7 +924,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
       paintZones();
       paintZoneUi();
     }
-    tour = { stops, index: 0, camera, reduced: deps.reducedMotion(), timer: null, unwatch: watchInteraction('.map-tour-controls', interruptTour) };
+    tour = { stops, index: 0, camera, reduced: deps.reducedMotion(), timer: null, unwatch: watchInteraction('.map-tour-controls', interruptTour), caption: false, check: null };
     showStop();
   }
 
@@ -923,6 +945,7 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
   function endTour(): void {
     if (!tour) return;
     if (tour.timer !== null) clearTimeout(tour.timer);
+    if (tour.check !== null) clearTimeout(tour.check);
     tour.unwatch();
     tour = null;
     handle?.setMarker(picked ? [picked.point.lon, picked.point.lat] : null);
@@ -1222,7 +1245,8 @@ export function createTerrainSection(opts: TerrainSectionOptions, depsIn: Partia
     const legend = h('div', { class: 'map-legend', role: 'group', 'aria-label': 'Map legend' });
     mapEl.setAttribute('aria-describedby', about.id);
     const what = h('p', { class: 'small map-what' }, MAP_WHAT);
-    setChildren(stage, safety, h('div', { class: 'map-frame' }, mapEl), caption, what, h('div', { class: 'map-below' }, readout, toolbar, h('div', { class: 'map-bottom' }, legend)));
+    // Full screen pins the safety line and scrolls the rest; on the page this wrapper lays out as if it were not there.
+    setChildren(stage, safety, h('div', { class: 'map-scroll' }, h('div', { class: 'map-frame' }, mapEl), caption, what, h('div', { class: 'map-below' }, readout, toolbar, h('div', { class: 'map-bottom' }, legend))));
     return { safety, safetySlope, tourReason, stage, mapEl, powderLabel: powder.label, powderBox: powder.input, opacityGroup, slopeHome, slopeToggleHost, readout, viewSwitch, viewButtons, days, prevBtn, nextBtn, playBtn, dayLabel, wind, windArrow, windLabel, tourBtn, tourStop, caption, legend };
   }
 

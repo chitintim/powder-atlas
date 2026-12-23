@@ -11,6 +11,8 @@ import { createTimeline, summariseHourly } from './timeline';
 import { rankResorts } from './home';
 import { scoreDays } from '../lib/trip/ranking';
 import { midNewSnow, outsideRangeCue } from '../lib/ensemble';
+// The About page is its own chunk: loaded up front so the short waits below are enough.
+import './about';
 
 vi.mock('../map/homeMap', () => {
   throw new Error('no WebGL in tests');

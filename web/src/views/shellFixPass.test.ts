@@ -5,6 +5,8 @@ import { getPrefs, PREFS_KEY, reloadPrefs, setPrefs } from '../lib/prefs';
 import { buildHash, parseHash } from '../lib/router';
 import { createStore, type Store } from '../state';
 import { sampleStore } from '../testing/sampleFixtures';
+// The About page is its own chunk: loaded up front so the short waits below are enough.
+import './about';
 // Lazy views resolve within a few ticks once their chunks are loaded.
 import './bestDays';
 import './compare';
@@ -165,7 +167,7 @@ describe('the shell', () => {
     expect(parseHash('#/about?s=avalanche')).toEqual({ name: 'about', section: 'avalanche' });
     expect(buildHash({ name: 'about', section: 'data' })).toBe('#/about?s=data');
     const { root } = await mount('#/about?s=avalanche');
-    expect((document.activeElement as HTMLElement).id).toBe('about-ava');
+    await vi.waitFor(() => expect((document.activeElement as HTMLElement).id).toBe('about-ava'));
     expect(q(root, 'footer .shell-safety a').getAttribute('href')).toBe('#/about?s=avalanche');
   });
   it('reads the saved choices again when another tab writes them', async () => {

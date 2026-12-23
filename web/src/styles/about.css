@@ -1,6 +1,6 @@
 /* About and plain pages. Tokens only. */
 .about { max-width: 48rem; }
-.about .page-head, .model .page-head { max-width: none; }
+.about .page-head { max-width: none; }
 .about .lede { max-width: var(--prose); }
 /* About is mostly lists and short paragraphs: on a phone its links are full touch targets. */
 @media (max-width: 44.99rem) {

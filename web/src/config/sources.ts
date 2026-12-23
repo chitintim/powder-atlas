@@ -82,3 +82,6 @@ export const FOOTER_ATTRIBUTION: Readonly<Record<'basemap' | 'terrain' | 'weathe
     { label: 'OpenSkiData (ODbL)', href: 'https://openskidata.org' },
   ],
 };
+
+/** The project's public code. Here so the shell can link to it without loading the About page. */
+export const REPO_URL = 'https://github.com/chitintim/powder-atlas';

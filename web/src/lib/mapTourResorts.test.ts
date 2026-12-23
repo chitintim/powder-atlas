@@ -1,5 +1,14 @@
 /// <reference types="node" />
-/** "Show me round" over the committed zone images of every resort: each view must look at the ground its caption names. */
+/**
+ * "Show me round" over the committed zone images of every resort: each view must AIM at the ground its caption names.
+ *
+ * What this does not prove: that the camera SEES that ground. A ridge between the camera and the target could hide
+ * it, and there is no line-of-sight check here because the repo ships no elevation to run one with: the zone images
+ * carry only a height band and a facing, the slope images only an angle class, and the run files are flat lines.
+ * Three band heights per resort are far too coarse to find a ridge. That is checked in the running map instead,
+ * which reads the ground it drew at the middle of the screen and leaves the caption out when it differs
+ * (`captionHolds`, tested in mapTour.test.ts and views/mapControlsView.test.ts).
+ */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

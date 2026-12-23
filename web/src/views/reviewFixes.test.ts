@@ -43,6 +43,8 @@ describe('skip link (BLOCKER 1)', () => {
     location.hash = '#/about';
     const app = createApp(root, sampleStore());
     app.render();
+    // The About page is its own chunk.
+    await vi.waitFor(() => expect(root.querySelector('h1')?.textContent).toBe('About powder-atlas'));
     location.hash = '#main';
     app.render();
     expect(root.querySelector('h1')?.textContent).toBe('About powder-atlas');

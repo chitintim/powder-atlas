@@ -14,4 +14,10 @@ describe('the powder map layout', () => {
       expect(rule, sel).not.toMatch(/position:|grid-area/);
     }
   });
+
+  it('in full screen scrolls everything under the pinned safety line, with a map of at least 180 px', () => {
+    expect(css).toMatch(/\.map-safety \{ flex: none;/);
+    expect(css).toMatch(/\.is-fullscreen \.map-scroll \{[^}]*min-height: 0; overflow: auto;/);
+    expect(css).toMatch(/\.map-scroll > \.map-frame \{[^}]*min-height: 180px;/);
+  });
 });

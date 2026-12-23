@@ -139,8 +139,8 @@ describe('the map block and its toolbar', () => {
     await t.open();
     const stage = q<HTMLElement>(t.s, '.powder-map > .map-stage') as HTMLElement;
     expect(stage).not.toBeNull();
-    expect(stage.querySelector(':scope > .map-frame > .terrain-map')).not.toBeNull();
-    expect(stage.querySelectorAll(':scope > .map-below > .map-toolbar')).toHaveLength(1);
+    expect(stage.querySelector(':scope > .map-scroll > .map-frame > .terrain-map')).not.toBeNull();
+    expect(stage.querySelectorAll(':scope > .map-scroll > .map-below > .map-toolbar')).toHaveLength(1);
     expect(stage.querySelector('.map-legend')).not.toBeNull();
     const about = q<HTMLElement>(t.s, '.map-about') as HTMLElement;
     expect(about.textContent).toContain('What this map shows');

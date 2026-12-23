@@ -6,7 +6,7 @@ import { PLAY_STEP_MS } from '../lib/mapFrames';
 import { TOUR_DWELL_MS, TOUR_MOVE_MS, TOUR_NOTE, TOUR_PITCH } from '../lib/mapTour';
 import { sampleResort, sampleTerrain, sampleTerrainIndex } from '../testing/sampleFixtures';
 import { STANDING_DISCLAIMER } from '../config/disclaimer';
-import { createTerrainSection, TOUR_LABEL, TOUR_SLOPE_REASON, type TerrainSection } from './terrainSection';
+import { createTerrainSection, TOUR_CHECK_MS, TOUR_LABEL, TOUR_SLOPE_REASON, type TerrainSection } from './terrainSection';
 
 const file = sampleResort('kiroro') as ResortFile;
 const cells: Cell[] = (file.days[0] as (typeof file.days)[number]).cells;
@@ -211,6 +211,27 @@ describe('Show me round', () => {
     expect(t.handle.setView).toHaveBeenCalledTimes(4);
     t.q('.map-tour').click();
     expect(t.handle.setCamera).toHaveBeenLastCalledWith(CAMERA);
+  });
+
+  it('captions a view only once the ground drawn in the middle of the screen is what it names', async () => {
+    const t = await open();
+    const aimed = () => t.handle.setView.mock.lastCall![3] as [number, number];
+    let hidden = false;
+    // The second time round a ridge is in the way: the middle of the screen is off the named ground.
+    (t.handle as TerrainMapHandle).viewCentre = () => (hidden ? [0, 0] : aimed());
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    t.q('.map-tour').click();
+    await flush();
+    expect(caption(t).querySelector('.tour-view')!.textContent).toBe('View 1 of 4.');
+    await vi.advanceTimersByTimeAsync(TOUR_MOVE_MS + TOUR_CHECK_MS);
+    expect(caption(t).textContent).toMatch(/^Upper mountain, north-facing ground: .+ View 1 of 4\./);
+    hidden = true;
+    await vi.advanceTimersByTimeAsync(TOUR_DWELL_MS - TOUR_CHECK_MS + TOUR_MOVE_MS + TOUR_CHECK_MS);
+    expect(caption(t).querySelector('.tour-view')!.textContent).toBe('View 2 of 4.');
+    expect(caption(t).textContent).toContain(TOUR_NOTE);
+    expect(t.handle.setMarker).toHaveBeenLastCalledWith(null);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 
   it('goes back to the start when Stop is pressed', async () => {

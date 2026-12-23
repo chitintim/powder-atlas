@@ -478,6 +478,13 @@ export function createTerrainMap(container: HTMLElement, opts: TerrainMapOptions
       const c = map.getCenter();
       return { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
     },
+    viewCentre() {
+      if (!loaded) return null;
+      // With terrain on, unproject reads back the surface that was drawn at that pixel.
+      const box = map.getContainer();
+      const at = map.unproject([box.clientWidth / 2, box.clientHeight / 2]);
+      return [at.lng, at.lat];
+    },
     setCamera(camera) {
       if (loaded) map.easeTo({ ...camera, ...dur() });
     },

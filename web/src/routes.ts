@@ -10,10 +10,9 @@
  *   dynamic import, so their code and CSS load only when the page is opened.
  */
 import type { Route, RouteName } from './lib/router';
-import { createAboutView } from './views/about';
 import { createHomeView } from './views/home';
 import { createLazyView } from './views/lazyView';
-import { BEST_TITLE, COMPARE_TITLE, MODEL_TITLE, MORE_TITLE, OUTLOOK_TITLE, RESORTS_TITLE, TRIP_TITLE } from './views/titles';
+import { ABOUT_TITLE, BEST_TITLE, COMPARE_TITLE, MODEL_TITLE, MORE_TITLE, OUTLOOK_TITLE, RESORTS_TITLE, TRIP_TITLE } from './views/titles';
 import type { ShellContext, View, ViewContext } from './views/types';
 
 /** Routes that have a page (a bare #fragment and an unknown path are handled by the shell). */
@@ -108,7 +107,11 @@ export const ROUTES: readonly AnyRouteDef[] = [
     name: 'about',
     path: '/about',
     needsStore: true,
-    create: (_env, r) => createAboutView(r.section ? { section: r.section } : {}),
+    create: (_env, r) =>
+      createLazyView(
+        { className: 'about prose', title: ABOUT_TITLE, loadingText: 'Loading…', errorText: 'This page could not load. Check your connection.', awaitReady: true },
+        () => import('./views/about').then(({ createAboutView }) => () => createAboutView(r.section ? { section: r.section } : {})),
+      ),
   }),
   def({
     name: 'resort',

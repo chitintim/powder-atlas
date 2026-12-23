@@ -1,5 +1,6 @@
 /**
  * Plain-language meanings of the words the site uses, shown by `ui/help.ts` (tap or keyboard, never hover only).
+ * Amounts are written in metric with their unit; `ui/help.ts` converts them to the chosen units when shown.
  * Written the way a skier would say it. Keep the avalanche words out (see wording.test.ts).
  */
 export interface GlossaryEntry {
@@ -20,7 +21,7 @@ export const GLOSSARY = {
   },
   'freezing-level': {
     label: 'Freezing level',
-    text: 'The height where the air is exactly 0 degrees. Above it, precipitation falls as snow. Below it, as rain.',
+    text: 'The height where the air is at 0 °C. Above it, precipitation falls as snow. Below it, as rain.',
   },
   score: {
     label: 'Powder score',

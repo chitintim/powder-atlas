@@ -94,6 +94,8 @@ export interface TerrainMapHandle {
   /** Look at the resort from a compass side (bearing the camera faces) at a pitch, centred on `center` and at `zoom` when given. */
   setView(bearing: number, pitch: number, ms?: number, center?: [number, number], zoom?: number): void;
   getCamera(): CameraState | null;
+  /** The ground drawn at the middle of the map, `[lon, lat]`: the nearest surface, so a ridge in front counts. */
+  viewCentre?(): [number, number] | null;
   setCamera(camera: CameraState): void;
   /** Stop any camera movement where it is. */
   stopCamera(): void;

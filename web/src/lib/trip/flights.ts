@@ -99,7 +99,12 @@ function otherAirportLines(best: GatewayPlan, others: readonly GatewayPlan[], t:
   if (listed || !isJapanRegional(t, best.flightAirport)) return [];
   const other = others.find((p) => p.kind === 'airport' && p.flightAirport !== best.flightAirport && nonstopAirport(t, origin, p.flightAirport, on) !== null);
   if (!other) return [];
-  return [`A nonstop to ${placeName(t, nonstopAirport(t, origin, other.flightAirport, on) as string)} is listed, with a ${hoursMinutes(other.drivePlannedMin)} drive to this resort.`];
+  const lead = `A nonstop to ${placeName(t, nonstopAirport(t, origin, other.flightAirport, on) as string)} is listed`;
+  const drive = hoursMinutes(other.drivePlannedMin);
+  // Why the card does not start there, when it is one of the two things that put an airport behind another.
+  const cost = best.daylightOk && !other.daylightOk ? 'leaves no daytime way home for your dates' : other.liftHoursMax < best.liftHoursMax ? 'gives you less time on the lifts' : null;
+  if (cost === null || other.drivePlannedMin <= best.drivePlannedMin) return [`${lead}, with a ${drive} drive to this resort.`];
+  return [`${lead}, but its longer drive (${drive}, against ${hoursMinutes(best.drivePlannedMin)} from ${placeName(t, best.flightAirport)}) ${cost}.`];
 }
 
 /**

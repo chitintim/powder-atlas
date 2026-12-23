@@ -9,3 +9,4 @@ export const RESORTS_TITLE = 'Resorts';
 export const COMPARE_TITLE = 'Compare resorts';
 export const BEST_TITLE = 'Best days for my dates';
 export const MORE_TITLE = 'More';
+export const ABOUT_TITLE = 'About';

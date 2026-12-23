@@ -16,6 +16,8 @@ import { sampleStore } from '../testing/sampleFixtures';
 import { renderModel } from './model';
 import { MORE_LINKS } from './more';
 import { renderResults } from './tripResults';
+// The About page is its own chunk: loaded up front so the short waits below are enough.
+import './about';
 
 // The resort route is lazy: load its chunk up front so a few ticks are enough to draw it.
 import './resort';
